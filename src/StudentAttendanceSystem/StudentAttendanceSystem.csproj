@@ -16,6 +16,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Lets the tests build the real composition root (Program.CreateMainForm). -->
+    <InternalsVisibleTo Include="StudentAttendanceSystem.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
   </ItemGroup>
 

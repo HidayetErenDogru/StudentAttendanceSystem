@@ -61,6 +61,17 @@ public class FormSmokeTests : IDisposable
     }
 
     [Fact]
+    public void Real_composition_root_builds_the_main_window()
+    {
+        RunSta(() =>
+        {
+            using var main = StudentAttendanceSystem.Program.CreateMainForm();
+            Assert.Equal("Student Attendance Management System", main.Text);
+            Assert.Equal(4, All<Button>(main).Count());
+        });
+    }
+
+    [Fact]
     public void Enrollment_window_shows_every_student_and_counts_ticks()
     {
         RunSta(() =>
