@@ -19,9 +19,14 @@ namespace StudentAttendanceSystem.Repositories
 
             foreach (var r in records)
             {
-                string sql = @"INSERT OR IGNORE INTO Attendance
+                // UPSERT: a second save for the same student/course/date updates the record
+                // instead of being silently ignored, so mistakes can be corrected.
+                string sql = @"INSERT INTO Attendance
                                (StudentID, CourseID, AttendanceDate, Status, Notes)
-                               VALUES (@sid, @cid, @date, @status, @notes);";
+                               VALUES (@sid, @cid, @date, @status, @notes)
+                               ON CONFLICT(StudentID, CourseID, AttendanceDate)
+                               DO UPDATE SET Status = excluded.Status,
+                                             Notes  = excluded.Notes;";
 
                 using var cmd = new SQLiteCommand(sql, conn, tx);
                 cmd.Parameters.AddWithValue("@sid", r.StudentID);
@@ -34,6 +39,30 @@ namespace StudentAttendanceSystem.Repositories
 
             tx.Commit();
         }
+
+        /// <summary>
+        /// Statuses already saved for a course on a given day, keyed by StudentID.
+        /// Used to pre-fill the attendance grid so a re-save does not overwrite earlier entries.
+        /// </summary>
+        public Dictionary<int, string> GetStatusesByCourseAndDate(int courseId, DateTime date)
+        {
+            var result = new Dictionary<int, string>();
+
+            using var conn = Database.GetConnection();
+            conn.Open();
+
+            using var cmd = new SQLiteCommand(
+                "SELECT StudentID, Status FROM Attendance WHERE CourseID = @cid AND AttendanceDate = @date;", conn);
+            cmd.Parameters.AddWithValue("@cid", courseId);
+            cmd.Parameters.AddWithValue("@date", DbDate.ToDb(date));
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                result[reader.GetInt32(0)] = reader.GetString(1);
+
+            return result;
+        }
+
         public int GetAbsenceCountByStudentAndCourse(int studentId, int courseId)
         {
             using var conn = Database.GetConnection();

@@ -14,6 +14,7 @@ namespace StudentAttendanceSystem
         private Button btnLoad;
         private Button btnSave;
         private DataGridView grid;
+        private Label lblInfo;
         private readonly CourseRepository _courseRepo = new CourseRepository();
         private readonly StudentRepository _studentRepo = new StudentRepository();
         private readonly AttendanceRepository _attendanceRepo = new AttendanceRepository();
@@ -39,6 +40,8 @@ namespace StudentAttendanceSystem
             btnLoad.Click += BtnLoad_Click;
             btnSave.Click += BtnSave_Click;
 
+            lblInfo = new Label { Left = 350, Top = 58, Width = 420, Height = 18, ForeColor = System.Drawing.Color.DarkBlue };
+
             grid = new DataGridView { Left = 10, Top = 80, Width = 760, Height = 320, AutoGenerateColumns = false };
             grid.AllowUserToAddRows = false;
 
@@ -55,7 +58,7 @@ namespace StudentAttendanceSystem
 
             grid.Columns.AddRange(colId, colNumber, colName, colStatus);
 
-            Controls.AddRange(new Control[] { lblCourse, lblDate, cmbCourse, dtpDate, btnLoad, btnSave, grid });
+            Controls.AddRange(new Control[] { lblCourse, lblDate, cmbCourse, dtpDate, btnLoad, btnSave, lblInfo, grid });
 
             LoadCourses();
         }
@@ -79,15 +82,23 @@ namespace StudentAttendanceSystem
             _selectedCourseId = (int)cmbCourse.SelectedValue;
             _students = _studentRepo.GetAll();
 
+            // Pre-fill statuses that were already saved for this course and day, so saving
+            // again updates them instead of resetting everybody to "Present".
+            var existing = _attendanceRepo.GetStatusesByCourseAndDate(_selectedCourseId.Value, dtpDate.Value.Date);
+
             var bindingList = _students.Select(s => new AttendanceRow
             {
                 StudentID = s.StudentID,
                 StudentNumber = s.StudentNumber,
                 FullName = s.FullName,
-                Status = "Present"
+                Status = existing.TryGetValue(s.StudentID, out var saved) ? saved : "Present"
             }).ToList();
 
             grid.DataSource = bindingList;
+
+            lblInfo.Text = existing.Count > 0
+                ? $"Saved attendance loaded ({existing.Count} record(s)). Saving will update it."
+                : "";
         }
 
         private void BtnSave_Click(object sender, EventArgs e)
