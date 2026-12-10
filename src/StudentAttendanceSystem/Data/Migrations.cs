@@ -9,13 +9,34 @@ namespace StudentAttendanceSystem.Data
     /// </summary>
     public static class Migrations
     {
-        public static IReadOnlyList<Migration> All { get; } = new List<Migration>();
+        public static IReadOnlyList<Migration> All { get; } = new List<Migration>
+        {
+            new(1, "Remove orphan attendance and index attendance by lesson", V1_CleanUpOrphansAndIndex),
+        };
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
         public static int Execute(SQLiteConnection conn, SQLiteTransaction tx, string sql)
         {
             using var cmd = new SQLiteCommand(sql, conn, tx);
             return cmd.ExecuteNonQuery();
+        }
+
+        /// <summary>
+        /// Older versions did not enforce foreign keys, so attendance rows may point to a deleted
+        /// student or course. They can not be shown anywhere and block nothing but correctness;
+        /// they are removed (the file was backed up first) and the number is reported.
+        /// </summary>
+        private static string? V1_CleanUpOrphansAndIndex(SQLiteConnection conn, SQLiteTransaction tx)
+        {
+            int removed = Execute(conn, tx, @"
+DELETE FROM Attendance
+WHERE StudentID NOT IN (SELECT StudentID FROM Students)
+   OR CourseID  NOT IN (SELECT CourseID FROM Courses);");
+
+            // Loading a lesson, history and absence counts all filter by course (and date).
+            Execute(conn, tx, "CREATE INDEX IF NOT EXISTS IX_Attendance_Course_Date ON Attendance(CourseID, AttendanceDate);");
+
+            return removed > 0 ? $"removed {removed} orphan attendance record(s)" : null;
         }
     }
 }

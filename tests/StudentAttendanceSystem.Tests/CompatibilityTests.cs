@@ -48,9 +48,11 @@ VALUES ('L001', 'Şule Çağlar', 'Yazılım Mühendisliği', '4', NULL),
 INSERT INTO Courses (CourseCode, CourseName, InstructorName) VALUES ('LC1', 'Legacy Course', NULL);
 INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status, Notes)
 VALUES (1, 1, '2025-03-14', 'Present', NULL),
-       (2, 1, '2025-03-14', 'Absent', 'old note');";
+       (2, 1, '2025-03-14', 'Absent', 'old note'),
+       (99, 1, '2025-03-15', 'Absent', 'orphan: student 99 was deleted by the old version');";
 
     private readonly string _path;
+    private readonly MigrationReport _report;
 
     public CompatibilityTests()
     {
@@ -68,7 +70,7 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
         }
 
         Database.UseDatabasePath(_path);
-        Database.InitializeDatabase(); // default: seeding enabled, must not touch existing data
+        _report = Database.InitializeDatabase(); // default: seeding enabled, must not touch existing data
     }
 
     public void Dispose()
@@ -77,7 +79,51 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
         SQLiteConnection.ClearAllPools();
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        try { File.Delete(_path); } catch (IOException) { /* best effort */ }
+        try
+        {
+            File.Delete(_path);
+            foreach (var backup in Directory.GetFiles(TestDatabase.TempFolder, Path.GetFileName(_path) + ".*.bak"))
+                File.Delete(backup);
+        }
+        catch (IOException) { /* best effort */ }
+    }
+
+    private static long Count(string path, string sql)
+    {
+        using var conn = new SQLiteConnection($"Data Source={path};Version=3;");
+        conn.Open();
+        using var cmd = new SQLiteCommand(sql, conn);
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    [Fact]
+    public void Legacy_database_is_upgraded_to_the_latest_schema_version()
+    {
+        Assert.Equal(0, _report.FromVersion);
+        Assert.Equal(Migrations.All.Count, _report.ToVersion);
+        Assert.Equal(Migrations.All.Count, Count(_path, "PRAGMA user_version;"));
+    }
+
+    [Fact]
+    public void Legacy_database_is_backed_up_unchanged_before_the_upgrade()
+    {
+        Assert.NotNull(_report.BackupPath);
+        Assert.True(File.Exists(_report.BackupPath));
+        Assert.Equal(0, Count(_report.BackupPath!, "PRAGMA user_version;"));
+        Assert.Equal(3, Count(_report.BackupPath!, "SELECT COUNT(*) FROM Attendance;"));   // orphan still in the backup
+    }
+
+    [Fact]
+    public void Orphan_attendance_is_removed_and_reported()
+    {
+        Assert.Equal(2, Count(_path, "SELECT COUNT(*) FROM Attendance;"));
+        Assert.Contains("v1: removed 1 orphan attendance record(s)", _report.Notes);
+    }
+
+    [Fact]
+    public void Attendance_is_indexed_by_lesson()
+    {
+        Assert.Equal(1, Count(_path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='IX_Attendance_Course_Date';"));
     }
 
     [Fact]
