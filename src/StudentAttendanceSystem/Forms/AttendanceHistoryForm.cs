@@ -1,10 +1,9 @@
 ﻿using System;
 using System.Windows.Forms;
 using StudentAttendanceSystem.Models;
-using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Services;
 
-namespace StudentAttendanceSystem
+namespace StudentAttendanceSystem.Forms
 {
     public class AttendanceHistoryForm : Form
     {
@@ -14,11 +13,14 @@ namespace StudentAttendanceSystem
         private Button btnSearch;
         private DataGridView grid;
 
-        private readonly CourseRepository _courseRepo = new CourseRepository();
-        private readonly AttendanceRepository _attendanceRepo = new AttendanceRepository();
+        private readonly CourseService _courses;
+        private readonly AttendanceService _attendance;
 
-        public AttendanceHistoryForm()
+        public AttendanceHistoryForm(CourseService courses, AttendanceService attendance)
         {
+            _courses = courses ?? throw new ArgumentNullException(nameof(courses));
+            _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
+
             Text = "Attendance History";
             Width = 800;
             Height = 450;
@@ -57,7 +59,7 @@ namespace StudentAttendanceSystem
 
         private void LoadCourses()
         {
-            var courses = _courseRepo.GetAll();
+            var courses = _courses.GetAll();
             cmbCourse.DataSource = courses;
             cmbCourse.DisplayMember = "CourseName";
             cmbCourse.ValueMember = "CourseID";
@@ -75,7 +77,7 @@ namespace StudentAttendanceSystem
 
             try
             {
-                grid.DataSource = _attendanceRepo.GetHistory(courseId, date);
+                grid.DataSource = _attendance.GetHistory(courseId, date);
 
                 var idColumn = grid.Columns["AttendanceID"];
                 if (idColumn != null)

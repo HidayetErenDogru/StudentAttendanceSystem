@@ -1,9 +1,9 @@
 ﻿using System.Drawing;
 using StudentAttendanceSystem.Models;
 
-namespace StudentAttendanceSystem.Services
+namespace StudentAttendanceSystem.Forms
 {
-    /// <summary>Row colors used to highlight attendance statuses in grids.</summary>
+    /// <summary>Row colors used to highlight attendance statuses in grids (presentation only).</summary>
     public static class StatusColors
     {
         public static readonly Color AbsentBack = Color.FromArgb(253, 226, 225);

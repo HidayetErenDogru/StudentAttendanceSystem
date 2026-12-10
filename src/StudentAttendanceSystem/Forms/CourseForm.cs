@@ -1,10 +1,9 @@
 ﻿using System;
 using System.Windows.Forms;
-using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
-namespace StudentAttendanceSystem
+namespace StudentAttendanceSystem.Forms
 {
     public class CourseForm : Form
     {
@@ -15,11 +14,13 @@ namespace StudentAttendanceSystem
         private Button btnUpdate;
         private Button btnDelete;
         private DataGridView grid;
-        private readonly CourseRepository _repo = new CourseRepository();
+        private readonly CourseService _service;
         private int? _selectedId = null;
 
-        public CourseForm()
+        public CourseForm(CourseService service)
         {
+            _service = service ?? throw new ArgumentNullException(nameof(service));
+
             Text = "Course Management";
             Width = 700;
             Height = 400;
@@ -58,26 +59,31 @@ namespace StudentAttendanceSystem
 
         private void LoadCourses()
         {
-            grid.DataSource = _repo.GetAll();
+            grid.DataSource = _service.GetAll();
             if (grid.Columns["CourseID"] is DataGridViewColumn idColumn)
                 idColumn.Visible = false;
         }
 
-        /// <summary>Reads the text boxes; optional fields that are left empty become NULL.</summary>
+        /// <summary>Copies the text boxes into a Course; the service trims and validates.</summary>
         private Course ReadInputs() => new Course
         {
-            CourseCode = InputValidator.TextOrNull(txtCode.Text),
-            CourseName = txtName.Text.Trim(),
-            InstructorName = InputValidator.TextOrNull(txtInst.Text)
+            CourseCode = txtCode.Text,
+            CourseName = txtName.Text,
+            InstructorName = txtInst.Text
         };
 
-        /// <summary>Shows validation errors; returns true when the input is valid.</summary>
-        private static bool ShowErrorsIfInvalid(System.Collections.Generic.List<string> errors)
+        /// <summary>Refreshes the list after a change (or when the record no longer exists).</summary>
+        private void AfterChange(ServiceResult result)
         {
-            if (errors.Count == 0) return true;
-            MessageBox.Show(string.Join("\n", errors), "Missing Information",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return false;
+            if (result.Status == ResultStatus.ValidationFailed)
+            {
+                ResultDialogs.ShowProblem(result);   // keep the inputs so the user can fix them
+                return;
+            }
+
+            ResultDialogs.ShowProblem(result);       // NotFound: tell the user, then refresh
+            LoadCourses();
+            ClearForm();
         }
 
         /// <summary>Clears the inputs and the selection so a deleted/old record can not be edited by mistake.</summary>
@@ -92,14 +98,9 @@ namespace StudentAttendanceSystem
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            var c = ReadInputs();
-            if (!ShowErrorsIfInvalid(InputValidator.ValidateCourse(c))) return;
-
             try
             {
-                _repo.Add(c);
-                LoadCourses();
-                ClearForm();
+                AfterChange(_service.Add(ReadInputs()));
             }
             catch (Exception ex)
             {
@@ -117,15 +118,10 @@ namespace StudentAttendanceSystem
 
             var c = ReadInputs();
             c.CourseID = _selectedId.Value;
-            if (!ShowErrorsIfInvalid(InputValidator.ValidateCourse(c))) return;
 
             try
             {
-                if (_repo.Update(c) == 0)
-                    MessageBox.Show("This course no longer exists. The list has been refreshed.");
-
-                LoadCourses();
-                ClearForm();
+                AfterChange(_service.Update(c));
             }
             catch (Exception ex)
             {
@@ -143,21 +139,11 @@ namespace StudentAttendanceSystem
 
             try
             {
-                int attendanceCount = _repo.CountAttendanceRecords(_selectedId.Value);
-                string question = attendanceCount > 0
-                    ? $"This course has {attendanceCount} attendance record(s).\n" +
-                      "The course and all of these records will be permanently deleted.\n\nContinue?"
-                    : "The course will be permanently deleted.\n\nContinue?";
-
-                if (MessageBox.Show(question, "Confirm Delete", MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                int attendanceCount = _service.CountAttendanceRecords(_selectedId.Value);
+                if (!ResultDialogs.ConfirmDelete("course", attendanceCount))
                     return;
 
-                if (_repo.Delete(_selectedId.Value) == 0)
-                    MessageBox.Show("This course no longer exists. The list has been refreshed.");
-
-                LoadCourses();
-                ClearForm();
+                AfterChange(_service.Delete(_selectedId.Value));
             }
             catch (Exception ex)
             {

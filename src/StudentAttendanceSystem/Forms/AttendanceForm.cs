@@ -1,12 +1,9 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Windows.Forms;
-using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
-namespace StudentAttendanceSystem
+namespace StudentAttendanceSystem.Forms
 {
     public class AttendanceForm : Form
     {
@@ -16,26 +13,25 @@ namespace StudentAttendanceSystem
         private Button btnSave;
         private DataGridView grid;
         private Label lblInfo;
-        private readonly CourseRepository _courseRepo = new CourseRepository();
-        private readonly StudentRepository _studentRepo = new StudentRepository();
-        private readonly AttendanceRepository _attendanceRepo = new AttendanceRepository();
-        private List<Student> _students = new List<Student>();
-        private int? _loadedCourseId = null;
+        private readonly CourseService _courses;
+        private readonly AttendanceService _attendance;
 
-        // Course and date the grid was loaded for. Saving always uses these, never the
-        // current selection, so a changed combobox/date can not send attendance to the wrong lesson.
-        private DateTime? _loadedDate = null;
-        private string _loadedCourseName = "";
+        // The lesson (course + day) the grid was loaded for. Saving always uses the sheet,
+        // never the current selection, so a changed combobox/date can not send attendance to the wrong lesson.
+        private AttendanceSheet? _sheet;
         private bool _isDirty;                 // grid has edits that are not saved yet
         private bool _suppressSelectionEvents; // true while we revert a cancelled selection
         private bool _dateDropDownOpen;
         private int _lastCourseIndex = -1;
         private DateTime _lastDate;
 
-        private bool IsLoaded => _loadedCourseId != null && _loadedDate != null;
+        private bool IsLoaded => _sheet != null;
 
-        public AttendanceForm()
+        public AttendanceForm(CourseService courses, AttendanceService attendance)
         {
+            _courses = courses ?? throw new ArgumentNullException(nameof(courses));
+            _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
+
             Text = "Take Attendance";
             Width = 800;
             Height = 450;
@@ -58,13 +54,13 @@ namespace StudentAttendanceSystem
             grid = new DataGridView { Left = 10, Top = 80, Width = 760, Height = 320, AutoGenerateColumns = false };
             grid.AllowUserToAddRows = false;
 
-            var colId = new DataGridViewTextBoxColumn { HeaderText = "StudentID", DataPropertyName = "StudentID", Visible = false };
-            var colNumber = new DataGridViewTextBoxColumn { HeaderText = "Number", DataPropertyName = "StudentNumber", Width = 120 };
-            var colName = new DataGridViewTextBoxColumn { HeaderText = "Full Name", DataPropertyName = "FullName", Width = 250 };
+            var colId = new DataGridViewTextBoxColumn { HeaderText = "StudentID", DataPropertyName = nameof(AttendanceEntry.StudentID), Visible = false };
+            var colNumber = new DataGridViewTextBoxColumn { HeaderText = "Number", DataPropertyName = nameof(AttendanceEntry.StudentNumber), Width = 120 };
+            var colName = new DataGridViewTextBoxColumn { HeaderText = "Full Name", DataPropertyName = nameof(AttendanceEntry.FullName), Width = 250 };
             var colStatus = new DataGridViewComboBoxColumn
             {
                 HeaderText = "Status",
-                DataPropertyName = "Status",
+                DataPropertyName = nameof(AttendanceEntry.Status),
                 Width = 120,
                 DataSource = AttendanceStatus.All
             };
@@ -117,8 +113,7 @@ namespace StudentAttendanceSystem
             if (!IsLoaded) return;
 
             grid.DataSource = null;
-            _loadedCourseId = null;
-            _loadedDate = null;
+            _sheet = null;
             _isDirty = false;
             lblInfo.Text = "Course or date changed. Click \"Load Students\" to continue.";
         }
@@ -166,15 +161,14 @@ namespace StudentAttendanceSystem
 
         private void LoadCourses()
         {
-            var courses = _courseRepo.GetAll();
-            cmbCourse.DataSource = courses;
-            cmbCourse.DisplayMember = "CourseName";
-            cmbCourse.ValueMember = "CourseID";
+            cmbCourse.DataSource = _courses.GetAll();
+            cmbCourse.DisplayMember = nameof(Course.CourseName);
+            cmbCourse.ValueMember = nameof(Course.CourseID);
         }
 
         private void BtnLoad_Click(object? sender, EventArgs e)
         {
-            if (cmbCourse.SelectedItem == null)
+            if (cmbCourse.SelectedItem is not Course course)
             {
                 MessageBox.Show("Please select a course.");
                 return;
@@ -183,44 +177,30 @@ namespace StudentAttendanceSystem
             if (!ConfirmDiscardChanges("reload the attendance"))
                 return;
 
-            if (cmbCourse.SelectedValue is not int courseId)
+            try
             {
-                MessageBox.Show("Please select a course.");
+                _sheet = _attendance.LoadSheet(course, dtpDate.Value.Date);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error loading students: " + ex.Message);
                 return;
             }
 
-            DateTime date = dtpDate.Value.Date;
-            _students = _studentRepo.GetAll();
+            grid.DataSource = _sheet.Entries;
 
-            // Pre-fill statuses that were already saved for this course and day, so saving
-            // again updates them instead of resetting everybody to "Present".
-            var existing = _attendanceRepo.GetStatusesByCourseAndDate(courseId, date);
-
-            var bindingList = _students.Select(s => new AttendanceRow
-            {
-                StudentID = s.StudentID,
-                StudentNumber = s.StudentNumber,
-                FullName = s.FullName,
-                Status = existing.TryGetValue(s.StudentID, out var saved) ? saved : AttendanceStatus.Present
-            }).ToList();
-
-            grid.DataSource = bindingList;
-
-            _loadedCourseId = courseId;
-            _loadedCourseName = cmbCourse.Text;
-            _loadedDate = date;
             _lastCourseIndex = cmbCourse.SelectedIndex;
-            _lastDate = date;
+            _lastDate = _sheet.Date;
             _isDirty = false;
 
-            lblInfo.Text = existing.Count > 0
-                ? $"Saved attendance loaded ({existing.Count} record(s)). Saving will update it."
+            lblInfo.Text = _sheet.SavedRecordCount > 0
+                ? $"Saved attendance loaded ({_sheet.SavedRecordCount} record(s)). Saving will update it."
                 : "";
         }
 
         private void BtnSave_Click(object? sender, EventArgs e)
         {
-            if (_loadedCourseId == null || _loadedDate == null)
+            if (_sheet == null)
             {
                 MessageBox.Show("Please load students first.");
                 return;
@@ -229,73 +209,10 @@ namespace StudentAttendanceSystem
             // Make sure an edit still in progress in the grid is included.
             grid.EndEdit();
 
-            if (grid.DataSource is not System.Collections.IEnumerable data)
-            {
-                MessageBox.Show("No attendance data to save.");
-                return;
-            }
-
-            var list = new List<AttendanceRecord>();
-            foreach (var item in data)
-            {
-                if (item is AttendanceRow row)
-                {
-                    list.Add(new AttendanceRecord
-                    {
-                        StudentID = row.StudentID,
-                        CourseID = _loadedCourseId.Value,
-                        AttendanceDate = _loadedDate.Value,
-                        Status = row.Status ?? AttendanceStatus.Present
-                    });
-                }
-            }
-
             try
             {
-                var changes = _attendanceRepo.SaveAttendance(list);
-
-                // Notifications are based on what actually changed in the database:
-                // saving the same attendance again does not repeat SMS or instructor alerts.
-                int absentCount = AbsenceNotificationPlanner.AbsentCount(changes);
-
-                if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
-                {
-                    MessageBox.Show(
-                        $"Instructor Notification\n\n" +
-                        $"Course: {_loadedCourseName}\n" +
-                        $"Date: {_loadedDate.Value:dd.MM.yyyy}\n" +
-                        $"Absent Students: {absentCount}",
-                        "Instructor Alert",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning
-                    );
-                }
-
-                var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes);
-                if (studentsToNotify.Count > 0)
-                {
-                    // One query for all absence totals and the already-loaded student list
-                    // (previously: two queries plus a full student reload per absent student).
-                    var absenceCounts = _attendanceRepo.GetAbsenceCountsByCourse(_loadedCourseId.Value);
-                    var studentsById = _students.ToDictionary(s => s.StudentID);
-
-                    foreach (int studentId in studentsToNotify)
-                    {
-                        string studentNumber = studentsById.TryGetValue(studentId, out var student)
-                            ? student.StudentNumber
-                            : studentId.ToString();
-
-                        int absences = absenceCounts.TryGetValue(studentId, out var n) ? n : 0;
-                        string message = AbsencePolicy.BuildStudentMessage(absences);
-
-                        MessageBox.Show(
-                            $"Student Number: {studentNumber}\nMessage: {message}",
-                            "SMS Notification",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information
-                        );
-                    }
-                }
+                // The service saves, then sends the instructor alert and SMS notices if needed.
+                _attendance.Save(_sheet);
 
                 _isDirty = false;
                 lblInfo.Text = "";
@@ -305,17 +222,6 @@ namespace StudentAttendanceSystem
             {
                 MessageBox.Show("Error saving attendance: " + ex.Message);
             }
-        }
-
-        private class AttendanceRow
-        {
-            public int StudentID { get; set; }
-            public string StudentNumber { get; set; } = "";
-            public string FullName { get; set; } = "";
-
-            // The grid's combo box column writes into this; it can be null if the cell is cleared,
-            // which saving treats as "Present".
-            public string? Status { get; set; } = AttendanceStatus.Present;
         }
     }
 }

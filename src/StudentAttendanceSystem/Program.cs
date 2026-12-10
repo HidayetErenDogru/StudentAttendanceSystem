@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Threading;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Forms;
+using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem
 {
@@ -30,7 +33,25 @@ namespace StudentAttendanceSystem
                 return;
             }
 
-            Application.Run(new MainForm());
+            Application.Run(CreateMainForm());
+        }
+
+        /// <summary>
+        /// Composition root: the only place that knows the concrete classes. Every other class
+        /// receives its dependencies through its constructor (Forms -> Services -> Repositories).
+        /// </summary>
+        internal static MainForm CreateMainForm()
+        {
+            IStudentRepository studentRepository = new StudentRepository();
+            ICourseRepository courseRepository = new CourseRepository();
+            IAttendanceRepository attendanceRepository = new AttendanceRepository();
+            INotificationSender notifications = new MessageBoxNotificationSender();
+
+            var studentService = new StudentService(studentRepository);
+            var courseService = new CourseService(courseRepository);
+            var attendanceService = new AttendanceService(studentRepository, attendanceRepository, notifications);
+
+            return new MainForm(new FormFactory(studentService, courseService, attendanceService));
         }
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)

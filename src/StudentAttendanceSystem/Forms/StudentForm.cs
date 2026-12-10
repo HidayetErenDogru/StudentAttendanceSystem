@@ -1,10 +1,9 @@
 ﻿using System;
 using System.Windows.Forms;
-using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
-namespace StudentAttendanceSystem
+namespace StudentAttendanceSystem.Forms
 {
     public class StudentForm : Form
     {
@@ -17,11 +16,13 @@ namespace StudentAttendanceSystem
         private Button btnUpdate;
         private Button btnDelete;
         private DataGridView grid;
-        private readonly StudentRepository _repo = new StudentRepository();
+        private readonly StudentService _service;
         private int? _selectedId = null;
 
-        public StudentForm()
+        public StudentForm(StudentService service)
         {
+            _service = service ?? throw new ArgumentNullException(nameof(service));
+
             Text = "Student Management";
             Width = 700;
             Height = 400;
@@ -64,28 +65,33 @@ namespace StudentAttendanceSystem
 
         private void LoadStudents()
         {
-            grid.DataSource = _repo.GetAll();
+            grid.DataSource = _service.GetAll();
             if (grid.Columns["StudentID"] is DataGridViewColumn idColumn)
                 idColumn.Visible = false;
         }
 
-        /// <summary>Reads the text boxes; optional fields that are left empty become NULL.</summary>
+        /// <summary>Copies the text boxes into a Student; the service trims and validates.</summary>
         private Student ReadInputs() => new Student
         {
-            StudentNumber = txtNumber.Text.Trim(),
-            FullName = txtName.Text.Trim(),
-            Department = InputValidator.TextOrNull(txtDept.Text),
-            ClassLevel = InputValidator.TextOrNull(txtClass.Text),
-            PhoneNumber = InputValidator.TextOrNull(txtPhone.Text)
+            StudentNumber = txtNumber.Text,
+            FullName = txtName.Text,
+            Department = txtDept.Text,
+            ClassLevel = txtClass.Text,
+            PhoneNumber = txtPhone.Text
         };
 
-        /// <summary>Shows validation errors; returns true when the input is valid.</summary>
-        private static bool ShowErrorsIfInvalid(System.Collections.Generic.List<string> errors)
+        /// <summary>Refreshes the list after a change (or when the record no longer exists).</summary>
+        private void AfterChange(ServiceResult result)
         {
-            if (errors.Count == 0) return true;
-            MessageBox.Show(string.Join("\n", errors), "Missing Information",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return false;
+            if (result.Status is ResultStatus.ValidationFailed or ResultStatus.Duplicate)
+            {
+                ResultDialogs.ShowProblem(result);   // keep the inputs so the user can fix them
+                return;
+            }
+
+            ResultDialogs.ShowProblem(result);       // NotFound: tell the user, then refresh
+            LoadStudents();
+            ClearForm();
         }
 
         /// <summary>Clears the inputs and the selection so a deleted/old record can not be edited by mistake.</summary>
@@ -102,19 +108,9 @@ namespace StudentAttendanceSystem
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            var s = ReadInputs();
-            if (!ShowErrorsIfInvalid(InputValidator.ValidateStudent(s))) return;
-
             try
             {
-                _repo.Add(s);
-                LoadStudents();
-                ClearForm();
-            }
-            catch (DuplicateStudentNumberException)
-            {
-                MessageBox.Show($"Student number {s.StudentNumber} is already registered.", "Duplicate Student Number",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AfterChange(_service.Add(ReadInputs()));
             }
             catch (Exception ex)
             {
@@ -132,20 +128,10 @@ namespace StudentAttendanceSystem
 
             var s = ReadInputs();
             s.StudentID = _selectedId.Value;
-            if (!ShowErrorsIfInvalid(InputValidator.ValidateStudent(s))) return;
 
             try
             {
-                if (_repo.Update(s) == 0)
-                    MessageBox.Show("This student no longer exists. The list has been refreshed.");
-
-                LoadStudents();
-                ClearForm();
-            }
-            catch (DuplicateStudentNumberException)
-            {
-                MessageBox.Show($"Student number {s.StudentNumber} belongs to another student.", "Duplicate Student Number",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AfterChange(_service.Update(s));
             }
             catch (Exception ex)
             {
@@ -163,21 +149,11 @@ namespace StudentAttendanceSystem
 
             try
             {
-                int attendanceCount = _repo.CountAttendanceRecords(_selectedId.Value);
-                string question = attendanceCount > 0
-                    ? $"This student has {attendanceCount} attendance record(s).\n" +
-                      "The student and all of these records will be permanently deleted.\n\nContinue?"
-                    : "The student will be permanently deleted.\n\nContinue?";
-
-                if (MessageBox.Show(question, "Confirm Delete", MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                int attendanceCount = _service.CountAttendanceRecords(_selectedId.Value);
+                if (!ResultDialogs.ConfirmDelete("student", attendanceCount))
                     return;
 
-                if (_repo.Delete(_selectedId.Value) == 0)
-                    MessageBox.Show("This student no longer exists. The list has been refreshed.");
-
-                LoadStudents();
-                ClearForm();
+                AfterChange(_service.Delete(_selectedId.Value));
             }
             catch (Exception ex)
             {
