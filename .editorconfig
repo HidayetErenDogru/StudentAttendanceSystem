@@ -1,0 +1,15 @@
+root = true
+
+[*]
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+# UTF-8 with BOM keeps Turkish characters intact regardless of the machine's code page.
+charset = utf-8-bom
+indent_size = 4
+
+[*.{csproj,props,targets,xml,resx,json,yml,yaml}]
+charset = utf-8
+indent_size = 2

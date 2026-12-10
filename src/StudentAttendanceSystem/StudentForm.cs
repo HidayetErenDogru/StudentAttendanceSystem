@@ -1,0 +1,163 @@
+﻿using System;
+using System.Windows.Forms;
+using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Models;
+
+namespace StudentAttendanceSystem
+{
+    public class StudentForm : Form
+    {
+        private TextBox txtNumber;
+        private TextBox txtName;
+        private TextBox txtDept;
+        private TextBox txtClass;
+        private TextBox txtPhone;
+        private Button btnAdd;
+        private Button btnUpdate;
+        private Button btnDelete;
+        private DataGridView grid;
+        private readonly StudentRepository _repo = new StudentRepository();
+        private int? _selectedId = null;
+
+        public StudentForm()
+        {
+            Text = "Student Management";
+            Width = 700;
+            Height = 400;
+            StartPosition = FormStartPosition.CenterParent;
+
+            Label lblNumber = new Label { Text = "Student Number", Left = 10, Top = 15, Width = 100 };
+            Label lblName = new Label { Text = "Full Name", Left = 10, Top = 45, Width = 100 };
+            Label lblDept = new Label { Text = "Department", Left = 10, Top = 75, Width = 100 };
+            Label lblClass = new Label { Text = "Class Level", Left = 10, Top = 105, Width = 100 };
+            Label lblPhone = new Label { Text = "Phone Number", Left = 10, Top = 135, Width = 100 };
+
+            txtNumber = new TextBox { Left = 120, Top = 12, Width = 200 };
+            txtName = new TextBox { Left = 120, Top = 42, Width = 200 };
+            txtDept = new TextBox { Left = 120, Top = 72, Width = 200 };
+            txtClass = new TextBox { Left = 120, Top = 102, Width = 200 };
+            txtPhone = new TextBox { Left = 120, Top = 132, Width = 200 };
+
+            btnAdd = new Button { Text = "Add", Left = 350, Top = 12, Width = 80 };
+            btnUpdate = new Button { Text = "Update", Left = 350, Top = 42, Width = 80 };
+            btnDelete = new Button { Text = "Delete", Left = 350, Top = 72, Width = 80 };
+
+            btnAdd.Click += BtnAdd_Click;
+            btnUpdate.Click += BtnUpdate_Click;
+            btnDelete.Click += BtnDelete_Click;
+
+            grid = new DataGridView { Left = 10, Top = 175, Width = 660, Height = 165, ReadOnly = true, AutoGenerateColumns = true };
+            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            grid.MultiSelect = false;
+            grid.CellClick += Grid_CellClick;
+
+            Controls.AddRange(new Control[] {
+                lblNumber, lblName, lblDept, lblClass, lblPhone,
+                txtNumber, txtName, txtDept, txtClass, txtPhone,
+                btnAdd, btnUpdate, btnDelete,
+                grid
+            });
+
+            LoadStudents();
+        }
+
+        private void LoadStudents()
+        {
+            grid.DataSource = _repo.GetAll();
+            if (grid.Columns["StudentID"] != null)
+                grid.Columns["StudentID"].Visible = false;
+        }
+
+        private void BtnAdd_Click(object sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(txtName.Text))
+            {
+                MessageBox.Show("Full Name is required.");
+                return;
+            }
+
+            var s = new Student
+            {
+                StudentNumber = txtNumber.Text.Trim(),
+                FullName = txtName.Text.Trim(),
+                Department = txtDept.Text.Trim(),
+                ClassLevel = txtClass.Text.Trim(),
+                PhoneNumber = txtPhone.Text.Trim()
+            };
+
+            try
+            {
+                _repo.Add(s);
+                LoadStudents();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error adding student: " + ex.Message);
+            }
+        }
+
+        private void BtnUpdate_Click(object sender, EventArgs e)
+        {
+            if (_selectedId == null)
+            {
+                MessageBox.Show("Please select a student.");
+                return;
+            }
+
+            var s = new Student
+            {
+                StudentID = _selectedId.Value,
+                StudentNumber = txtNumber.Text.Trim(),
+                FullName = txtName.Text.Trim(),
+                Department = txtDept.Text.Trim(),
+                ClassLevel = txtClass.Text.Trim(),
+                PhoneNumber = txtPhone.Text.Trim()
+            };
+
+            try
+            {
+                _repo.Update(s);
+                LoadStudents();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error updating student: " + ex.Message);
+            }
+        }
+
+        private void BtnDelete_Click(object sender, EventArgs e)
+        {
+            if (_selectedId == null)
+            {
+                MessageBox.Show("Please select a student.");
+                return;
+            }
+
+            if (MessageBox.Show("Are you sure?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            {
+                try
+                {
+                    _repo.Delete(_selectedId.Value);
+                    LoadStudents();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Error deleting student: " + ex.Message);
+                }
+            }
+        }
+
+        private void Grid_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            var row = grid.Rows[e.RowIndex];
+
+            _selectedId = (int)row.Cells["StudentID"].Value;
+            txtNumber.Text = row.Cells["StudentNumber"].Value?.ToString();
+            txtName.Text = row.Cells["FullName"].Value?.ToString();
+            txtDept.Text = row.Cells["Department"].Value?.ToString();
+            txtClass.Text = row.Cells["ClassLevel"].Value?.ToString();
+            txtPhone.Text = row.Cells["PhoneNumber"].Value?.ToString();
+        }
+    }
+}

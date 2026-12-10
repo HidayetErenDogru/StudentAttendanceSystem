@@ -1,0 +1,15 @@
+# Normalize line endings in the repository; check out with native endings.
+* text=auto
+
+*.cs     text diff=csharp
+*.csproj text
+*.sln    text eol=crlf
+*.resx   text
+*.md     text
+*.json   text
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.gif binary
+*.db  binary
