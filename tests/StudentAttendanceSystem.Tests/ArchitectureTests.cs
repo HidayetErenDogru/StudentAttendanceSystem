@@ -107,6 +107,7 @@ public class ArchitectureTests
     [InlineData(typeof(CourseRepository), typeof(ICourseRepository))]
     [InlineData(typeof(AttendanceRepository), typeof(IAttendanceRepository))]
     [InlineData(typeof(EnrollmentRepository), typeof(IEnrollmentRepository))]
+    [InlineData(typeof(NotificationLogRepository), typeof(INotificationLogRepository))]
     [InlineData(typeof(MessageBoxNotificationSender), typeof(INotificationSender))]
     public void Implementations_fulfil_their_interfaces(Type implementation, Type contract) =>
         Assert.True(contract.IsAssignableFrom(implementation));

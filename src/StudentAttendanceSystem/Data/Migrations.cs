@@ -13,6 +13,7 @@ namespace StudentAttendanceSystem.Data
         {
             new(1, "Remove orphan attendance and index attendance by lesson", V1_CleanUpOrphansAndIndex),
             new(2, "Add course enrollments", V2_AddEnrollments),
+            new(3, "Add notification log", V3_AddNotificationLog),
         };
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
@@ -60,6 +61,48 @@ INSERT INTO Enrollments (StudentID, CourseID)
 SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;");
 
             return enrolled > 0 ? $"enrolled existing students in existing courses ({enrolled} enrollment(s))" : null;
+        }
+
+        /// <summary>
+        /// Remembers which notifications were sent for a lesson, so a student marked
+        /// Absent -> Present -> Absent on the same day gets one SMS, and the instructor one alert.
+        /// Absences that already exist are treated as notified, so the upgrade sends nothing.
+        /// </summary>
+        private static string? V3_AddNotificationLog(SQLiteConnection conn, SQLiteTransaction tx)
+        {
+            Execute(conn, tx, @"
+CREATE TABLE Notifications (
+    NotificationID  INTEGER PRIMARY KEY AUTOINCREMENT,
+    Kind            TEXT NOT NULL CHECK (Kind IN ('StudentAbsence', 'InstructorAlert')),
+    CourseID        INTEGER NOT NULL REFERENCES Courses(CourseID),
+    AttendanceDate  TEXT NOT NULL,
+    StudentID       INTEGER REFERENCES Students(StudentID),
+    SentAt          TEXT NOT NULL,
+    CHECK ((Kind = 'StudentAbsence') = (StudentID IS NOT NULL))
+);");
+            // One notification of each kind per lesson (and per student for SMS).
+            Execute(conn, tx, @"
+CREATE UNIQUE INDEX UX_Notifications_Lesson
+    ON Notifications(Kind, CourseID, AttendanceDate, IFNULL(StudentID, 0));");
+            Execute(conn, tx, "CREATE INDEX IX_Notifications_Student ON Notifications(StudentID);");
+
+            int sms = Execute(conn, tx, @"
+INSERT INTO Notifications (Kind, CourseID, AttendanceDate, StudentID, SentAt)
+SELECT 'StudentAbsence', CourseID, AttendanceDate, StudentID, 'before-upgrade'
+FROM Attendance WHERE Status = 'Absent';");
+
+            // 3 = the instructor alert threshold when this migration was written. A migration is a
+            // frozen snapshot, so the number is written here rather than read from the services.
+            int alerts = Execute(conn, tx, @"
+INSERT INTO Notifications (Kind, CourseID, AttendanceDate, StudentID, SentAt)
+SELECT 'InstructorAlert', CourseID, AttendanceDate, NULL, 'before-upgrade'
+FROM Attendance WHERE Status = 'Absent'
+GROUP BY CourseID, AttendanceDate
+HAVING COUNT(*) >= 3;");
+
+            return sms + alerts > 0
+                ? $"marked existing absences as notified ({sms} SMS, {alerts} instructor alert(s))"
+                : null;
         }
     }
 }

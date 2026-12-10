@@ -21,7 +21,7 @@ public class AttendanceServiceTests : IDisposable
 
     public AttendanceServiceTests()
     {
-        _service = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), _sender);
+        _service = TestData.CreateAttendanceService(_sender);
 
         int courseId = TestData.AddCourse("SE300", "Software Testing");
         _course = new CourseRepository().GetAll().Single(c => c.CourseID == courseId);
@@ -43,9 +43,59 @@ public class AttendanceServiceTests : IDisposable
     [Fact]
     public void Constructor_requires_all_dependencies()
     {
-        Assert.Throws<ArgumentNullException>(() => new AttendanceService(null!, new AttendanceRepository(), _sender));
-        Assert.Throws<ArgumentNullException>(() => new AttendanceService(new EnrollmentRepository(), null!, _sender));
-        Assert.Throws<ArgumentNullException>(() => new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), null!));
+        var enrollments = new EnrollmentRepository();
+        var attendance = new AttendanceRepository();
+        var log = new NotificationLogRepository();
+
+        Assert.Throws<ArgumentNullException>(() => new AttendanceService(null!, attendance, log, _sender));
+        Assert.Throws<ArgumentNullException>(() => new AttendanceService(enrollments, null!, log, _sender));
+        Assert.Throws<ArgumentNullException>(() => new AttendanceService(enrollments, attendance, null!, _sender));
+        Assert.Throws<ArgumentNullException>(() => new AttendanceService(enrollments, attendance, log, null!));
+    }
+
+    [Fact]
+    public void Absent_present_absent_on_the_same_day_sends_one_sms()
+    {
+        _service.Save(SheetWithAbsent(_students[0]));
+        _service.Save(SheetWithAbsent());                 // corrected to Present
+        var result = _service.Save(SheetWithAbsent(_students[0]));   // Absent again
+
+        Assert.Equal(0, result.StudentsNotified);
+        Assert.Single(_sender.Notices);
+        Assert.Equal(1, _db.Scalar("SELECT COUNT(*) FROM Notifications WHERE Kind='StudentAbsence';"));
+    }
+
+    [Fact]
+    public void An_absence_on_another_day_is_notified_again()
+    {
+        _service.Save(SheetWithAbsent(_students[0]));
+
+        var nextDay = _service.LoadSheet(_course, Day.AddDays(7));
+        nextDay.Entries.Single(e => e.StudentID == _students[0]).Status = AttendanceStatus.Absent;
+        _service.Save(nextDay);
+
+        Assert.Equal(2, _sender.Notices.Count);
+        Assert.Equal(AbsencePolicy.BuildStudentMessage(2), _sender.Notices[1].Message);
+    }
+
+    [Fact]
+    public void Instructor_is_alerted_at_most_once_per_lesson()
+    {
+        _service.Save(SheetWithAbsent(_students[0], _students[1], _students[2]));
+        var result = _service.Save(SheetWithAbsent(_students[0], _students[1], _students[2], _students[3]));
+
+        Assert.False(result.InstructorAlerted);
+        Assert.Single(_sender.Alerts);
+        Assert.Equal(1, result.StudentsNotified);          // the 4th student still gets their SMS
+    }
+
+    [Fact]
+    public void Deleting_a_notified_student_also_removes_their_notification_log()
+    {
+        _service.Save(SheetWithAbsent(_students[0]));
+
+        Assert.Equal(1, new StudentRepository().Delete(_students[0]));
+        Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM Notifications WHERE Kind='StudentAbsence';"));
     }
 
     [Fact]

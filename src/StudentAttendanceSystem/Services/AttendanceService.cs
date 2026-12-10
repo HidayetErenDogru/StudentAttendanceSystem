@@ -14,12 +14,18 @@ namespace StudentAttendanceSystem.Services
     {
         private readonly IEnrollmentRepository _enrollments;
         private readonly IAttendanceRepository _attendance;
+        private readonly INotificationLogRepository _notificationLog;
         private readonly INotificationSender _notifications;
 
-        public AttendanceService(IEnrollmentRepository enrollments, IAttendanceRepository attendance, INotificationSender notifications)
+        public AttendanceService(
+            IEnrollmentRepository enrollments,
+            IAttendanceRepository attendance,
+            INotificationLogRepository notificationLog,
+            INotificationSender notifications)
         {
             _enrollments = enrollments ?? throw new ArgumentNullException(nameof(enrollments));
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
+            _notificationLog = notificationLog ?? throw new ArgumentNullException(nameof(notificationLog));
             _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         }
 
@@ -45,8 +51,10 @@ namespace StudentAttendanceSystem.Services
         }
 
         /// <summary>
-        /// Saves the sheet in one transaction, then notifies based on what actually changed:
-        /// saving the same attendance again does not repeat SMS or instructor alerts.
+        /// Saves the sheet in one transaction, then notifies based on what actually changed.
+        /// Each notification is sent at most once per lesson: saving again, or marking a student
+        /// Absent -> Present -> Absent on the same day, does not repeat SMS or instructor alerts.
+        /// A notification is recorded before it is sent, so it is never sent twice.
         /// </summary>
         public AttendanceSaveResult Save(AttendanceSheet sheet)
         {
@@ -62,18 +70,23 @@ namespace StudentAttendanceSystem.Services
 
             var changes = _attendance.SaveAttendance(records);
 
-            bool alerted = AbsenceNotificationPlanner.ShouldAlertInstructor(changes);
+            int courseId = sheet.Course.CourseID;
+
+            bool alerted = AbsenceNotificationPlanner.ShouldAlertInstructor(changes)
+                           && _notificationLog.TryRecordInstructorAlert(courseId, sheet.Date);
             if (alerted)
             {
                 _notifications.SendInstructorAlert(new InstructorAlert(
                     sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes)));
             }
 
-            var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes);
+            var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes)
+                .Where(id => _notificationLog.TryRecordStudentAbsence(courseId, sheet.Date, id))
+                .ToList();
             if (studentsToNotify.Count > 0)
             {
                 // One query for all absence totals; numbers come from the sheet already in memory.
-                var absenceCounts = _attendance.GetAbsenceCountsByCourse(sheet.Course.CourseID);
+                var absenceCounts = _attendance.GetAbsenceCountsByCourse(courseId);
                 var numbersById = sheet.Entries.ToDictionary(e => e.StudentID, e => e.StudentNumber);
 
                 foreach (int studentId in studentsToNotify)

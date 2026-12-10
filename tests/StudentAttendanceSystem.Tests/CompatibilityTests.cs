@@ -129,6 +129,26 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     }
 
     [Fact]
+    public void Existing_absences_count_as_already_notified_after_the_upgrade()
+    {
+        Assert.Contains("v3: marked existing absences as notified (1 SMS, 0 instructor alert(s))", _report.Notes);
+
+        // The legacy absent student is corrected to Present and then marked Absent again: no new SMS.
+        var sender = new FakeNotificationSender();
+        var service = TestData.CreateAttendanceService(sender);
+        var course = new CourseRepository().GetAll().Single();
+        var day = new DateTime(2025, 3, 14);
+        foreach (var status in new[] { AttendanceStatus.Present, AttendanceStatus.Absent })
+        {
+            var sheet = service.LoadSheet(course, day);
+            sheet.Entries.Single(e => e.StudentNumber == "L002").Status = status;
+            service.Save(sheet);
+        }
+
+        Assert.Empty(sender.Notices);
+    }
+
+    [Fact]
     public void Attendance_is_indexed_by_lesson()
     {
         Assert.Equal(1, Count(_path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='IX_Attendance_Course_Date';"));

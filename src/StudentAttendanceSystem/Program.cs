@@ -46,12 +46,14 @@ namespace StudentAttendanceSystem
             ICourseRepository courseRepository = new CourseRepository();
             IEnrollmentRepository enrollmentRepository = new EnrollmentRepository();
             IAttendanceRepository attendanceRepository = new AttendanceRepository();
+            INotificationLogRepository notificationLogRepository = new NotificationLogRepository();
             INotificationSender notifications = new MessageBoxNotificationSender();
 
             var studentService = new StudentService(studentRepository);
             var courseService = new CourseService(courseRepository);
             var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository);
-            var attendanceService = new AttendanceService(enrollmentRepository, attendanceRepository, notifications);
+            var attendanceService = new AttendanceService(
+                enrollmentRepository, attendanceRepository, notificationLogRepository, notifications);
 
             return new MainForm(new FormFactory(studentService, courseService, enrollmentService, attendanceService));
         }

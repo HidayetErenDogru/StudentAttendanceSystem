@@ -105,7 +105,7 @@ public class EnrollmentTests : IDisposable
     public void Attendance_sheet_shows_only_enrolled_students()
     {
         _service.Save(_course, new[] { _ali, _zeynep });
-        var attendance = new AttendanceService(_repo, new AttendanceRepository(), new FakeNotificationSender());
+        var attendance = TestData.CreateAttendanceService(new FakeNotificationSender());
 
         var sheet = attendance.LoadSheet(new Course { CourseID = _course, CourseName = "Course One" }, Day);
 
