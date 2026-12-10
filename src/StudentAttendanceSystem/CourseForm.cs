@@ -2,6 +2,7 @@
 using System.Windows.Forms;
 using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem
 {
@@ -62,25 +63,43 @@ namespace StudentAttendanceSystem
                 grid.Columns["CourseID"].Visible = false;
         }
 
-        private void BtnAdd_Click(object sender, EventArgs e)
+        /// <summary>Reads the text boxes; optional fields that are left empty become NULL.</summary>
+        private Course ReadInputs() => new Course
         {
-            if (string.IsNullOrWhiteSpace(txtName.Text))
-            {
-                MessageBox.Show("Course Name is required.");
-                return;
-            }
+            CourseCode = InputValidator.TextOrNull(txtCode.Text),
+            CourseName = txtName.Text.Trim(),
+            InstructorName = InputValidator.TextOrNull(txtInst.Text)
+        };
 
-            var c = new Course
-            {
-                CourseCode = txtCode.Text.Trim(),
-                CourseName = txtName.Text.Trim(),
-                InstructorName = txtInst.Text.Trim()
-            };
+        /// <summary>Shows validation errors; returns true when the input is valid.</summary>
+        private static bool ShowErrorsIfInvalid(System.Collections.Generic.List<string> errors)
+        {
+            if (errors.Count == 0) return true;
+            MessageBox.Show(string.Join("\n", errors), "Missing Information",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        /// <summary>Clears the inputs and the selection so a deleted/old record can not be edited by mistake.</summary>
+        private void ClearForm()
+        {
+            _selectedId = null;
+            txtCode.Clear();
+            txtName.Clear();
+            txtInst.Clear();
+            grid.ClearSelection();
+        }
+
+        private void BtnAdd_Click(object? sender, EventArgs e)
+        {
+            var c = ReadInputs();
+            if (!ShowErrorsIfInvalid(InputValidator.ValidateCourse(c))) return;
 
             try
             {
                 _repo.Add(c);
                 LoadCourses();
+                ClearForm();
             }
             catch (Exception ex)
             {
@@ -88,7 +107,7 @@ namespace StudentAttendanceSystem
             }
         }
 
-        private void BtnUpdate_Click(object sender, EventArgs e)
+        private void BtnUpdate_Click(object? sender, EventArgs e)
         {
             if (_selectedId == null)
             {
@@ -96,18 +115,17 @@ namespace StudentAttendanceSystem
                 return;
             }
 
-            var c = new Course
-            {
-                CourseID = _selectedId.Value,
-                CourseCode = txtCode.Text.Trim(),
-                CourseName = txtName.Text.Trim(),
-                InstructorName = txtInst.Text.Trim()
-            };
+            var c = ReadInputs();
+            c.CourseID = _selectedId.Value;
+            if (!ShowErrorsIfInvalid(InputValidator.ValidateCourse(c))) return;
 
             try
             {
-                _repo.Update(c);
+                if (_repo.Update(c) == 0)
+                    MessageBox.Show("This course no longer exists. The list has been refreshed.");
+
                 LoadCourses();
+                ClearForm();
             }
             catch (Exception ex)
             {
@@ -115,7 +133,7 @@ namespace StudentAttendanceSystem
             }
         }
 
-        private void BtnDelete_Click(object sender, EventArgs e)
+        private void BtnDelete_Click(object? sender, EventArgs e)
         {
             if (_selectedId == null)
             {
@@ -135,8 +153,11 @@ namespace StudentAttendanceSystem
                         MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     return;
 
-                _repo.Delete(_selectedId.Value);
+                if (_repo.Delete(_selectedId.Value) == 0)
+                    MessageBox.Show("This course no longer exists. The list has been refreshed.");
+
                 LoadCourses();
+                ClearForm();
             }
             catch (Exception ex)
             {

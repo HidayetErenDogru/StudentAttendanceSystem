@@ -41,13 +41,14 @@ namespace StudentAttendanceSystem.Repositories
                            VALUES (@code, @name, @inst);";
 
             using var cmd = new SQLiteCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@code", (object)c.CourseCode ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@code", (object?)c.CourseCode ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", c.CourseName);
-            cmd.Parameters.AddWithValue("@inst", (object)c.InstructorName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@inst", (object?)c.InstructorName ?? DBNull.Value);
             cmd.ExecuteNonQuery();
         }
 
-        public void Update(Course c)
+        /// <returns>Number of rows updated (0 if the course no longer exists).</returns>
+        public int Update(Course c)
         {
             using var conn = Database.GetConnection();
             conn.Open();
@@ -58,11 +59,11 @@ namespace StudentAttendanceSystem.Repositories
                            WHERE CourseID = @id;";
 
             using var cmd = new SQLiteCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@code", (object)c.CourseCode ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@code", (object?)c.CourseCode ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", c.CourseName);
-            cmd.Parameters.AddWithValue("@inst", (object)c.InstructorName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@inst", (object?)c.InstructorName ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@id", c.CourseID);
-            cmd.ExecuteNonQuery();
+            return cmd.ExecuteNonQuery();
         }
 
         /// <summary>Number of attendance records that belong to the course.</summary>

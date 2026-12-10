@@ -2,6 +2,7 @@
 using System.Windows.Forms;
 using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem
 {
@@ -68,27 +69,52 @@ namespace StudentAttendanceSystem
                 grid.Columns["StudentID"].Visible = false;
         }
 
-        private void BtnAdd_Click(object sender, EventArgs e)
+        /// <summary>Reads the text boxes; optional fields that are left empty become NULL.</summary>
+        private Student ReadInputs() => new Student
         {
-            if (string.IsNullOrWhiteSpace(txtName.Text))
-            {
-                MessageBox.Show("Full Name is required.");
-                return;
-            }
+            StudentNumber = txtNumber.Text.Trim(),
+            FullName = txtName.Text.Trim(),
+            Department = InputValidator.TextOrNull(txtDept.Text),
+            ClassLevel = InputValidator.TextOrNull(txtClass.Text),
+            PhoneNumber = InputValidator.TextOrNull(txtPhone.Text)
+        };
 
-            var s = new Student
-            {
-                StudentNumber = txtNumber.Text.Trim(),
-                FullName = txtName.Text.Trim(),
-                Department = txtDept.Text.Trim(),
-                ClassLevel = txtClass.Text.Trim(),
-                PhoneNumber = txtPhone.Text.Trim()
-            };
+        /// <summary>Shows validation errors; returns true when the input is valid.</summary>
+        private static bool ShowErrorsIfInvalid(System.Collections.Generic.List<string> errors)
+        {
+            if (errors.Count == 0) return true;
+            MessageBox.Show(string.Join("\n", errors), "Missing Information",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        /// <summary>Clears the inputs and the selection so a deleted/old record can not be edited by mistake.</summary>
+        private void ClearForm()
+        {
+            _selectedId = null;
+            txtNumber.Clear();
+            txtName.Clear();
+            txtDept.Clear();
+            txtClass.Clear();
+            txtPhone.Clear();
+            grid.ClearSelection();
+        }
+
+        private void BtnAdd_Click(object? sender, EventArgs e)
+        {
+            var s = ReadInputs();
+            if (!ShowErrorsIfInvalid(InputValidator.ValidateStudent(s))) return;
 
             try
             {
                 _repo.Add(s);
                 LoadStudents();
+                ClearForm();
+            }
+            catch (DuplicateStudentNumberException)
+            {
+                MessageBox.Show($"Student number {s.StudentNumber} is already registered.", "Duplicate Student Number",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
@@ -96,7 +122,7 @@ namespace StudentAttendanceSystem
             }
         }
 
-        private void BtnUpdate_Click(object sender, EventArgs e)
+        private void BtnUpdate_Click(object? sender, EventArgs e)
         {
             if (_selectedId == null)
             {
@@ -104,20 +130,22 @@ namespace StudentAttendanceSystem
                 return;
             }
 
-            var s = new Student
-            {
-                StudentID = _selectedId.Value,
-                StudentNumber = txtNumber.Text.Trim(),
-                FullName = txtName.Text.Trim(),
-                Department = txtDept.Text.Trim(),
-                ClassLevel = txtClass.Text.Trim(),
-                PhoneNumber = txtPhone.Text.Trim()
-            };
+            var s = ReadInputs();
+            s.StudentID = _selectedId.Value;
+            if (!ShowErrorsIfInvalid(InputValidator.ValidateStudent(s))) return;
 
             try
             {
-                _repo.Update(s);
+                if (_repo.Update(s) == 0)
+                    MessageBox.Show("This student no longer exists. The list has been refreshed.");
+
                 LoadStudents();
+                ClearForm();
+            }
+            catch (DuplicateStudentNumberException)
+            {
+                MessageBox.Show($"Student number {s.StudentNumber} belongs to another student.", "Duplicate Student Number",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
@@ -125,7 +153,7 @@ namespace StudentAttendanceSystem
             }
         }
 
-        private void BtnDelete_Click(object sender, EventArgs e)
+        private void BtnDelete_Click(object? sender, EventArgs e)
         {
             if (_selectedId == null)
             {
@@ -145,8 +173,11 @@ namespace StudentAttendanceSystem
                         MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     return;
 
-                _repo.Delete(_selectedId.Value);
+                if (_repo.Delete(_selectedId.Value) == 0)
+                    MessageBox.Show("This student no longer exists. The list has been refreshed.");
+
                 LoadStudents();
+                ClearForm();
             }
             catch (Exception ex)
             {

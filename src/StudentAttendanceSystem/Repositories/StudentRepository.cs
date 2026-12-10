@@ -23,7 +23,7 @@ namespace StudentAttendanceSystem.Repositories
                 var s = new Student
                 {
                     StudentID = reader.GetInt32(0),
-                    StudentNumber = reader.IsDBNull(1) ? null : reader.GetString(1),
+                    StudentNumber = reader.IsDBNull(1) ? "" : reader.GetString(1),
                     FullName = reader.GetString(2),
                     Department = reader.IsDBNull(3) ? null : reader.GetString(3),
                     ClassLevel = reader.IsDBNull(4) ? null : reader.GetString(4),
@@ -35,6 +35,7 @@ namespace StudentAttendanceSystem.Repositories
             return list;
         }
 
+        /// <exception cref="DuplicateStudentNumberException">The student number is already in use.</exception>
         public void Add(Student s)
         {
             using var conn = Database.GetConnection();
@@ -43,15 +44,13 @@ namespace StudentAttendanceSystem.Repositories
                            VALUES (@num, @name, @dep, @class, @phone);";
 
             using var cmd = new SQLiteCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@num", (object)s.StudentNumber ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@name", s.FullName);
-            cmd.Parameters.AddWithValue("@dep", (object)s.Department ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@class", (object)s.ClassLevel ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@phone", (object)s.PhoneNumber ?? DBNull.Value);
-            cmd.ExecuteNonQuery();
+            AddStudentParameters(cmd, s);
+            ExecuteTranslatingDuplicates(cmd, s);
         }
 
-        public void Update(Student s)
+        /// <returns>Number of rows updated (0 if the student no longer exists).</returns>
+        /// <exception cref="DuplicateStudentNumberException">The student number belongs to another student.</exception>
+        public int Update(Student s)
         {
             using var conn = Database.GetConnection();
             conn.Open();
@@ -60,18 +59,39 @@ namespace StudentAttendanceSystem.Repositories
                                FullName = @name,
                                Department = @dep,
                                ClassLevel = @class,
-                               PhoneNumber = @phone 
+                               PhoneNumber = @phone
                            WHERE StudentID = @id;";
 
             using var cmd = new SQLiteCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@num", (object)s.StudentNumber ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@name", s.FullName);
-            cmd.Parameters.AddWithValue("@dep", (object)s.Department ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@class", (object)s.ClassLevel ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@phone", (object)s.PhoneNumber ?? DBNull.Value);
+            AddStudentParameters(cmd, s);
             cmd.Parameters.AddWithValue("@id", s.StudentID);
-            cmd.ExecuteNonQuery();
+            return ExecuteTranslatingDuplicates(cmd, s);
         }
+
+        private static void AddStudentParameters(SQLiteCommand cmd, Student s)
+        {
+            cmd.Parameters.AddWithValue("@num", (object?)s.StudentNumber ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@name", s.FullName);
+            cmd.Parameters.AddWithValue("@dep", (object?)s.Department ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@class", (object?)s.ClassLevel ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@phone", (object?)s.PhoneNumber ?? DBNull.Value);
+        }
+
+        private static int ExecuteTranslatingDuplicates(SQLiteCommand cmd, Student s)
+        {
+            try
+            {
+                return cmd.ExecuteNonQuery();
+            }
+            catch (SQLiteException ex) when (IsDuplicateStudentNumber(ex))
+            {
+                throw new DuplicateStudentNumberException(s.StudentNumber, ex);
+            }
+        }
+
+        private static bool IsDuplicateStudentNumber(SQLiteException ex) =>
+            (ex.ResultCode == SQLiteErrorCode.Constraint || ex.ResultCode == SQLiteErrorCode.Constraint_Unique)
+            && ex.Message.Contains("Students.StudentNumber", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Number of attendance records that belong to the student.</summary>
         public int CountAttendanceRecords(int studentId)
