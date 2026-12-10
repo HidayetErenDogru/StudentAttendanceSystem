@@ -6,7 +6,7 @@ using StudentAttendanceSystem.Models;
 
 namespace StudentAttendanceSystem.Repositories
 {
-    public class CourseRepository
+    public class CourseRepository : ICourseRepository
     {
         public List<Course> GetAll()
         {

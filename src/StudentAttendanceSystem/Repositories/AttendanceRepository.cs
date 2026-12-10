@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.Data.SQLite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
-using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Repositories
 {
-    public class AttendanceRepository
+    public class AttendanceRepository : IAttendanceRepository
     {
         /// <summary>
         /// Saves (inserts or updates) the records in one transaction and reports, for each record,
@@ -168,19 +167,20 @@ WHERE A.CourseID = @cid";
                    FROM Attendance
                    WHERE StudentID = @sid
                      AND CourseID = @cid
-                     AND Status = 'Absent';";
+                     AND Status = @absent;";
 
             using var cmd = new SQLiteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@sid", studentId);
             cmd.Parameters.AddWithValue("@cid", courseId);
+            cmd.Parameters.AddWithValue("@absent", AttendanceStatus.Absent);
 
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
 
         public int GetRemainingAbsenceRight(int studentId, int courseId) =>
-            AbsencePolicy.RemainingAbsences(GetAbsenceCountByStudentAndCourse(studentId, courseId));
+            Services.AbsencePolicy.RemainingAbsences(GetAbsenceCountByStudentAndCourse(studentId, courseId));
 
         public bool IsFailedDueToAbsenteeism(int studentId, int courseId) =>
-            AbsencePolicy.IsFailed(GetAbsenceCountByStudentAndCourse(studentId, courseId));
+            Services.AbsencePolicy.IsFailed(GetAbsenceCountByStudentAndCourse(studentId, courseId));
     }
 }
