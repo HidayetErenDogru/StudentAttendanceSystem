@@ -176,11 +176,5 @@ WHERE A.CourseID = @cid";
 
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
-
-        public int GetRemainingAbsenceRight(int studentId, int courseId) =>
-            Services.AbsencePolicy.RemainingAbsences(GetAbsenceCountByStudentAndCourse(studentId, courseId));
-
-        public bool IsFailedDueToAbsenteeism(int studentId, int courseId) =>
-            Services.AbsencePolicy.IsFailed(GetAbsenceCountByStudentAndCourse(studentId, courseId));
     }
 }

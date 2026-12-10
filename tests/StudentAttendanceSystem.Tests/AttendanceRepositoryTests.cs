@@ -65,21 +65,6 @@ public class AttendanceRepositoryTests : IDisposable
         Assert.Equal(2, _repo.GetAbsenceCountByStudentAndCourse(_studentId, _courseId));
     }
 
-    // Absence rule: 3 absences are allowed, the 4th one means the student fails.
-    [Theory]
-    [InlineData(0, 3, false)]
-    [InlineData(1, 2, false)]
-    [InlineData(2, 1, false)]
-    [InlineData(3, 0, false)]
-    [InlineData(4, -1, true)]
-    public void Absence_rule_allows_three_absences(int absences, int expectedRemaining, bool expectedFailed)
-    {
-        RecordAbsences(_studentId, _courseId, absences);
-
-        Assert.Equal(expectedRemaining, _repo.GetRemainingAbsenceRight(_studentId, _courseId));
-        Assert.Equal(expectedFailed, _repo.IsFailedDueToAbsenteeism(_studentId, _courseId));
-    }
-
     [Fact]
     public void SaveAttendance_with_empty_list_does_nothing()
     {
