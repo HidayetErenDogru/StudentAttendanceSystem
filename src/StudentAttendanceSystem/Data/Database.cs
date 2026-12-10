@@ -44,10 +44,15 @@ namespace StudentAttendanceSystem.Data
             return new SQLiteConnection(GetConnectionString());
         }
 
-        public static void InitializeDatabase(bool seedDemoData = true)
+        /// <summary>
+        /// Creates the original tables if needed, upgrades the schema to the latest version
+        /// (backing up an existing file first) and optionally adds demo data to an empty database.
+        /// </summary>
+        public static MigrationReport InitializeDatabase(bool seedDemoData = true)
         {
             string dbPath = GetDatabasePath();
 
+            bool hadData = File.Exists(dbPath) && new FileInfo(dbPath).Length > 0;
             if (!File.Exists(dbPath))
             {
                 SQLiteConnection.CreateFile(dbPath);
@@ -96,11 +101,16 @@ CREATE TABLE IF NOT EXISTS Attendance (
             using (var cmd = new SQLiteCommand(createAttendance, conn))
                 cmd.ExecuteNonQuery();
 
+            // Bring the original (version 0) schema up to date.
+            var report = new SchemaMigrator(Migrations.All).Migrate(conn, dbPath, backupBeforeUpgrade: hadData);
+
             // Seed initial data if tables are empty
             if (seedDemoData && !IsSeeded(conn))
             {
                 SeedData(conn);
             }
+
+            return report;
         }
 
         private static bool IsSeeded(SQLiteConnection conn)

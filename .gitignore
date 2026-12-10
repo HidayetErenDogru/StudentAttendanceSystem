@@ -38,6 +38,7 @@ coverage*.info
 *.db-journal
 *.db-wal
 *.db-shm
+*.db.*.bak
 *.sqlite
 *.sqlite3
 
