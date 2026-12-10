@@ -33,7 +33,6 @@ namespace StudentAttendanceSystem.Forms
             };
 
             lstStudents = new CheckedListBox { Left = 10, Top = 45, Width = 420, Height = 300, CheckOnClick = true };
-            lstStudents.ItemCheck += (s, e) => BeginInvoke(UpdateCount);
 
             lblCount = new Label { Left = 10, Top = 352, Width = 420, Height = 18 };
 
@@ -52,6 +51,13 @@ namespace StudentAttendanceSystem.Forms
             Controls.AddRange(new Control[] { lblHelp, lstStudents, lblCount, btnAll, btnNone, btnSave, btnCancel });
 
             LoadOptions();
+
+            // ItemCheck fires before the change is applied, so count with the new value.
+            lstStudents.ItemCheck += (s, e) =>
+            {
+                int delta = e.NewValue == e.CurrentValue ? 0 : e.NewValue == CheckState.Checked ? 1 : -1;
+                UpdateCount(lstStudents.CheckedItems.Count + delta);
+            };
         }
 
         private void LoadOptions()
@@ -59,7 +65,7 @@ namespace StudentAttendanceSystem.Forms
             lstStudents.Items.Clear();
             foreach (var option in _service.GetOptions(_course.CourseID))
                 lstStudents.Items.Add(option, option.Enrolled);
-            UpdateCount();
+            UpdateCount(lstStudents.CheckedItems.Count);
         }
 
         private void SetAll(bool enrolled)
@@ -68,8 +74,8 @@ namespace StudentAttendanceSystem.Forms
                 lstStudents.SetItemChecked(i, enrolled);
         }
 
-        private void UpdateCount() =>
-            lblCount.Text = $"{lstStudents.CheckedItems.Count} of {lstStudents.Items.Count} student(s) enrolled";
+        private void UpdateCount(int checkedCount) =>
+            lblCount.Text = $"{checkedCount} of {lstStudents.Items.Count} student(s) enrolled";
 
         private void BtnSave_Click(object? sender, EventArgs e)
         {
