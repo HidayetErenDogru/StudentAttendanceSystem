@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 using StudentAttendanceSystem.Forms;
@@ -29,40 +30,52 @@ namespace StudentAttendanceSystem
             {
                 MessageBox.Show(
                     "The database could not be opened, so the application will close.\n\n" + ex.Message,
-                    "Student Attendance System", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MainForm.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            Application.Run(CreateMainForm());
+            var preferences = new JsonPreferencesRepository(PreferencesPath());
+            Theme.Set(new PreferencesService(preferences).GetTheme(Theme.SystemTheme()));
+
+            Application.Run(CreateMainForm(new ThemedDialogs(), preferences));
         }
+
+        /// <summary>User preferences are kept next to the database file.</summary>
+        internal static string PreferencesPath() =>
+            Path.Combine(Path.GetDirectoryName(Data.Database.GetDatabasePath()) ?? AppContext.BaseDirectory, "preferences.json");
+
+        internal static MainForm CreateMainForm() =>
+            CreateMainForm(new ThemedDialogs(), new JsonPreferencesRepository(PreferencesPath()));
 
         /// <summary>
         /// Composition root: the only place that knows the concrete classes. Every other class
         /// receives its dependencies through its constructor (Forms -> Services -> Repositories).
         /// </summary>
-        internal static MainForm CreateMainForm()
+        internal static MainForm CreateMainForm(IUserDialogs dialogs, IPreferencesRepository preferences)
         {
             IStudentRepository studentRepository = new StudentRepository();
             ICourseRepository courseRepository = new CourseRepository();
             IEnrollmentRepository enrollmentRepository = new EnrollmentRepository();
             IAttendanceRepository attendanceRepository = new AttendanceRepository();
             INotificationLogRepository notificationLogRepository = new NotificationLogRepository();
-            INotificationSender notifications = new MessageBoxNotificationSender();
+            IDashboardRepository dashboardRepository = new DashboardRepository();
+            INotificationSender notifications = new SimulatedNotificationSender();
 
             var studentService = new StudentService(studentRepository);
             var courseService = new CourseService(courseRepository);
             var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository);
             var attendanceService = new AttendanceService(
                 enrollmentRepository, attendanceRepository, notificationLogRepository, notifications);
+            var dashboardService = new DashboardService(dashboardRepository);
 
-            return new MainForm(new FormFactory(studentService, courseService, enrollmentService, attendanceService));
+            var pages = new PageFactory(studentService, courseService, enrollmentService, attendanceService, dashboardService, dialogs);
+            return new MainForm(pages, new PreferencesService(preferences));
         }
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)
         {
-            MessageBox.Show(
-                "An unexpected error occurred. Your last action may not have been completed.\n\n" + e.Exception.Message,
-                "Unexpected Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            new ThemedDialogs().Show(MessageKind.Error, "Unexpected error",
+                "Something went wrong and your last action may not have been completed.\n\nDetails: " + e.Exception.Message);
         }
 
         private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)

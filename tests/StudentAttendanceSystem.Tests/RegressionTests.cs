@@ -57,12 +57,14 @@ public class RegressionTests : IDisposable
     [Fact, Trait("Bug", "H1")]
     public void H1_sms_text_keeps_turkish_characters()
     {
-        var course = CourseWithStudents(1);
+        // The SMS text is English since Phase 6; names with Turkish letters must still come through unchanged.
+        var course = AddCourse("Course");
+        _enrollments.Save(course.CourseID, new[] { AddStudent("Ş-1", "İrem Çağlar Öğüt") });
         Mark(course, Day, 0);
 
         string text = NotificationText.StudentNotice(Assert.Single(_sender.Notices));
 
-        Assert.Equal("Student Number: N1\nMessage: 2 devamsızlık hakkınız kaldı.", text);
+        Assert.Equal("SMS to Ş-1 (İrem Çağlar Öğüt): You have 2 absences left in this course.", text);
     }
 
     [Fact, Trait("Bug", "H2")]
@@ -172,7 +174,7 @@ public class RegressionTests : IDisposable
 
         string text = NotificationText.InstructorAlert(Assert.Single(_sender.Alerts));
 
-        Assert.Equal("Instructor Notification\n\nCourse: Course\nDate: 09.03.2026\nAbsent Students: 3", text);
+        Assert.Equal("Instructor alert: 3 students were absent from Course on Mon, 09 Mar 2026.", text);
         Assert.DoesNotContain("reason", text, StringComparison.OrdinalIgnoreCase);
     }
 

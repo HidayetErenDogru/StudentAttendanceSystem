@@ -1,0 +1,584 @@
+﻿using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace StudentAttendanceSystem.Forms
+{
+    internal static class Draw
+    {
+        public static GraphicsPath Rounded(Rectangle r, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = Math.Max(1, Math.Min(radius * 2, Math.Min(r.Width, r.Height)));
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        public static void RoundedBox(Graphics g, Rectangle r, int radius, Color fill, Color? border = null, float borderWidth = 1f)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = Rounded(r, radius);
+            using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
+            if (border is Color b)
+            {
+                using var pen = new Pen(b, borderWidth);
+                g.DrawPath(pen, path);
+            }
+        }
+
+        public static void Glyph(Graphics g, string glyph, Font? font, Color color, Rectangle bounds)
+        {
+            if (font == null || string.IsNullOrEmpty(glyph)) return;
+            TextRenderer.DrawText(g, glyph, font, bounds, color,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+        }
+
+        /// <summary>The colour behind a control: its parent's background.</summary>
+        public static Color BackOf(Control c) => c.Parent?.BackColor ?? Theme.Current.Window;
+    }
+
+    public enum ButtonKind
+    {
+        Primary,
+        Secondary,
+        Danger,
+        Ghost
+    }
+
+    /// <summary>Flat, rounded button that sizes itself to its text, so labels are never cut off.</summary>
+    public class AppButton : Button, IThemed
+    {
+        private bool _hover;
+        private bool _pressed;
+        private ButtonKind _kind;
+
+        public AppButton(string text, ButtonKind kind = ButtonKind.Secondary, string? glyph = null)
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Text = text;
+            _kind = kind;
+            Glyph = glyph;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            UseVisualStyleBackColor = false;
+            Font = Theme.BodyBold;
+            Cursor = Cursors.Hand;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            Margin = new Padding(0, 0, 8, 0);
+            AccessibleName = text;
+        }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public ButtonKind Kind
+        {
+            get => _kind;
+            set { _kind = value; Invalidate(); }
+        }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string? Glyph { get; set; }
+
+        private bool HasGlyph => Glyph != null && Theme.Icons != null;
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            int h = Font.Height;
+            var text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            int icon = HasGlyph ? h + h / 2 : 0;
+            return new Size(text.Width + icon + h * 2, (int)Math.Round(h * 2.2));
+        }
+
+        public void ApplyTheme(Palette palette) => Invalidate();
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; _pressed = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { _pressed = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _pressed = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            var g = e.Graphics;
+            g.Clear(Draw.BackOf(this));
+
+            Color back, fore;
+            Color? border = null;
+            bool active = _hover || _pressed;
+            if (!Enabled)
+            {
+                back = p.SurfaceAlt;
+                fore = Palette.Blend(p.TextMuted, p.SurfaceAlt, 0.75);
+                border = p.Border;
+            }
+            else switch (_kind)
+            {
+                case ButtonKind.Primary:
+                    back = active ? p.PrimaryHover : p.Primary; fore = p.OnPrimary; break;
+                case ButtonKind.Danger:
+                    back = active ? p.DangerHover : p.Danger; fore = Color.White; break;
+                case ButtonKind.Ghost:
+                    back = active ? p.SidebarHover : Draw.BackOf(this); fore = p.AccentText; break;
+                default:
+                    back = active ? p.SidebarHover : p.Surface; fore = p.Text; border = p.Border; break;
+            }
+
+            var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            int radius = Math.Max(4, Font.Height / 3);
+            Draw.RoundedBox(g, rect, radius, back, border);
+
+            if (Focused && ShowFocusCues)
+            {
+                using var pen = new Pen(_kind is ButtonKind.Primary or ButtonKind.Danger ? p.OnPrimary : p.Primary, 1.5f) { DashStyle = DashStyle.Solid };
+                using var path = Draw.Rounded(Rectangle.Inflate(rect, -3, -3), Math.Max(2, radius - 2));
+                g.DrawPath(pen, path);
+            }
+
+            int h = Font.Height;
+            var textSize = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            int icon = HasGlyph ? h + h / 2 : 0;
+            int x = (Width - textSize.Width - icon) / 2;
+            if (HasGlyph)
+                Draw.Glyph(g, Glyph!, Theme.Icons, fore, new Rectangle(x, 0, h, Height));
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(x + icon, 0, textSize.Width + 2, Height), fore,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+        }
+    }
+
+    /// <summary>Rounded white (or dark) panel that groups related content.</summary>
+    public class Card : Panel, IThemed
+    {
+        public Card()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Padding = new Padding(16);
+            Margin = new Padding(0);
+            BackColor = Theme.Current.Surface;
+        }
+
+        public virtual void ApplyTheme(Palette palette)
+        {
+            BackColor = palette.Surface;
+            Invalidate();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            e.Graphics.Clear(Draw.BackOf(this));
+            Draw.RoundedBox(e.Graphics, new Rectangle(0, 0, Width - 1, Height - 1), Math.Max(6, Font.Height / 2), p.Surface, p.Border);
+        }
+    }
+
+    /// <summary>Text box with a rounded border, optional icon and placeholder text.</summary>
+    public class InputBox : Panel, IThemed
+    {
+        private readonly string? _glyph;
+
+        public InputBox(string placeholder = "", string? glyph = null)
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            _glyph = glyph;
+            Box = new TextBox { BorderStyle = BorderStyle.None, PlaceholderText = placeholder, Font = Theme.Body };
+            Box.GotFocus += (s, e) => Invalidate();
+            Box.LostFocus += (s, e) => Invalidate();
+            Controls.Add(Box);
+            Height = 34;
+            Margin = new Padding(0, 0, 0, 12);
+            Cursor = Cursors.IBeam;
+            BackColor = Theme.Current.Input;
+        }
+
+        public TextBox Box { get; }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string Value
+        {
+            get => Box.Text;
+            set => Box.Text = value ?? "";
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            Box.Focus();
+            base.OnClick(e);
+        }
+
+        public void ApplyTheme(Palette palette)
+        {
+            BackColor = palette.Input;
+            Box.BackColor = palette.Input;
+            Box.ForeColor = palette.Text;
+            Invalidate();
+        }
+
+        protected override void OnLayout(LayoutEventArgs levent)
+        {
+            base.OnLayout(levent);
+            int pad = Math.Max(6, Font.Height / 2);
+            int icon = _glyph != null && Theme.Icons != null ? Font.Height + pad / 2 : 0;
+            int h = Box.PreferredHeight;
+            Box.SetBounds(pad + icon, Math.Max(0, (Height - h) / 2), Math.Max(10, Width - pad * 2 - icon), h);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            e.Graphics.Clear(Draw.BackOf(this));
+            bool focused = Box.Focused;
+            Draw.RoundedBox(e.Graphics, new Rectangle(0, 0, Width - 1, Height - 1), Math.Max(4, Font.Height / 3),
+                p.Input, focused ? p.Primary : p.Border, focused ? 1.6f : 1f);
+            if (_glyph != null)
+            {
+                int pad = Math.Max(6, Font.Height / 2);
+                Draw.Glyph(e.Graphics, _glyph, Theme.Icons, p.TextMuted, new Rectangle(pad, 0, Font.Height, Height));
+            }
+        }
+    }
+
+    /// <summary>Drop-down list drawn in the theme colours.</summary>
+    public class AppComboBox : ComboBox, IThemed
+    {
+        public AppComboBox()
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList;
+            FlatStyle = FlatStyle.Flat;
+            DrawMode = DrawMode.OwnerDrawFixed;
+            IntegralHeight = false;
+            MaxDropDownItems = 12;
+            Font = Theme.Body;
+            Margin = new Padding(0, 0, 0, 12);
+            UpdateItemHeight();
+        }
+
+        public void ApplyTheme(Palette palette)
+        {
+            BackColor = palette.Input;
+            ForeColor = palette.Text;
+            Invalidate();
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            UpdateItemHeight();
+        }
+
+        private void UpdateItemHeight() => ItemHeight = Font.Height + Math.Max(8, Font.Height / 2);
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            var p = Theme.Current;
+            bool edit = (e.State & DrawItemState.ComboBoxEdit) != 0;
+            bool selected = !edit && (e.State & DrawItemState.Selected) != 0;
+            using (var brush = new SolidBrush(selected ? p.Selection : p.Input))
+                e.Graphics.FillRectangle(brush, e.Bounds);
+
+            if (e.Index >= 0)
+            {
+                var r = Rectangle.Inflate(e.Bounds, -Font.Height / 3, 0);
+                TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, r, Enabled ? p.Text : p.TextMuted,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+        }
+    }
+
+    public enum TextStyle
+    {
+        Body,
+        Strong,
+        Muted,
+        Small,
+        Heading,
+        Title
+    }
+
+    /// <summary>Label with a text style from the theme. Wrapping labels follow the width of their parent.</summary>
+    public class TextLabel : Label, IThemed
+    {
+        private readonly TextStyle _style;
+        private readonly bool _wrap;
+
+        public TextLabel(string text = "", TextStyle style = TextStyle.Body, bool wrap = false)
+        {
+            _style = style;
+            _wrap = wrap;
+            Text = text;
+            AutoSize = true;
+            UseMnemonic = false;
+            Margin = new Padding(0, 0, 0, 4);
+            Font = style switch
+            {
+                TextStyle.Strong => Theme.BodyBold,
+                TextStyle.Small => Theme.Small,
+                TextStyle.Muted => Theme.Body,
+                TextStyle.Heading => Theme.Heading,
+                TextStyle.Title => Theme.Title,
+                _ => Theme.Body
+            };
+        }
+
+        /// <summary>Fixed colour (for example for an error message) instead of the style colour.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<Palette, Color>? Colour { get; set; }
+
+        public void ApplyTheme(Palette palette)
+        {
+            ForeColor = Colour?.Invoke(palette) ?? (_style is TextStyle.Muted or TextStyle.Small ? palette.TextMuted : palette.Text);
+        }
+
+        protected override void OnParentChanged(EventArgs e)
+        {
+            base.OnParentChanged(e);
+            if (_wrap && Parent != null)
+            {
+                Parent.Resize += (s, a) => FitWidth();
+                FitWidth();
+            }
+            ApplyTheme(Theme.Current);
+        }
+
+        private void FitWidth()
+        {
+            if (Parent == null) return;
+            int width = Parent.ClientSize.Width - Parent.Padding.Horizontal - Margin.Horizontal;
+            MaximumSize = new Size(Math.Max(20, width), 0);
+        }
+    }
+
+    /// <summary>Item of the navigation menu on the left.</summary>
+    public class NavButton : Control, IThemed
+    {
+        private bool _hover;
+        private bool _selected;
+
+        public NavButton(string text, string glyph)
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
+                     | ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
+            Text = text;
+            Glyph = glyph;
+            Font = Theme.Body;
+            Height = 42;
+            Dock = DockStyle.Top;
+            Cursor = Cursors.Hand;
+            TabStop = true;
+            AccessibleRole = AccessibleRole.PushButton;
+            AccessibleName = text;
+        }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string Glyph { get; set; }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool Selected
+        {
+            get => _selected;
+            set { _selected = value; AccessibleDescription = value ? "Current page" : null; Invalidate(); }
+        }
+
+        public void ApplyTheme(Palette palette) => Invalidate();
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode is Keys.Enter or Keys.Space)
+            {
+                OnClick(EventArgs.Empty);
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            var g = e.Graphics;
+            g.Clear(Draw.BackOf(this));
+
+            int h = Font.Height;
+            var box = new Rectangle(h / 2, 2, Width - h, Height - 4);
+            if (_selected || _hover)
+                Draw.RoundedBox(g, box, Math.Max(4, h / 3), _selected ? p.AccentSoft : p.SidebarHover);
+            if (_selected)
+            {
+                using var brush = new SolidBrush(p.Primary);
+                g.FillRectangle(brush, new Rectangle(box.X, box.Y + box.Height / 4, Math.Max(3, h / 6), box.Height / 2));
+            }
+            if (Focused && ShowFocusCues)
+            {
+                using var pen = new Pen(p.Primary, 1.5f);
+                using var path = Draw.Rounded(Rectangle.Inflate(box, -1, -1), Math.Max(4, h / 3));
+                g.DrawPath(pen, path);
+            }
+
+            var fore = _selected ? p.AccentText : p.Text;
+            int x = box.X + h;
+            Draw.Glyph(g, Glyph, Theme.Icons, fore, new Rectangle(x, 0, h + 2, Height));
+            TextRenderer.DrawText(g, Text, _selected ? Theme.BodyBold : Font, new Rectangle(x + h * 2, 0, Width - x - h * 2, Height), fore,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    /// <summary>Message strip at the top of a page (success, information, warning or error).</summary>
+    public class Toast : Control, IThemed
+    {
+        private readonly System.Windows.Forms.Timer _timer = new();
+        private Rectangle _closeBox;
+
+        public Toast()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Font = Theme.Body;
+            Dock = DockStyle.Top;
+            Visible = false;
+            AccessibleRole = AccessibleRole.Alert;
+            _timer.Tick += (s, e) => Dismiss();
+        }
+
+        public MessageKind Kind { get; private set; }
+        public string Message { get; private set; } = "";
+
+        /// <summary>Shows a message. Success and information hide themselves; warnings and errors stay until closed.</summary>
+        public void Show(MessageKind kind, string message)
+        {
+            Kind = kind;
+            Message = message;
+            AccessibleName = message;
+            Visible = true;
+            UpdateHeight();
+            Invalidate();
+            _timer.Stop();
+            if (kind is MessageKind.Success or MessageKind.Info)
+            {
+                _timer.Interval = 6000;
+                _timer.Start();
+            }
+        }
+
+        public void Dismiss()
+        {
+            _timer.Stop();
+            Visible = false;
+        }
+
+        public void ApplyTheme(Palette palette) => Invalidate();
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            UpdateHeight();
+        }
+
+        private int TextWidth => Math.Max(40, Width - Font.Height * 6);
+
+        private void UpdateHeight()
+        {
+            var size = TextRenderer.MeasureText(Message, Font, new Size(TextWidth, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            int height = Math.Max(Font.Height * 3, size.Height + Font.Height * 2);
+            if (Height != height) Height = height;
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (_closeBox.Contains(e.Location)) Dismiss();
+            base.OnMouseClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            var g = e.Graphics;
+            g.Clear(Draw.BackOf(this));
+            int h = Font.Height;
+            var box = new Rectangle(0, 0, Width - 1, Height - h / 2 - 1);
+            var accent = p.ColorFor(Kind);
+            Draw.RoundedBox(g, box, Math.Max(4, h / 3), p.SoftFor(Kind), Palette.Blend(accent, p.Surface, 0.45));
+            Draw.Glyph(g, Glyphs.For(Kind), Theme.IconsLarge, accent, new Rectangle(h / 2, 0, h * 2, box.Height));
+            TextRenderer.DrawText(g, Message, Font, new Rectangle(h * 3, 0, TextWidth, box.Height), p.Text,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            _closeBox = new Rectangle(Width - h * 2 - h / 2, 0, h * 2, box.Height);
+            Draw.Glyph(g, Glyphs.Close, Theme.Icons, p.TextMuted, _closeBox);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _timer.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Dashboard tile: caption, big number and a short explanation.</summary>
+    public class StatCard : Card
+    {
+        private readonly ToolTip _tip = new();
+
+        public StatCard(string caption, string glyph, Func<Palette, Color> accent)
+        {
+            Caption = caption;
+            Glyph = glyph;
+            Accent = accent;
+            Height = 118;
+        }
+
+        public string Caption { get; }
+        public string Glyph { get; }
+        public Func<Palette, Color> Accent { get; }
+        public string Value { get; private set; } = "–";
+        public string Detail { get; private set; } = "";
+
+        public void SetValue(string value, string detail)
+        {
+            Value = value;
+            Detail = detail;
+            AccessibleName = $"{Caption}: {value}. {detail}";
+            _tip.SetToolTip(this, detail);
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            var g = e.Graphics;
+            int h = Theme.Body.Height;
+            int pad = Padding.Left;
+            var accent = Accent(p);
+
+            int icon = h * 2;
+            var circle = new Rectangle(Width - pad - icon, pad, icon, icon);
+            using (var brush = new SolidBrush(Palette.Blend(accent, p.Surface, p.Mode == Services.ThemeMode.Dark ? 0.22 : 0.12)))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.FillEllipse(brush, circle);
+            }
+            Draw.Glyph(g, Glyph, Theme.Icons, accent, circle);
+
+            int textWidth = Width - pad * 3 - icon;
+            TextRenderer.DrawText(g, Caption, Theme.SmallBold, new Rectangle(pad, pad, textWidth, h + 4), p.TextMuted,
+                TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            int valueTop = pad + h + h / 3;
+            int valueHeight = Theme.StatValue.Height;
+            TextRenderer.DrawText(g, Value, Theme.StatValue, new Rectangle(pad, valueTop, Width - pad * 2, valueHeight), p.Text,
+                TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            int detailTop = valueTop + valueHeight + h / 4;
+            TextRenderer.DrawText(g, Detail, Theme.Small, new Rectangle(pad, detailTop, Width - pad * 2, Math.Max(0, Height - detailTop - pad / 2)), p.TextMuted,
+                TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

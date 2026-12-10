@@ -136,7 +136,9 @@ public class AttendanceServiceTests : IDisposable
     {
         var result = _service.Save(SheetWithAbsent(_students[0], _students[2]));
 
-        Assert.Equal(new AttendanceSaveResult(4, false, 2), result);
+        Assert.Equal((4, false, 2), (result.SavedRecords, result.InstructorAlerted, result.StudentsNotified));
+        Assert.Equal(_sender.Notices, result.Notices);                 // the result lists exactly what was sent
+        Assert.All(result.Notices, n => Assert.Equal(1, n.Absences));
         Assert.Equal(new[] { "S1", "S3" }, _sender.Notices.Select(n => n.StudentNumber).OrderBy(n => n));
         Assert.All(_sender.Notices, n => Assert.Equal(AbsencePolicy.BuildStudentMessage(1), n.Message));
         Assert.Empty(_sender.Alerts);
@@ -149,6 +151,7 @@ public class AttendanceServiceTests : IDisposable
 
         Assert.True(result.InstructorAlerted);
         Assert.Equal(new InstructorAlert("Software Testing", Day, 3), Assert.Single(_sender.Alerts));
+        Assert.Equal(_sender.Alerts[0], result.InstructorAlert);
     }
 
     [Fact]

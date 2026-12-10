@@ -83,7 +83,9 @@ public class ArchitectureTests
     [InlineData(typeof(CourseService))]
     [InlineData(typeof(AttendanceService))]
     [InlineData(typeof(EnrollmentService))]
-    [InlineData(typeof(FormFactory))]
+    [InlineData(typeof(DashboardService))]
+    [InlineData(typeof(PreferencesService))]
+    [InlineData(typeof(PageFactory))]
     public void Dependencies_are_received_through_a_single_constructor(Type type)
     {
         var ctor = Assert.Single(type.GetConstructors());
@@ -95,6 +97,8 @@ public class ArchitectureTests
     [InlineData(typeof(CourseService))]
     [InlineData(typeof(AttendanceService))]
     [InlineData(typeof(EnrollmentService))]
+    [InlineData(typeof(DashboardService))]
+    [InlineData(typeof(PreferencesService))]
     public void Services_depend_on_repository_interfaces_not_implementations(Type service)
     {
         var parameters = service.GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
@@ -108,7 +112,10 @@ public class ArchitectureTests
     [InlineData(typeof(AttendanceRepository), typeof(IAttendanceRepository))]
     [InlineData(typeof(EnrollmentRepository), typeof(IEnrollmentRepository))]
     [InlineData(typeof(NotificationLogRepository), typeof(INotificationLogRepository))]
-    [InlineData(typeof(MessageBoxNotificationSender), typeof(INotificationSender))]
+    [InlineData(typeof(DashboardRepository), typeof(IDashboardRepository))]
+    [InlineData(typeof(JsonPreferencesRepository), typeof(IPreferencesRepository))]
+    [InlineData(typeof(SimulatedNotificationSender), typeof(INotificationSender))]
+    [InlineData(typeof(ThemedDialogs), typeof(IUserDialogs))]
     public void Implementations_fulfil_their_interfaces(Type implementation, Type contract) =>
         Assert.True(contract.IsAssignableFrom(implementation));
 }

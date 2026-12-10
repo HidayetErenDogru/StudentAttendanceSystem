@@ -9,8 +9,8 @@
     <!-- Nullable warnings were fixed in Phase 2; keep it that way by failing the build on new ones. -->
     <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
 
-    <!-- Used by ApplicationConfiguration.Initialize(); same behaviour as the previous Program.cs calls. -->
-    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <!-- Used by ApplicationConfiguration.Initialize(). PerMonitorV2: sharp text and correct layout on every monitor and DPI. -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
   </PropertyGroup>

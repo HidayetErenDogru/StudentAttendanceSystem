@@ -72,32 +72,40 @@ namespace StudentAttendanceSystem.Services
 
             int courseId = sheet.Course.CourseID;
 
-            bool alerted = AbsenceNotificationPlanner.ShouldAlertInstructor(changes)
-                           && _notificationLog.TryRecordInstructorAlert(courseId, sheet.Date);
-            if (alerted)
+            InstructorAlert? alert = null;
+            if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes)
+                && _notificationLog.TryRecordInstructorAlert(courseId, sheet.Date))
             {
-                _notifications.SendInstructorAlert(new InstructorAlert(
-                    sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes)));
+                alert = new InstructorAlert(sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes));
+                _notifications.SendInstructorAlert(alert);
             }
 
             var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes)
                 .Where(id => _notificationLog.TryRecordStudentAbsence(courseId, sheet.Date, id))
                 .ToList();
+
+            var notices = new List<StudentAbsenceNotice>();
             if (studentsToNotify.Count > 0)
             {
-                // One query for all absence totals; numbers come from the sheet already in memory.
+                // One query for all absence totals; numbers and names come from the sheet already in memory.
                 var absenceCounts = _attendance.GetAbsenceCountsByCourse(courseId);
-                var numbersById = sheet.Entries.ToDictionary(e => e.StudentID, e => e.StudentNumber);
+                var entriesById = sheet.Entries.ToDictionary(e => e.StudentID);
 
                 foreach (int studentId in studentsToNotify)
                 {
-                    string number = numbersById.TryGetValue(studentId, out var n) ? n : studentId.ToString();
+                    entriesById.TryGetValue(studentId, out var entry);
                     int absences = absenceCounts.TryGetValue(studentId, out var count) ? count : 0;
-                    _notifications.SendStudentNotice(new StudentAbsenceNotice(number, AbsencePolicy.BuildStudentMessage(absences)));
+                    var notice = new StudentAbsenceNotice(
+                        entry?.StudentNumber ?? studentId.ToString(),
+                        AbsencePolicy.BuildStudentMessage(absences),
+                        entry?.FullName ?? "",
+                        absences);
+                    _notifications.SendStudentNotice(notice);
+                    notices.Add(notice);
                 }
             }
 
-            return new AttendanceSaveResult(records.Count, alerted, studentsToNotify.Count);
+            return new AttendanceSaveResult(records.Count, alert, notices);
         }
 
         public List<AttendanceHistoryItem> GetHistory(int courseId, DateTime? date) =>

@@ -7,13 +7,14 @@ namespace StudentAttendanceSystem.Tests;
 
 public class AbsencePolicyTests
 {
-    // These texts are the existing SMS messages; the tests pin them so they do not change by accident.
+    // The SMS texts (English since Phase 6); the tests pin them so they do not change by accident.
     [Theory]
-    [InlineData(1, "2 devamsızlık hakkınız kaldı.")]
-    [InlineData(2, "1 devamsızlık hakkınız kaldı.")]
-    [InlineData(3, "UYARI! Bir sonraki devamsızlık durumunda dersten kalmış sayılacaksınız.")]
-    [InlineData(4, "Devamsızlık sınırını aştığınız için dersten kalmış sayıldınız.")]
-    [InlineData(5, "Devamsızlık sınırını aştığınız için dersten kalmış sayıldınız.")]
+    [InlineData(0, "You have 3 absences left in this course.")]
+    [InlineData(1, "You have 2 absences left in this course.")]
+    [InlineData(2, "You have 1 absence left in this course.")]
+    [InlineData(3, "WARNING: You have no absences left. One more absence means you fail the course.")]
+    [InlineData(4, "You have exceeded the absence limit and have failed the course.")]
+    [InlineData(5, "You have exceeded the absence limit and have failed the course.")]
     public void BuildStudentMessage_matches_the_absence_rule(int absences, string expected)
     {
         Assert.Equal(expected, AbsencePolicy.BuildStudentMessage(absences));

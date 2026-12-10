@@ -78,7 +78,8 @@ public class AttendanceScenarioTests : IDisposable
 
         var result = _service.Save(_service.LoadSheet(course, Day));
 
-        Assert.Equal(new AttendanceSaveResult(0, false, 0), result);
+        Assert.Equal((0, false, 0), (result.SavedRecords, result.InstructorAlerted, result.StudentsNotified));
+        Assert.False(result.HasNotifications);
         Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM Attendance;"));
     }
 

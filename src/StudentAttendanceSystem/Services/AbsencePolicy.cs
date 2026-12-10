@@ -16,13 +16,15 @@
         public static string BuildStudentMessage(int absenceCount)
         {
             if (IsFailed(absenceCount))
-                return "Devamsızlık sınırını aştığınız için dersten kalmış sayıldınız.";
+                return "You have exceeded the absence limit and have failed the course.";
 
             int remaining = RemainingAbsences(absenceCount);
             if (remaining == 0)
-                return "UYARI! Bir sonraki devamsızlık durumunda dersten kalmış sayılacaksınız.";
+                return "WARNING: You have no absences left. One more absence means you fail the course.";
 
-            return $"{remaining} devamsızlık hakkınız kaldı.";
+            return remaining == 1
+                ? "You have 1 absence left in this course."
+                : $"You have {remaining} absences left in this course.";
         }
     }
 }

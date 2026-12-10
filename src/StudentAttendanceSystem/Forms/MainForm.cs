@@ -1,81 +1,219 @@
 ﻿using System;
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
 {
+    /// <summary>
+    /// The application window: navigation menu on the left, the current page on the right.
+    /// Every page is created once; switching pages asks the current page first, so unsaved
+    /// work is never lost silently.
+    /// </summary>
     public class MainForm : Form
     {
-        private Button btnStudents;
-        private Button btnCourses;
-        private Button btnAttendance;
-        private Button btnHistory;
-        private readonly FormFactory _forms;
+        public const string AppTitle = "Student Attendance Management System";
 
-        public MainForm(FormFactory forms)
-        {
-            _forms = forms ?? throw new ArgumentNullException(nameof(forms));
-            InitializeCustomUI();
-        }
+        private readonly PreferencesService _preferences;
+        private readonly Dictionary<PageKey, Page> _pages = new();
+        private readonly Dictionary<PageKey, NavButton> _nav = new();
+        private readonly Panel _content;
 
-        // Tells the compiler that this method assigns the button fields, so the constructor
-        // leaves them non-null (fixes CS8618 without suppressing it).
-        [MemberNotNull(nameof(btnStudents), nameof(btnCourses), nameof(btnAttendance), nameof(btnHistory))]
-        private void InitializeCustomUI()
+        public MainForm(PageFactory pages, PreferencesService preferences)
         {
-            Text = "Student Attendance Management System";
-            Width = 400;
-            Height = 300;
+            ArgumentNullException.ThrowIfNull(pages);
+            _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
+
+            SuspendLayout();
+            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            Text = AppTitle;
+            Font = Theme.Body;
+            Size = new Size(1320, 840);
+            MinimumSize = new Size(1040, 660);
             StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.FixedSingle;
+            KeyPreview = true;
 
-            // STUDENT BUTTON
-            btnStudents = new Button();
-            btnStudents.Text = "Manage Students";
-            btnStudents.Width = 200;
-            btnStudents.Height = 40;
-            btnStudents.Left = 100;
-            btnStudents.Top = 30;
-            btnStudents.Click += (s, e) => ShowDialogAndDispose(_forms.CreateStudentForm());
-            Controls.Add(btnStudents);
+            _content = new Panel { Dock = DockStyle.Fill };
+            foreach (var page in pages.CreateAll())
+            {
+                page.Visible = false;
+                page.NavigationRequested += (s, request) => Navigate(request.Page, request.Argument);
+                _pages[page.Key] = page;
+                _content.Controls.Add(page);
+            }
 
-            // COURSE BUTTON
-            btnCourses = new Button();
-            btnCourses.Text = "Manage Courses";
-            btnCourses.Width = 200;
-            btnCourses.Height = 40;
-            btnCourses.Left = 100;
-            btnCourses.Top = 80;
-            btnCourses.Click += (s, e) => ShowDialogAndDispose(_forms.CreateCourseForm());
-            Controls.Add(btnCourses);
+            var sidebar = BuildSidebar();
+            Controls.Add(_content);
+            Controls.Add(sidebar);
+            ResumeLayout(true);
 
-            // ATTENDANCE BUTTON
-            btnAttendance = new Button();
-            btnAttendance.Text = "Take Attendance";
-            btnAttendance.Width = 200;
-            btnAttendance.Height = 40;
-            btnAttendance.Left = 100;
-            btnAttendance.Top = 130;
-            btnAttendance.Click += (s, e) => ShowDialogAndDispose(_forms.CreateAttendanceForm());
-            Controls.Add(btnAttendance);
-
-            // HISTORY BUTTON
-            btnHistory = new Button();
-            btnHistory.Text = "Attendance History";
-            btnHistory.Width = 200;
-            btnHistory.Height = 40;
-            btnHistory.Left = 100;
-            btnHistory.Top = 180;
-            btnHistory.Click += (s, e) => ShowDialogAndDispose(_forms.CreateHistoryForm());
-            Controls.Add(btnHistory);
+            Theme.Changed += Theme_Changed;
+            Theme.Apply(this);
         }
 
-        /// <summary>Shows a modal window and releases it afterwards (ShowDialog does not dispose).</summary>
-        private void ShowDialogAndDispose(Form form)
+        public Page? CurrentPage { get; private set; }
+        public IReadOnlyDictionary<PageKey, Page> Pages => _pages;
+        public IReadOnlyDictionary<PageKey, NavButton> NavButtons => _nav;
+        public NavButton ThemeButton { get; private set; } = null!;
+
+        public T Page<T>() where T : Page => _pages.Values.OfType<T>().Single();
+
+        private Control BuildSidebar()
         {
-            using (form)
+            var sidebar = new SidebarPanel { Dock = DockStyle.Left, Width = 248, Padding = new Padding(0, 20, 0, 16) };
+
+            var items = new (PageKey Key, string Text, string Glyph)[]
             {
-                form.ShowDialog(this);
+                (PageKey.Dashboard, "Dashboard", Glyphs.Dashboard),
+                (PageKey.Students, "Students", Glyphs.Students),
+                (PageKey.Courses, "Courses", Glyphs.Courses),
+                (PageKey.Enrollments, "Enrollments", Glyphs.Enrollments),
+                (PageKey.Attendance, "Take Attendance", Glyphs.Attendance),
+                (PageKey.History, "Attendance History", Glyphs.History),
+            };
+
+            var menu = new Panel { Dock = DockStyle.Top, Height = items.Length * 44 + 8, Padding = new Padding(8, 0, 8, 0) };
+            for (int i = items.Length - 1; i >= 0; i--)     // Dock.Top stacks the last added on top
+            {
+                var (key, text, glyph) = items[i];
+                var button = new NavButton(text, glyph) { Height = 44, AccessibleDescription = $"Ctrl+{i + 1}" };
+                button.Click += (s, e) => Navigate(key);
+                _nav[key] = button;
+                menu.Controls.Add(button);
+            }
+
+            var section = new TextLabel("MENU", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(24, 6, 0, 0), Font = Theme.SmallBold };
+
+            var brand = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(24, 4, 16, 12) };
+            var brandTitle = new TextLabel("Attendance", TextStyle.Heading) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(36, 0, 0, 0) };
+            var brandSub = new TextLabel("Management System", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 22, Padding = new Padding(36, 0, 0, 0) };
+            var logo = new TextLabel(Glyphs.Courses, TextStyle.Heading) { Font = Theme.IconsLarge ?? Theme.Heading, Colour = p => p.Primary, Location = new Point(22, 10), AutoSize = true };
+            brand.Controls.Add(brandSub);
+            brand.Controls.Add(brandTitle);
+            brand.Controls.Add(logo);
+            logo.BringToFront();
+
+            ThemeButton = new NavButton("", Glyphs.Moon) { Dock = DockStyle.Bottom, Height = 44 };
+            ThemeButton.Click += (s, e) => ToggleTheme();
+            var themeHost = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8, 0, 8, 0) };
+            themeHost.Controls.Add(ThemeButton);
+            var footer = new TextLabel("SMS sending is simulated.", TextStyle.Small) { Dock = DockStyle.Bottom, AutoSize = false, Height = 26, Padding = new Padding(24, 4, 8, 0) };
+
+            sidebar.Controls.Add(menu);
+            sidebar.Controls.Add(section);
+            sidebar.Controls.Add(brand);
+            sidebar.Controls.Add(footer);
+            sidebar.Controls.Add(themeHost);
+            UpdateThemeButton();
+            return sidebar;
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            if (CurrentPage == null) Navigate(PageKey.Dashboard);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.ApplyTitleBar(this);
+        }
+
+        /// <summary>Shows a page if the current page agrees to be left. Returns false when the user stays.</summary>
+        public bool Navigate(PageKey key, object? argument = null)
+        {
+            var target = _pages[key];
+            if (CurrentPage != null && CurrentPage != target && !CurrentPage.CanLeave())
+                return false;
+
+            if (CurrentPage != target)
+            {
+                CurrentPage?.Toast.Dismiss();
+                target.Visible = true;
+                target.BringToFront();
+                if (CurrentPage != null) CurrentPage.Visible = false;
+                CurrentPage = target;
+                foreach (var (k, b) in _nav) b.Selected = k == key;
+                Text = $"{target.Title} - {AppTitle}";
+            }
+            target.OnNavigatedTo(argument);
+            return true;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if ((keyData & Keys.Modifiers) == Keys.Control)
+            {
+                int index = (keyData & Keys.KeyCode) - Keys.D1;
+                var keys = _nav.Keys.OrderBy(k => (int)k).ToList();
+                if (index >= 0 && index < keys.Count)
+                {
+                    Navigate(keys[index]);
+                    return true;
+                }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        public void ToggleTheme()
+        {
+            var next = Theme.Current.Mode == ThemeMode.Dark ? ThemeMode.Light : ThemeMode.Dark;
+            Theme.Set(next);
+            if (!_preferences.TrySaveTheme(next))
+                CurrentPage?.Toast.Show(MessageKind.Warning, "The theme was changed, but it could not be saved for the next start.");
+        }
+
+        private void Theme_Changed(object? sender, EventArgs e)
+        {
+            UpdateThemeButton();
+            Theme.Apply(this);
+        }
+
+        private void UpdateThemeButton()
+        {
+            bool dark = Theme.Current.Mode == ThemeMode.Dark;
+            ThemeButton.Text = dark ? "Light mode" : "Dark mode";
+            ThemeButton.Glyph = dark ? Glyphs.Sun : Glyphs.Moon;
+            ThemeButton.AccessibleName = ThemeButton.Text;
+            ThemeButton.Invalidate();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (CurrentPage != null && !CurrentPage.CanLeave())
+                e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) Theme.Changed -= Theme_Changed;
+            base.Dispose(disposing);
+        }
+
+        /// <summary>Background of the menu, with a line on its right edge.</summary>
+        private sealed class SidebarPanel : Panel, IThemed
+        {
+            public SidebarPanel()
+            {
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            public void ApplyTheme(Palette palette)
+            {
+                BackColor = palette.Sidebar;
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                using var pen = new Pen(Theme.Current.Border);
+                e.Graphics.DrawLine(pen, Width - 1, 0, Width - 1, Height);
             }
         }
     }

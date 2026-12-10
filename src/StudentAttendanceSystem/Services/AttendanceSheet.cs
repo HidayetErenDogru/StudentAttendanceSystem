@@ -41,6 +41,25 @@ namespace StudentAttendanceSystem.Services
         public string? Status { get; set; } = AttendanceStatus.Present;
     }
 
-    /// <summary>What happened when a sheet was saved.</summary>
-    public sealed record AttendanceSaveResult(int SavedRecords, bool InstructorAlerted, int StudentsNotified);
+    /// <summary>
+    /// What happened when a sheet was saved, including every notification that was sent,
+    /// so the screen can show them together in one summary.
+    /// </summary>
+    public sealed class AttendanceSaveResult
+    {
+        public AttendanceSaveResult(int savedRecords, InstructorAlert? instructorAlert, IReadOnlyList<StudentAbsenceNotice> notices)
+        {
+            SavedRecords = savedRecords;
+            InstructorAlert = instructorAlert;
+            Notices = notices ?? throw new ArgumentNullException(nameof(notices));
+        }
+
+        public int SavedRecords { get; }
+        public InstructorAlert? InstructorAlert { get; }
+        public IReadOnlyList<StudentAbsenceNotice> Notices { get; }
+
+        public bool InstructorAlerted => InstructorAlert != null;
+        public int StudentsNotified => Notices.Count;
+        public bool HasNotifications => InstructorAlerted || Notices.Count > 0;
+    }
 }
