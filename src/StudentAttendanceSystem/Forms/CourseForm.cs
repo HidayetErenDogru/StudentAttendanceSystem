@@ -13,13 +13,17 @@ namespace StudentAttendanceSystem.Forms
         private Button btnAdd;
         private Button btnUpdate;
         private Button btnDelete;
+        private Button btnEnrollment;
         private DataGridView grid;
         private readonly CourseService _service;
+        private readonly EnrollmentService _enrollments;
         private int? _selectedId = null;
+        private Course? _selectedCourse;
 
-        public CourseForm(CourseService service)
+        public CourseForm(CourseService service, EnrollmentService enrollments)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
+            _enrollments = enrollments ?? throw new ArgumentNullException(nameof(enrollments));
 
             Text = "Course Management";
             Width = 700;
@@ -42,6 +46,9 @@ namespace StudentAttendanceSystem.Forms
             btnUpdate.Click += BtnUpdate_Click;
             btnDelete.Click += BtnDelete_Click;
 
+            btnEnrollment = new Button { Text = "Students...", Left = 440, Top = 12, Width = 110 };
+            btnEnrollment.Click += BtnEnrollment_Click;
+
             grid = new DataGridView { Left = 10, Top = 140, Width = 660, Height = 200, ReadOnly = true, AutoGenerateColumns = true };
             grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             grid.MultiSelect = false;
@@ -50,7 +57,7 @@ namespace StudentAttendanceSystem.Forms
             Controls.AddRange(new Control[] {
                 lblCode, lblName, lblInst,
                 txtCode, txtName, txtInst,
-                btnAdd, btnUpdate, btnDelete,
+                btnAdd, btnUpdate, btnDelete, btnEnrollment,
                 grid
             });
 
@@ -90,6 +97,7 @@ namespace StudentAttendanceSystem.Forms
         private void ClearForm()
         {
             _selectedId = null;
+            _selectedCourse = null;
             txtCode.Clear();
             txtName.Clear();
             txtInst.Clear();
@@ -159,9 +167,30 @@ namespace StudentAttendanceSystem.Forms
             if (grid.Rows[e.RowIndex].DataBoundItem is not Course course) return;
 
             _selectedId = course.CourseID;
+            _selectedCourse = course;
             txtCode.Text = course.CourseCode;
             txtName.Text = course.CourseName;
             txtInst.Text = course.InstructorName;
+        }
+
+        /// <summary>Opens the list of students who take the selected course.</summary>
+        private void BtnEnrollment_Click(object? sender, EventArgs e)
+        {
+            if (_selectedCourse == null)
+            {
+                MessageBox.Show("Please select a course.");
+                return;
+            }
+
+            try
+            {
+                using var form = new EnrollmentForm(_enrollments, _selectedCourse);
+                form.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error loading enrollments: " + ex.Message);
+            }
         }
     }
 }

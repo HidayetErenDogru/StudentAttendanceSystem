@@ -12,20 +12,20 @@ namespace StudentAttendanceSystem.Services
     /// </summary>
     public class AttendanceService
     {
-        private readonly IStudentRepository _students;
+        private readonly IEnrollmentRepository _enrollments;
         private readonly IAttendanceRepository _attendance;
         private readonly INotificationSender _notifications;
 
-        public AttendanceService(IStudentRepository students, IAttendanceRepository attendance, INotificationSender notifications)
+        public AttendanceService(IEnrollmentRepository enrollments, IAttendanceRepository attendance, INotificationSender notifications)
         {
-            _students = students ?? throw new ArgumentNullException(nameof(students));
+            _enrollments = enrollments ?? throw new ArgumentNullException(nameof(enrollments));
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
             _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         }
 
         /// <summary>
-        /// All students for a lesson. Statuses already saved for that course and day are pre-filled,
-        /// so saving again updates them instead of resetting everybody to "Present".
+        /// The students enrolled in the course for a lesson. Statuses already saved for that course
+        /// and day are pre-filled, so saving again updates them instead of resetting everybody to "Present".
         /// </summary>
         public AttendanceSheet LoadSheet(Course course, DateTime date)
         {
@@ -33,7 +33,7 @@ namespace StudentAttendanceSystem.Services
 
             var existing = _attendance.GetStatusesByCourseAndDate(course.CourseID, date.Date);
 
-            var entries = _students.GetAll().Select(s => new AttendanceEntry
+            var entries = _enrollments.GetStudentsByCourse(course.CourseID).Select(s => new AttendanceEntry
             {
                 StudentID = s.StudentID,
                 StudentNumber = s.StudentNumber,

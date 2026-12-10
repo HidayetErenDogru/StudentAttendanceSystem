@@ -12,17 +12,19 @@ namespace StudentAttendanceSystem.Forms
     {
         private readonly StudentService _students;
         private readonly CourseService _courses;
+        private readonly EnrollmentService _enrollments;
         private readonly AttendanceService _attendance;
 
-        public FormFactory(StudentService students, CourseService courses, AttendanceService attendance)
+        public FormFactory(StudentService students, CourseService courses, EnrollmentService enrollments, AttendanceService attendance)
         {
             _students = students ?? throw new ArgumentNullException(nameof(students));
             _courses = courses ?? throw new ArgumentNullException(nameof(courses));
+            _enrollments = enrollments ?? throw new ArgumentNullException(nameof(enrollments));
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
         }
 
         public Form CreateStudentForm() => new StudentForm(_students);
-        public Form CreateCourseForm() => new CourseForm(_courses);
+        public Form CreateCourseForm() => new CourseForm(_courses, _enrollments);
         public Form CreateAttendanceForm() => new AttendanceForm(_courses, _attendance);
         public Form CreateHistoryForm() => new AttendanceHistoryForm(_courses, _attendance);
     }

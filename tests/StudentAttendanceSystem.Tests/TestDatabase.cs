@@ -73,6 +73,13 @@ public static class TestData
         return repo.GetAll().Single(c => c.CourseCode == code).CourseID;
     }
 
+    /// <summary>Enrolls the students in the course (keeps students who are already enrolled).</summary>
+    public static void Enroll(int courseId, params int[] studentIds)
+    {
+        var repo = new EnrollmentRepository();
+        repo.SetEnrollments(courseId, repo.GetEnrolledStudentIds(courseId).Concat(studentIds));
+    }
+
     public static AttendanceRecord Record(int studentId, int courseId, DateTime date, string status) => new()
     {
         StudentID = studentId,

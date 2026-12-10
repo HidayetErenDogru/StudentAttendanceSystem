@@ -82,6 +82,7 @@ public class ArchitectureTests
     [InlineData(typeof(StudentService))]
     [InlineData(typeof(CourseService))]
     [InlineData(typeof(AttendanceService))]
+    [InlineData(typeof(EnrollmentService))]
     [InlineData(typeof(FormFactory))]
     public void Dependencies_are_received_through_a_single_constructor(Type type)
     {
@@ -93,6 +94,7 @@ public class ArchitectureTests
     [InlineData(typeof(StudentService))]
     [InlineData(typeof(CourseService))]
     [InlineData(typeof(AttendanceService))]
+    [InlineData(typeof(EnrollmentService))]
     public void Services_depend_on_repository_interfaces_not_implementations(Type service)
     {
         var parameters = service.GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
@@ -104,6 +106,7 @@ public class ArchitectureTests
     [InlineData(typeof(StudentRepository), typeof(IStudentRepository))]
     [InlineData(typeof(CourseRepository), typeof(ICourseRepository))]
     [InlineData(typeof(AttendanceRepository), typeof(IAttendanceRepository))]
+    [InlineData(typeof(EnrollmentRepository), typeof(IEnrollmentRepository))]
     [InlineData(typeof(MessageBoxNotificationSender), typeof(INotificationSender))]
     public void Implementations_fulfil_their_interfaces(Type implementation, Type contract) =>
         Assert.True(contract.IsAssignableFrom(implementation));

@@ -193,9 +193,11 @@ namespace StudentAttendanceSystem.Forms
             _lastDate = _sheet.Date;
             _isDirty = false;
 
-            lblInfo.Text = _sheet.SavedRecordCount > 0
-                ? $"Saved attendance loaded ({_sheet.SavedRecordCount} record(s)). Saving will update it."
-                : "";
+            lblInfo.Text = _sheet.Entries.Count == 0
+                ? "No students are enrolled in this course (Manage Courses > Students...)."
+                : _sheet.SavedRecordCount > 0
+                    ? $"Saved attendance loaded ({_sheet.SavedRecordCount} record(s)). Saving will update it."
+                    : "";
         }
 
         private void BtnSave_Click(object? sender, EventArgs e)

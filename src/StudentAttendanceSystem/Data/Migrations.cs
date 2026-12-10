@@ -12,6 +12,7 @@ namespace StudentAttendanceSystem.Data
         public static IReadOnlyList<Migration> All { get; } = new List<Migration>
         {
             new(1, "Remove orphan attendance and index attendance by lesson", V1_CleanUpOrphansAndIndex),
+            new(2, "Add course enrollments", V2_AddEnrollments),
         };
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
@@ -37,6 +38,28 @@ WHERE StudentID NOT IN (SELECT StudentID FROM Students)
             Execute(conn, tx, "CREATE INDEX IF NOT EXISTS IX_Attendance_Course_Date ON Attendance(CourseID, AttendanceDate);");
 
             return removed > 0 ? $"removed {removed} orphan attendance record(s)" : null;
+        }
+
+        /// <summary>
+        /// H6: which students take which course. Before this version every student was listed in
+        /// every course, so existing data keeps exactly that: all current students are enrolled in
+        /// all current courses. Enrollments can then be edited per course.
+        /// </summary>
+        private static string? V2_AddEnrollments(SQLiteConnection conn, SQLiteTransaction tx)
+        {
+            Execute(conn, tx, @"
+CREATE TABLE Enrollments (
+    StudentID  INTEGER NOT NULL REFERENCES Students(StudentID),
+    CourseID   INTEGER NOT NULL REFERENCES Courses(CourseID),
+    PRIMARY KEY (CourseID, StudentID)
+);");
+            Execute(conn, tx, "CREATE INDEX IX_Enrollments_Student ON Enrollments(StudentID);");
+
+            int enrolled = Execute(conn, tx, @"
+INSERT INTO Enrollments (StudentID, CourseID)
+SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;");
+
+            return enrolled > 0 ? $"enrolled existing students in existing courses ({enrolled} enrollment(s))" : null;
         }
     }
 }

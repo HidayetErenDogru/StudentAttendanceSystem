@@ -8,6 +8,9 @@ namespace StudentAttendanceSystem.Repositories
 {
     public class StudentRepository : IStudentRepository
     {
+        /// <summary>Tables with a StudentID foreign key (fixed names, never user input).</summary>
+        private static readonly string[] DependentTables = { "Attendance", "Enrollments" };
+
         public List<Student> GetAll()
         {
             var list = new List<Student>();
@@ -117,8 +120,10 @@ namespace StudentAttendanceSystem.Repositories
 
             try
             {
-                using (var cmd = new SQLiteCommand("DELETE FROM Attendance WHERE StudentID = @id;", conn, tx))
+                // Rows that reference the student must go first (foreign keys are enforced).
+                foreach (string table in DependentTables)
                 {
+                    using var cmd = new SQLiteCommand($"DELETE FROM {table} WHERE StudentID = @id;", conn, tx);
                     cmd.Parameters.AddWithValue("@id", studentId);
                     cmd.ExecuteNonQuery();
                 }

@@ -121,6 +121,14 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     }
 
     [Fact]
+    public void Upgrade_enrolls_existing_students_in_existing_courses_so_nobody_disappears()
+    {
+        Assert.Equal(new[] { "L001", "L002" },
+            new EnrollmentRepository().GetStudentsByCourse(1).Select(s => s.StudentNumber).OrderBy(n => n));
+        Assert.Contains("v2: enrolled existing students in existing courses (2 enrollment(s))", _report.Notes);
+    }
+
+    [Fact]
     public void Attendance_is_indexed_by_lesson()
     {
         Assert.Equal(1, Count(_path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='IX_Attendance_Course_Date';"));

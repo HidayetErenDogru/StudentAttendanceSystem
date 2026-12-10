@@ -21,11 +21,13 @@ public class AttendanceServiceTests : IDisposable
 
     public AttendanceServiceTests()
     {
-        _service = new AttendanceService(new StudentRepository(), new AttendanceRepository(), _sender);
+        _service = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), _sender);
 
         int courseId = TestData.AddCourse("SE300", "Software Testing");
         _course = new CourseRepository().GetAll().Single(c => c.CourseID == courseId);
         _students = new[] { "S1", "S2", "S3", "S4" }.Select(n => TestData.AddStudent(n)).ToArray();
+        TestData.Enroll(courseId, _students);
+        TestData.AddStudent("NOT-ENROLLED");     // must never appear on the sheet
     }
 
     public void Dispose() => _db.Dispose();
@@ -42,12 +44,12 @@ public class AttendanceServiceTests : IDisposable
     public void Constructor_requires_all_dependencies()
     {
         Assert.Throws<ArgumentNullException>(() => new AttendanceService(null!, new AttendanceRepository(), _sender));
-        Assert.Throws<ArgumentNullException>(() => new AttendanceService(new StudentRepository(), null!, _sender));
-        Assert.Throws<ArgumentNullException>(() => new AttendanceService(new StudentRepository(), new AttendanceRepository(), null!));
+        Assert.Throws<ArgumentNullException>(() => new AttendanceService(new EnrollmentRepository(), null!, _sender));
+        Assert.Throws<ArgumentNullException>(() => new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), null!));
     }
 
     [Fact]
-    public void New_lesson_lists_every_student_as_present()
+    public void New_lesson_lists_every_enrolled_student_as_present()
     {
         var sheet = _service.LoadSheet(_course, Day.AddHours(15));
 

@@ -44,14 +44,16 @@ namespace StudentAttendanceSystem
         {
             IStudentRepository studentRepository = new StudentRepository();
             ICourseRepository courseRepository = new CourseRepository();
+            IEnrollmentRepository enrollmentRepository = new EnrollmentRepository();
             IAttendanceRepository attendanceRepository = new AttendanceRepository();
             INotificationSender notifications = new MessageBoxNotificationSender();
 
             var studentService = new StudentService(studentRepository);
             var courseService = new CourseService(courseRepository);
-            var attendanceService = new AttendanceService(studentRepository, attendanceRepository, notifications);
+            var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository);
+            var attendanceService = new AttendanceService(enrollmentRepository, attendanceRepository, notifications);
 
-            return new MainForm(new FormFactory(studentService, courseService, attendanceService));
+            return new MainForm(new FormFactory(studentService, courseService, enrollmentService, attendanceService));
         }
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)

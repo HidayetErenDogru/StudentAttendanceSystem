@@ -160,6 +160,13 @@ CREATE TABLE IF NOT EXISTS Attendance (
                 using var cmd = new SQLiteCommand(sql, conn);
                 cmd.ExecuteNonQuery();
             }
+
+            // Every demo student takes every demo course.
+            using (var cmd = new SQLiteCommand(
+                "INSERT INTO Enrollments (StudentID, CourseID) SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;", conn))
+            {
+                cmd.ExecuteNonQuery();
+            }
         }
     }
 }
