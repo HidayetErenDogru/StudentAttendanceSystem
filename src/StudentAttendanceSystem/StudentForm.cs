@@ -65,8 +65,8 @@ namespace StudentAttendanceSystem
         private void LoadStudents()
         {
             grid.DataSource = _repo.GetAll();
-            if (grid.Columns["StudentID"] != null)
-                grid.Columns["StudentID"].Visible = false;
+            if (grid.Columns["StudentID"] is DataGridViewColumn idColumn)
+                idColumn.Visible = false;
         }
 
         /// <summary>Reads the text boxes; optional fields that are left empty become NULL.</summary>
@@ -185,17 +185,19 @@ namespace StudentAttendanceSystem
             }
         }
 
-        private void Grid_CellClick(object sender, DataGridViewCellEventArgs e)
+        private void Grid_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            var row = grid.Rows[e.RowIndex];
 
-            _selectedId = (int)row.Cells["StudentID"].Value;
-            txtNumber.Text = row.Cells["StudentNumber"].Value?.ToString();
-            txtName.Text = row.Cells["FullName"].Value?.ToString();
-            txtDept.Text = row.Cells["Department"].Value?.ToString();
-            txtClass.Text = row.Cells["ClassLevel"].Value?.ToString();
-            txtPhone.Text = row.Cells["PhoneNumber"].Value?.ToString();
+            // Read the bound Student object instead of untyped cell values.
+            if (grid.Rows[e.RowIndex].DataBoundItem is not Student student) return;
+
+            _selectedId = student.StudentID;
+            txtNumber.Text = student.StudentNumber;
+            txtName.Text = student.FullName;
+            txtDept.Text = student.Department;
+            txtClass.Text = student.ClassLevel;
+            txtPhone.Text = student.PhoneNumber;
         }
     }
 }

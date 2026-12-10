@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Forms;
 
 namespace StudentAttendanceSystem
@@ -15,6 +16,9 @@ namespace StudentAttendanceSystem
             InitializeCustomUI();
         }
 
+        // Tells the compiler that this method assigns the button fields, so the constructor
+        // leaves them non-null (fixes CS8618 without suppressing it).
+        [MemberNotNull(nameof(btnStudents), nameof(btnCourses), nameof(btnAttendance), nameof(btnHistory))]
         private void InitializeCustomUI()
         {
             Text = "Student Attendance Management System";

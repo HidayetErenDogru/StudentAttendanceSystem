@@ -172,7 +172,7 @@ namespace StudentAttendanceSystem
             cmbCourse.ValueMember = "CourseID";
         }
 
-        private void BtnLoad_Click(object sender, EventArgs e)
+        private void BtnLoad_Click(object? sender, EventArgs e)
         {
             if (cmbCourse.SelectedItem == null)
             {
@@ -183,7 +183,12 @@ namespace StudentAttendanceSystem
             if (!ConfirmDiscardChanges("reload the attendance"))
                 return;
 
-            int courseId = (int)cmbCourse.SelectedValue;
+            if (cmbCourse.SelectedValue is not int courseId)
+            {
+                MessageBox.Show("Please select a course.");
+                return;
+            }
+
             DateTime date = dtpDate.Value.Date;
             _students = _studentRepo.GetAll();
 
@@ -213,7 +218,7 @@ namespace StudentAttendanceSystem
                 : "";
         }
 
-        private void BtnSave_Click(object sender, EventArgs e)
+        private void BtnSave_Click(object? sender, EventArgs e)
         {
             if (_loadedCourseId == null || _loadedDate == null)
             {
@@ -305,9 +310,12 @@ namespace StudentAttendanceSystem
         private class AttendanceRow
         {
             public int StudentID { get; set; }
-            public string StudentNumber { get; set; }
-            public string FullName { get; set; }
-            public string Status { get; set; }
+            public string StudentNumber { get; set; } = "";
+            public string FullName { get; set; } = "";
+
+            // The grid's combo box column writes into this; it can be null if the cell is cleared,
+            // which saving treats as "Present".
+            public string? Status { get; set; } = AttendanceStatus.Present;
         }
     }
 }

@@ -59,8 +59,8 @@ namespace StudentAttendanceSystem
         private void LoadCourses()
         {
             grid.DataSource = _repo.GetAll();
-            if (grid.Columns["CourseID"] != null)
-                grid.Columns["CourseID"].Visible = false;
+            if (grid.Columns["CourseID"] is DataGridViewColumn idColumn)
+                idColumn.Visible = false;
         }
 
         /// <summary>Reads the text boxes; optional fields that are left empty become NULL.</summary>
@@ -165,15 +165,17 @@ namespace StudentAttendanceSystem
             }
         }
 
-        private void Grid_CellClick(object sender, DataGridViewCellEventArgs e)
+        private void Grid_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            var row = grid.Rows[e.RowIndex];
 
-            _selectedId = (int)row.Cells["CourseID"].Value;
-            txtCode.Text = row.Cells["CourseCode"].Value?.ToString();
-            txtName.Text = row.Cells["CourseName"].Value?.ToString();
-            txtInst.Text = row.Cells["InstructorName"].Value?.ToString();
+            // Read the bound Course object instead of untyped cell values.
+            if (grid.Rows[e.RowIndex].DataBoundItem is not Course course) return;
+
+            _selectedId = course.CourseID;
+            txtCode.Text = course.CourseCode;
+            txtName.Text = course.CourseName;
+            txtInst.Text = course.InstructorName;
         }
     }
 }

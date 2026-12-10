@@ -65,13 +65,12 @@ namespace StudentAttendanceSystem
 
         private void BtnSearch_Click(object? sender, EventArgs e)
         {
-            if (cmbCourse.SelectedItem == null)
+            if (cmbCourse.SelectedValue is not int courseId)
             {
                 MessageBox.Show("Please select a course.");
                 return;
             }
 
-            int courseId = (int)cmbCourse.SelectedValue;
             DateTime? date = chkUseDate.Checked ? dtpDate.Value.Date : null;
 
             try
