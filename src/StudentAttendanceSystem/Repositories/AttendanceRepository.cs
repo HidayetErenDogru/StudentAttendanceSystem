@@ -26,7 +26,7 @@ namespace StudentAttendanceSystem.Repositories
                 using var cmd = new SQLiteCommand(sql, conn, tx);
                 cmd.Parameters.AddWithValue("@sid", r.StudentID);
                 cmd.Parameters.AddWithValue("@cid", r.CourseID);
-                cmd.Parameters.AddWithValue("@date", r.AttendanceDate.ToString("yyyy-MM-dd"));
+                cmd.Parameters.AddWithValue("@date", DbDate.ToDb(r.AttendanceDate));
                 cmd.Parameters.AddWithValue("@status", r.Status);
                 cmd.Parameters.AddWithValue("@notes", (object)r.Notes ?? DBNull.Value);
                 cmd.ExecuteNonQuery();

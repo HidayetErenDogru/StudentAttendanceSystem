@@ -102,7 +102,7 @@ WHERE A.CourseID = @cid
             cmd.Parameters.AddWithValue("@cid", courseId);
 
             if (chkUseDate.Checked)
-                cmd.Parameters.AddWithValue("@date", dtpDate.Value.ToString("yyyy-MM-dd"));
+                cmd.Parameters.AddWithValue("@date", DbDate.ToDb(dtpDate.Value));
 
             using var reader = cmd.ExecuteReader();
 
