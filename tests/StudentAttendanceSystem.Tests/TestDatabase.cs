@@ -62,7 +62,7 @@ public static class TestData
     public static int AddStudent(string number, string name = "Test Student", string? phone = null)
     {
         var repo = new StudentRepository();
-        repo.Add(new Student { StudentNumber = number, FullName = name, PhoneNumber = phone! });
+        repo.Add(new Student { StudentNumber = number, FullName = name, PhoneNumber = phone });
         return repo.GetAll().Single(s => s.StudentNumber == number).StudentID;
     }
 

@@ -1,0 +1,166 @@
+﻿using System.Data.SQLite;
+using System.Globalization;
+using System.Runtime.Versioning;
+using StudentAttendanceSystem.Data;
+using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Repositories;
+using Xunit;
+
+namespace StudentAttendanceSystem.Tests;
+
+/// <summary>
+/// Phase 2 (.NET 10 migration): checks that the upgraded app still opens and works with a
+/// database file created by the original .NET 6 version, and that the SQLite native library
+/// loads on the new runtime. Every test uses its own temporary file.
+/// </summary>
+public class CompatibilityTests : IDisposable
+{
+    // Schema exactly as the original (.NET 6) version created it.
+    private const string LegacySchema = @"
+CREATE TABLE Students (
+    StudentID      INTEGER PRIMARY KEY AUTOINCREMENT,
+    StudentNumber  TEXT UNIQUE,
+    FullName       TEXT NOT NULL,
+    Department     TEXT,
+    ClassLevel     TEXT,
+    PhoneNumber    TEXT
+);
+CREATE TABLE Courses (
+    CourseID       INTEGER PRIMARY KEY AUTOINCREMENT,
+    CourseCode     TEXT,
+    CourseName     TEXT NOT NULL,
+    InstructorName TEXT
+);
+CREATE TABLE Attendance (
+    AttendanceID    INTEGER PRIMARY KEY AUTOINCREMENT,
+    StudentID       INTEGER NOT NULL,
+    CourseID        INTEGER NOT NULL,
+    AttendanceDate  TEXT NOT NULL,
+    Status          TEXT NOT NULL,
+    Notes           TEXT,
+    FOREIGN KEY(StudentID) REFERENCES Students(StudentID),
+    FOREIGN KEY(CourseID) REFERENCES Courses(CourseID),
+    UNIQUE(StudentID, CourseID, AttendanceDate)
+);
+INSERT INTO Students (StudentNumber, FullName, Department, ClassLevel, PhoneNumber)
+VALUES ('L001', 'Şule Çağlar', 'Yazılım Mühendisliği', '4', NULL),
+       ('L002', 'İsmail Öğüt', NULL, NULL, '05550000099');
+INSERT INTO Courses (CourseCode, CourseName, InstructorName) VALUES ('LC1', 'Legacy Course', NULL);
+INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status, Notes)
+VALUES (1, 1, '2025-03-14', 'Present', NULL),
+       (2, 1, '2025-03-14', 'Absent', 'old note');";
+
+    private readonly string _path;
+
+    public CompatibilityTests()
+    {
+        Directory.CreateDirectory(TestDatabase.TempFolder);
+        _path = Path.Combine(TestDatabase.TempFolder, $"legacy-{Guid.NewGuid():N}.db");
+
+        // Build the legacy file with a plain connection, the way the old app did
+        // (no foreign key enforcement), before the app's Database class sees it.
+        SQLiteConnection.CreateFile(_path);
+        using (var conn = new SQLiteConnection($"Data Source={_path};Version=3;"))
+        {
+            conn.Open();
+            using var cmd = new SQLiteCommand(LegacySchema, conn);
+            cmd.ExecuteNonQuery();
+        }
+
+        Database.UseDatabasePath(_path);
+        Database.InitializeDatabase(); // default: seeding enabled, must not touch existing data
+    }
+
+    public void Dispose()
+    {
+        Database.UseDatabasePath(null);
+        SQLiteConnection.ClearAllPools();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        try { File.Delete(_path); } catch (IOException) { /* best effort */ }
+    }
+
+    [Fact]
+    public void Tests_run_on_net10_with_sqlite_native_library_loaded()
+    {
+        Assert.True(Environment.Version.Major >= 10, $"Running on .NET {Environment.Version}");
+
+        var target = typeof(Database).Assembly
+            .GetCustomAttributes(typeof(TargetFrameworkAttribute), false)
+            .Cast<TargetFrameworkAttribute>()
+            .Single();
+        Assert.Equal(".NETCoreApp,Version=v10.0", target.FrameworkName);
+
+        Assert.False(string.IsNullOrEmpty(SQLiteConnection.SQLiteVersion));
+    }
+
+    [Fact]
+    public void Legacy_database_keeps_its_data_and_is_not_reseeded()
+    {
+        var students = new StudentRepository().GetAll();
+        Assert.Equal(new[] { "L001", "L002" }, students.Select(s => s.StudentNumber).OrderBy(n => n));
+        Assert.Contains(students, s => s.FullName == "Şule Çağlar" && s.Department == "Yazılım Mühendisliği");
+        Assert.Contains(students, s => s.FullName == "İsmail Öğüt" && s.Department == null);
+
+        Assert.Single(new CourseRepository().GetAll());
+    }
+
+    [Fact]
+    public void Legacy_attendance_is_readable_in_history()
+    {
+        var history = new AttendanceRepository().GetHistory(1, new DateTime(2025, 3, 14));
+
+        Assert.Equal(2, history.Count);
+        Assert.Contains(history, h => h.FullName == "İsmail Öğüt" && h.Status == AttendanceStatus.Absent);
+    }
+
+    [Fact]
+    public void Saving_over_legacy_attendance_updates_rows_instead_of_duplicating()
+    {
+        var repo = new AttendanceRepository();
+        var day = new DateTime(2025, 3, 14);
+
+        var changes = repo.SaveAttendance(new List<AttendanceRecord>
+        {
+            TestData.Record(1, 1, day, AttendanceStatus.Absent),
+            TestData.Record(2, 1, day, AttendanceStatus.Absent)
+        });
+
+        Assert.Single(changes, c => c.IsNewAbsence);                 // only student 1 is a new absence
+        Assert.Equal(2, repo.GetHistory(1, day).Count);               // still two rows
+        Assert.Equal(2, repo.GetAbsenceCountByStudentAndCourse(1, 1) + repo.GetAbsenceCountByStudentAndCourse(2, 1));
+    }
+
+    [Fact]
+    public void Foreign_keys_are_enforced_on_a_legacy_file()
+    {
+        var bad = TestData.Record(studentId: 999, courseId: 1, new DateTime(2025, 3, 15), AttendanceStatus.Present);
+
+        Assert.Throws<SQLiteException>(() => new AttendanceRepository().SaveAttendance(new List<AttendanceRecord> { bad }));
+    }
+
+    [Fact]
+    public void Deleting_a_legacy_student_removes_their_attendance()
+    {
+        int removed = new StudentRepository().Delete(2);
+
+        Assert.True(removed > 0);
+        Assert.Single(new AttendanceRepository().GetHistory(1, null));
+    }
+
+    [Fact]
+    public void Legacy_dates_are_read_the_same_under_turkish_culture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+            var statuses = new AttendanceRepository().GetStatusesByCourseAndDate(1, new DateTime(2025, 3, 14));
+            Assert.Equal(2, statuses.Count);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+}
