@@ -1,4 +1,4 @@
-using System.Data.SQLite;
+﻿using System.Data.SQLite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Repositories;
 using Xunit;

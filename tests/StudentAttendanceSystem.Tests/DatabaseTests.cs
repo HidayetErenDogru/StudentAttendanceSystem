@@ -1,4 +1,4 @@
-using StudentAttendanceSystem.Data;
+﻿using StudentAttendanceSystem.Data;
 using Xunit;
 
 namespace StudentAttendanceSystem.Tests;
