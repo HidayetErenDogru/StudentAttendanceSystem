@@ -87,6 +87,57 @@ namespace StudentAttendanceSystem.Repositories
             return result;
         }
 
+        /// <summary>
+        /// Attendance history of a course, optionally limited to one day.
+        /// Newest first, then by student name. Missing optional values are returned as "".
+        /// </summary>
+        public List<AttendanceHistoryItem> GetHistory(int courseId, DateTime? date)
+        {
+            var list = new List<AttendanceHistoryItem>();
+
+            using var conn = Database.GetConnection();
+            conn.Open();
+
+            string sql = @"
+SELECT
+    A.AttendanceID,
+    S.StudentNumber,
+    S.FullName,
+    C.CourseName,
+    A.AttendanceDate,
+    A.Status
+FROM Attendance A
+JOIN Students S ON S.StudentID = A.StudentID
+JOIN Courses C ON C.CourseID = A.CourseID
+WHERE A.CourseID = @cid";
+
+            if (date.HasValue)
+                sql += " AND A.AttendanceDate = @date";
+
+            sql += " ORDER BY A.AttendanceDate DESC, S.FullName ASC;";
+
+            using var cmd = new SQLiteCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@cid", courseId);
+            if (date.HasValue)
+                cmd.Parameters.AddWithValue("@date", DbDate.ToDb(date.Value));
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new AttendanceHistoryItem
+                {
+                    AttendanceID = reader.GetInt32(0),
+                    StudentNumber = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                    FullName = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                    CourseName = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                    AttendanceDate = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                    Status = reader.IsDBNull(5) ? "" : reader.GetString(5)
+                });
+            }
+
+            return list;
+        }
+
         /// <summary>Total absences per student in a course (one query for all students).</summary>
         public Dictionary<int, int> GetAbsenceCountsByCourse(int courseId)
         {

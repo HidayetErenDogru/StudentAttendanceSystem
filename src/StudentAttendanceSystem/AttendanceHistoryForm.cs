@@ -1,12 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Windows.Forms;
-using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
-using StudentAttendanceSystem.Data;
-using System.Data.SQLite;
-using System.Drawing;
+using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem
 {
@@ -19,6 +15,7 @@ namespace StudentAttendanceSystem
         private DataGridView grid;
 
         private readonly CourseRepository _courseRepo = new CourseRepository();
+        private readonly AttendanceRepository _attendanceRepo = new AttendanceRepository();
 
         public AttendanceHistoryForm()
         {
@@ -75,64 +72,36 @@ namespace StudentAttendanceSystem
             }
 
             int courseId = (int)cmbCourse.SelectedValue;
+            DateTime? date = chkUseDate.Checked ? dtpDate.Value.Date : null;
 
-            using var conn = Database.GetConnection();
-            conn.Open();
-
-            string sql = @"
-SELECT 
-    A.AttendanceID,
-    S.StudentNumber,
-    S.FullName,
-    C.CourseName,
-    A.AttendanceDate,
-    A.Status
-FROM Attendance A
-JOIN Students S ON S.StudentID = A.StudentID
-JOIN Courses C ON C.CourseID = A.CourseID
-WHERE A.CourseID = @cid
-";
-
-            if (chkUseDate.Checked)
-                sql += " AND A.AttendanceDate = @date";
-
-            sql += " ORDER BY A.AttendanceDate DESC, S.FullName ASC";
-
-            using var cmd = new SQLiteCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@cid", courseId);
-
-            if (chkUseDate.Checked)
-                cmd.Parameters.AddWithValue("@date", DbDate.ToDb(dtpDate.Value));
-
-            using var reader = cmd.ExecuteReader();
-
-            var list = new List<dynamic>();
-            while (reader.Read())
+            try
             {
-                list.Add(new
-                {
-                    AttendanceID = reader.GetInt32(0),
-                    StudentNumber = reader.GetString(1),
-                    FullName = reader.GetString(2),
-                    CourseName = reader.GetString(3),
-                    AttendanceDate = reader.GetString(4),
-                    Status = reader.GetString(5)
-                });
-            }
+                grid.DataSource = _attendanceRepo.GetHistory(courseId, date);
 
-            grid.DataSource = list;
-            if (grid.Columns["AttendanceID"] != null)
-                grid.Columns["AttendanceID"].Visible = false;
+                var idColumn = grid.Columns["AttendanceID"];
+                if (idColumn != null)
+                    idColumn.Visible = false;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error loading attendance history: " + ex.Message, "Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
+        /// <summary>Highlights only Absent (red) and Excused (amber) rows; Present keeps the default colors.</summary>
         private void GridCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0) return;
+            if (e.RowIndex < 0 || e.CellStyle == null) return;
 
-            grid.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.Red;
-            grid.Rows[e.RowIndex].DefaultCellStyle.ForeColor = Color.White;
+            if (grid.Rows[e.RowIndex].DataBoundItem is not AttendanceHistoryItem item) return;
+
+            var colors = StatusColors.For(item.Status);
+            if (colors == null) return;
+
+            e.CellStyle.BackColor = colors.Value.Back;
+            e.CellStyle.ForeColor = colors.Value.Fore;
         }
     }
-    }
-
+}
 
