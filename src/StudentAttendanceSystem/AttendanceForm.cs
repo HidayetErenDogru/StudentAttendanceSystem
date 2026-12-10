@@ -25,6 +25,7 @@ namespace StudentAttendanceSystem
         // Course and date the grid was loaded for. Saving always uses these, never the
         // current selection, so a changed combobox/date can not send attendance to the wrong lesson.
         private DateTime? _loadedDate = null;
+        private string _loadedCourseName = "";
         private bool _isDirty;                 // grid has edits that are not saved yet
         private bool _suppressSelectionEvents; // true while we revert a cancelled selection
         private bool _dateDropDownOpen;
@@ -201,6 +202,7 @@ namespace StudentAttendanceSystem
             grid.DataSource = bindingList;
 
             _loadedCourseId = courseId;
+            _loadedCourseName = cmbCourse.Text;
             _loadedDate = date;
             _lastCourseIndex = cmbCourse.SelectedIndex;
             _lastDate = date;
@@ -253,25 +255,11 @@ namespace StudentAttendanceSystem
 
                 if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
                 {
-                    string[] events = new string[]
-                    {
-                    "University Career Fair",
-                    "Guest Speaker Conference",
-
-
-                    "Tech Workshop",
-                    "Student Club Festival",
-                    "International Student Day Event"
-                    };
-
-                    Random rnd = new Random();
-                    string possibleEvent = events[rnd.Next(events.Length)];
-
                     MessageBox.Show(
                         $"Instructor Notification\n\n" +
+                        $"Course: {_loadedCourseName}\n" +
                         $"Date: {_loadedDate.Value:dd.MM.yyyy}\n" +
-                        $"Absent Students: {absentCount}\n\n" +
-                        $"Possible reason:\n{possibleEvent}",
+                        $"Absent Students: {absentCount}",
                         "Instructor Alert",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning
