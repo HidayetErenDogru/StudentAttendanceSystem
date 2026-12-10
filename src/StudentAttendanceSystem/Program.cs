@@ -9,9 +9,9 @@ namespace StudentAttendanceSystem
         [STAThread]
         static void Main()
         {
-            Application.SetHighDpiMode(HighDpiMode.SystemAware);
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            // High DPI mode, visual styles and text rendering come from the project file
+            // (ApplicationHighDpiMode etc.), generated into ApplicationConfiguration by the SDK.
+            ApplicationConfiguration.Initialize();
 
             // Last-resort error handling: show a readable message instead of a crash dialog.
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
