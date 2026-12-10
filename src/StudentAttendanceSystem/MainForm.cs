@@ -30,7 +30,7 @@ namespace StudentAttendanceSystem
             btnStudents.Height = 40;
             btnStudents.Left = 100;
             btnStudents.Top = 30;
-            btnStudents.Click += (s, e) => new StudentForm().ShowDialog();
+            btnStudents.Click += (s, e) => ShowDialogAndDispose(new StudentForm());
             Controls.Add(btnStudents);
 
             // COURSE BUTTON
@@ -40,7 +40,7 @@ namespace StudentAttendanceSystem
             btnCourses.Height = 40;
             btnCourses.Left = 100;
             btnCourses.Top = 80;
-            btnCourses.Click += (s, e) => new CourseForm().ShowDialog();
+            btnCourses.Click += (s, e) => ShowDialogAndDispose(new CourseForm());
             Controls.Add(btnCourses);
 
             // ATTENDANCE BUTTON
@@ -50,7 +50,7 @@ namespace StudentAttendanceSystem
             btnAttendance.Height = 40;
             btnAttendance.Left = 100;
             btnAttendance.Top = 130;
-            btnAttendance.Click += (s, e) => new AttendanceForm().ShowDialog();
+            btnAttendance.Click += (s, e) => ShowDialogAndDispose(new AttendanceForm());
             Controls.Add(btnAttendance);
 
             // HISTORY BUTTON
@@ -60,8 +60,17 @@ namespace StudentAttendanceSystem
             btnHistory.Height = 40;
             btnHistory.Left = 100;
             btnHistory.Top = 180;
-            btnHistory.Click += (s, e) => new AttendanceHistoryForm().ShowDialog();
+            btnHistory.Click += (s, e) => ShowDialogAndDispose(new AttendanceHistoryForm());
             Controls.Add(btnHistory);
+        }
+
+        /// <summary>Shows a modal window and releases it afterwards (ShowDialog does not dispose).</summary>
+        private void ShowDialogAndDispose(Form form)
+        {
+            using (form)
+            {
+                form.ShowDialog(this);
+            }
         }
     }
 }
