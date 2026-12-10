@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Data.SQLite;
+using System.Linq;
 
 namespace StudentAttendanceSystem.Data
 {
@@ -30,15 +32,37 @@ namespace StudentAttendanceSystem.Data
         /// </summary>
         private static string? V1_CleanUpOrphansAndIndex(SQLiteConnection conn, SQLiteTransaction tx)
         {
-            int removed = Execute(conn, tx, @"
-DELETE FROM Attendance
+            const string orphanFilter = @"
 WHERE StudentID NOT IN (SELECT StudentID FROM Students)
-   OR CourseID  NOT IN (SELECT CourseID FROM Courses);");
+   OR CourseID  NOT IN (SELECT CourseID FROM Courses)";
+
+            // List the rows first, so the report says exactly which records were removed.
+            var orphans = new List<string>();
+            using (var list = new SQLiteCommand(
+                "SELECT AttendanceID, StudentID, CourseID, AttendanceDate, Status FROM Attendance" + orphanFilter + " ORDER BY AttendanceID;",
+                conn, tx))
+            using (var reader = list.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    orphans.Add($"#{reader.GetInt64(0)} (student {reader.GetValue(1)}, course {reader.GetValue(2)}, " +
+                                $"{reader.GetValue(3)}, {reader.GetValue(4)})");
+                }
+            }
+
+            int removed = Execute(conn, tx, "DELETE FROM Attendance" + orphanFilter + ";");
+            if (removed != orphans.Count)
+                throw new InvalidOperationException($"Expected to remove {orphans.Count} orphan record(s) but removed {removed}.");
 
             // Loading a lesson, history and absence counts all filter by course (and date).
             Execute(conn, tx, "CREATE INDEX IF NOT EXISTS IX_Attendance_Course_Date ON Attendance(CourseID, AttendanceDate);");
 
-            return removed > 0 ? $"removed {removed} orphan attendance record(s)" : null;
+            if (removed == 0) return null;
+
+            const int listed = 20;
+            string details = string.Join(", ", orphans.Take(listed));
+            if (orphans.Count > listed) details += $", ... and {orphans.Count - listed} more";
+            return $"removed {removed} orphan attendance record(s) (kept in the backup): {details}";
         }
 
         /// <summary>

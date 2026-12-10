@@ -117,7 +117,7 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     public void Orphan_attendance_is_removed_and_reported()
     {
         Assert.Equal(2, Count(_path, "SELECT COUNT(*) FROM Attendance;"));
-        Assert.Contains("v1: removed 1 orphan attendance record(s)", _report.Notes);
+        Assert.Contains("v1: removed 1 orphan attendance record(s) (kept in the backup): #3 (student 99, course 1, 2025-03-15, Absent)", _report.Notes);
     }
 
     [Fact]
