@@ -20,7 +20,18 @@ namespace StudentAttendanceSystem
         private readonly StudentRepository _studentRepo = new StudentRepository();
         private readonly AttendanceRepository _attendanceRepo = new AttendanceRepository();
         private List<Student> _students = new List<Student>();
-        private int? _selectedCourseId = null;
+        private int? _loadedCourseId = null;
+
+        // Course and date the grid was loaded for. Saving always uses these, never the
+        // current selection, so a changed combobox/date can not send attendance to the wrong lesson.
+        private DateTime? _loadedDate = null;
+        private bool _isDirty;                 // grid has edits that are not saved yet
+        private bool _suppressSelectionEvents; // true while we revert a cancelled selection
+        private bool _dateDropDownOpen;
+        private int _lastCourseIndex = -1;
+        private DateTime _lastDate;
+
+        private bool IsLoaded => _loadedCourseId != null && _loadedDate != null;
 
         public AttendanceForm()
         {
@@ -62,6 +73,94 @@ namespace StudentAttendanceSystem
             Controls.AddRange(new Control[] { lblCourse, lblDate, cmbCourse, dtpDate, btnLoad, btnSave, lblInfo, grid });
 
             LoadCourses();
+
+            _lastCourseIndex = cmbCourse.SelectedIndex;
+            _lastDate = dtpDate.Value.Date;
+
+            // Attach after LoadCourses so filling the combobox does not count as a user change.
+            cmbCourse.SelectedIndexChanged += CmbCourse_SelectedIndexChanged;
+            dtpDate.ValueChanged += DtpDate_ValueChanged;
+            dtpDate.DropDown += (s, e) => _dateDropDownOpen = true;
+            dtpDate.CloseUp += (s, e) => { _dateDropDownOpen = false; DtpDate_ValueChanged(s, e); };
+
+            // Commit combobox edits immediately so CellValueChanged tracks unsaved changes.
+            grid.CurrentCellDirtyStateChanged += (s, e) =>
+            {
+                if (grid.IsCurrentCellDirty)
+                    grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+            grid.CellValueChanged += (s, e) =>
+            {
+                if (e.RowIndex >= 0 && IsLoaded)
+                    _isDirty = true;
+            };
+
+            FormClosing += AttendanceForm_FormClosing;
+        }
+
+        private bool ConfirmDiscardChanges(string action)
+        {
+            if (!_isDirty) return true;
+
+            return MessageBox.Show(
+                $"You have unsaved attendance changes.\n\nDiscard them and {action}?",
+                "Unsaved Changes",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
+        /// <summary>Forgets the loaded lesson; the user must press "Load Students" again.</summary>
+        private void ClearLoadedAttendance()
+        {
+            if (!IsLoaded) return;
+
+            grid.DataSource = null;
+            _loadedCourseId = null;
+            _loadedDate = null;
+            _isDirty = false;
+            lblInfo.Text = "Course or date changed. Click \"Load Students\" to continue.";
+        }
+
+        private void CmbCourse_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            if (_suppressSelectionEvents || cmbCourse.SelectedIndex == _lastCourseIndex)
+                return;
+
+            if (!ConfirmDiscardChanges("change the course"))
+            {
+                _suppressSelectionEvents = true;
+                cmbCourse.SelectedIndex = _lastCourseIndex;
+                _suppressSelectionEvents = false;
+                return;
+            }
+
+            _lastCourseIndex = cmbCourse.SelectedIndex;
+            ClearLoadedAttendance();
+        }
+
+        private void DtpDate_ValueChanged(object? sender, EventArgs e)
+        {
+            // While the calendar is open, wait for CloseUp so we ask only once.
+            if (_suppressSelectionEvents || _dateDropDownOpen || dtpDate.Value.Date == _lastDate)
+                return;
+
+            if (!ConfirmDiscardChanges("change the date"))
+            {
+                _suppressSelectionEvents = true;
+                dtpDate.Value = _lastDate;
+                _suppressSelectionEvents = false;
+                return;
+            }
+
+            _lastDate = dtpDate.Value.Date;
+            ClearLoadedAttendance();
+        }
+
+        private void AttendanceForm_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            if (!ConfirmDiscardChanges("close the window"))
+                e.Cancel = true;
         }
 
         private void LoadCourses()
@@ -80,22 +179,32 @@ namespace StudentAttendanceSystem
                 return;
             }
 
-            _selectedCourseId = (int)cmbCourse.SelectedValue;
+            if (!ConfirmDiscardChanges("reload the attendance"))
+                return;
+
+            int courseId = (int)cmbCourse.SelectedValue;
+            DateTime date = dtpDate.Value.Date;
             _students = _studentRepo.GetAll();
 
             // Pre-fill statuses that were already saved for this course and day, so saving
             // again updates them instead of resetting everybody to "Present".
-            var existing = _attendanceRepo.GetStatusesByCourseAndDate(_selectedCourseId.Value, dtpDate.Value.Date);
+            var existing = _attendanceRepo.GetStatusesByCourseAndDate(courseId, date);
 
             var bindingList = _students.Select(s => new AttendanceRow
             {
                 StudentID = s.StudentID,
                 StudentNumber = s.StudentNumber,
                 FullName = s.FullName,
-                Status = existing.TryGetValue(s.StudentID, out var saved) ? saved : "Present"
+                Status = existing.TryGetValue(s.StudentID, out var saved) ? saved : AttendanceStatus.Present
             }).ToList();
 
             grid.DataSource = bindingList;
+
+            _loadedCourseId = courseId;
+            _loadedDate = date;
+            _lastCourseIndex = cmbCourse.SelectedIndex;
+            _lastDate = date;
+            _isDirty = false;
 
             lblInfo.Text = existing.Count > 0
                 ? $"Saved attendance loaded ({existing.Count} record(s)). Saving will update it."
@@ -104,11 +213,14 @@ namespace StudentAttendanceSystem
 
         private void BtnSave_Click(object sender, EventArgs e)
         {
-            if (_selectedCourseId == null)
+            if (_loadedCourseId == null || _loadedDate == null)
             {
                 MessageBox.Show("Please load students first.");
                 return;
             }
+
+            // Make sure an edit still in progress in the grid is included.
+            grid.EndEdit();
 
             if (grid.DataSource is not System.Collections.IEnumerable data)
             {
@@ -124,9 +236,9 @@ namespace StudentAttendanceSystem
                     list.Add(new AttendanceRecord
                     {
                         StudentID = row.StudentID,
-                        CourseID = _selectedCourseId.Value,
-                        AttendanceDate = dtpDate.Value.Date,
-                        Status = row.Status ?? "Present"
+                        CourseID = _loadedCourseId.Value,
+                        AttendanceDate = _loadedDate.Value,
+                        Status = row.Status ?? AttendanceStatus.Present
                     });
                 }
             }
@@ -157,7 +269,7 @@ namespace StudentAttendanceSystem
 
                     MessageBox.Show(
                         $"Instructor Notification\n\n" +
-                        $"Date: {dtpDate.Value:dd.MM.yyyy}\n" +
+                        $"Date: {_loadedDate.Value:dd.MM.yyyy}\n" +
                         $"Absent Students: {absentCount}\n\n" +
                         $"Possible reason:\n{possibleEvent}",
                         "Instructor Alert",
@@ -171,7 +283,7 @@ namespace StudentAttendanceSystem
                 {
                     // One query for all absence totals and the already-loaded student list
                     // (previously: two queries plus a full student reload per absent student).
-                    var absenceCounts = _attendanceRepo.GetAbsenceCountsByCourse(_selectedCourseId.Value);
+                    var absenceCounts = _attendanceRepo.GetAbsenceCountsByCourse(_loadedCourseId.Value);
                     var studentsById = _students.ToDictionary(s => s.StudentID);
 
                     foreach (int studentId in studentsToNotify)
@@ -191,6 +303,9 @@ namespace StudentAttendanceSystem
                         );
                     }
                 }
+
+                _isDirty = false;
+                lblInfo.Text = "";
                 MessageBox.Show("Attendance saved.");
             }
             catch (Exception ex)
