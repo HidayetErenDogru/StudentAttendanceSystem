@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem
 {
@@ -53,7 +54,7 @@ namespace StudentAttendanceSystem
                 HeaderText = "Status",
                 DataPropertyName = "Status",
                 Width = 120,
-                DataSource = new[] { "Present", "Absent", "Excused" }
+                DataSource = AttendanceStatus.All
             };
 
             grid.Columns.AddRange(colId, colNumber, colName, colStatus);
@@ -132,11 +133,13 @@ namespace StudentAttendanceSystem
 
             try
             {
-                _attendanceRepo.SaveAttendance(list);
+                var changes = _attendanceRepo.SaveAttendance(list);
 
-                int absentCount = list.Count(x => x.Status == "Absent");
+                // Notifications are based on what actually changed in the database:
+                // saving the same attendance again does not repeat SMS or instructor alerts.
+                int absentCount = AbsenceNotificationPlanner.AbsentCount(changes);
 
-                if (absentCount >= 3)
+                if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
                 {
                     string[] events = new string[]
                     {
@@ -163,25 +166,22 @@ namespace StudentAttendanceSystem
                     );
                 }
 
-                foreach (var record in list)
+                var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes);
+                if (studentsToNotify.Count > 0)
                 {
-                    if (record.Status == "Absent")
+                    // One query for all absence totals and the already-loaded student list
+                    // (previously: two queries plus a full student reload per absent student).
+                    var absenceCounts = _attendanceRepo.GetAbsenceCountsByCourse(_selectedCourseId.Value);
+                    var studentsById = _students.ToDictionary(s => s.StudentID);
 
+                    foreach (int studentId in studentsToNotify)
                     {
-                        var student = _studentRepo.GetAll().FirstOrDefault(s => s.StudentID == record.StudentID);
-                        string studentNumber = student?.StudentNumber ?? record.StudentID.ToString();
+                        string studentNumber = studentsById.TryGetValue(studentId, out var student)
+                            ? student.StudentNumber
+                            : studentId.ToString();
 
-                        int remaining = _attendanceRepo.GetRemainingAbsenceRight(record.StudentID, record.CourseID);
-                        bool failed = _attendanceRepo.IsFailedDueToAbsenteeism(record.StudentID, record.CourseID);
-
-                        string message = "";
-
-                        if (failed)
-                            message = "Devamsızlık sınırını aştığınız için dersten kalmış sayıldınız.";
-                        else if (remaining == 0)
-                            message = "UYARI! Bir sonraki devamsızlık durumunda dersten kalmış sayılacaksınız.";
-                        else
-                            message = $"{remaining} devamsızlık hakkınız kaldı.";
+                        int absences = absenceCounts.TryGetValue(studentId, out var n) ? n : 0;
+                        string message = AbsencePolicy.BuildStudentMessage(absences);
 
                         MessageBox.Show(
                             $"Student Number: {studentNumber}\nMessage: {message}",

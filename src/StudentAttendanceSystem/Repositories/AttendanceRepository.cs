@@ -3,14 +3,20 @@ using System.Collections.Generic;
 using System.Data.SQLite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Repositories
 {
     public class AttendanceRepository
     {
-        public void SaveAttendance(List<AttendanceRecord> records)
+        /// <summary>
+        /// Saves (inserts or updates) the records in one transaction and reports, for each record,
+        /// the status stored before and after the save.
+        /// </summary>
+        public List<AttendanceChange> SaveAttendance(List<AttendanceRecord> records)
         {
-            if (records.Count == 0) return;
+            var changes = new List<AttendanceChange>();
+            if (records.Count == 0) return changes;
 
             using var conn = Database.GetConnection();
             conn.Open();
@@ -19,6 +25,19 @@ namespace StudentAttendanceSystem.Repositories
 
             foreach (var r in records)
             {
+                string date = DbDate.ToDb(r.AttendanceDate);
+
+                string? previous;
+                using (var read = new SQLiteCommand(
+                    "SELECT Status FROM Attendance WHERE StudentID = @sid AND CourseID = @cid AND AttendanceDate = @date;",
+                    conn, tx))
+                {
+                    read.Parameters.AddWithValue("@sid", r.StudentID);
+                    read.Parameters.AddWithValue("@cid", r.CourseID);
+                    read.Parameters.AddWithValue("@date", date);
+                    previous = read.ExecuteScalar() as string;
+                }
+
                 // UPSERT: a second save for the same student/course/date updates the record
                 // instead of being silently ignored, so mistakes can be corrected.
                 string sql = @"INSERT INTO Attendance
@@ -28,16 +47,21 @@ namespace StudentAttendanceSystem.Repositories
                                DO UPDATE SET Status = excluded.Status,
                                              Notes  = excluded.Notes;";
 
-                using var cmd = new SQLiteCommand(sql, conn, tx);
-                cmd.Parameters.AddWithValue("@sid", r.StudentID);
-                cmd.Parameters.AddWithValue("@cid", r.CourseID);
-                cmd.Parameters.AddWithValue("@date", DbDate.ToDb(r.AttendanceDate));
-                cmd.Parameters.AddWithValue("@status", r.Status);
-                cmd.Parameters.AddWithValue("@notes", (object)r.Notes ?? DBNull.Value);
-                cmd.ExecuteNonQuery();
+                using (var cmd = new SQLiteCommand(sql, conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@sid", r.StudentID);
+                    cmd.Parameters.AddWithValue("@cid", r.CourseID);
+                    cmd.Parameters.AddWithValue("@date", date);
+                    cmd.Parameters.AddWithValue("@status", r.Status);
+                    cmd.Parameters.AddWithValue("@notes", (object?)r.Notes ?? DBNull.Value);
+                    cmd.ExecuteNonQuery();
+                }
+
+                changes.Add(new AttendanceChange(r.StudentID, r.CourseID, previous, r.Status));
             }
 
             tx.Commit();
+            return changes;
         }
 
         /// <summary>
@@ -63,14 +87,35 @@ namespace StudentAttendanceSystem.Repositories
             return result;
         }
 
+        /// <summary>Total absences per student in a course (one query for all students).</summary>
+        public Dictionary<int, int> GetAbsenceCountsByCourse(int courseId)
+        {
+            var result = new Dictionary<int, int>();
+
+            using var conn = Database.GetConnection();
+            conn.Open();
+
+            using var cmd = new SQLiteCommand(
+                "SELECT StudentID, COUNT(*) FROM Attendance WHERE CourseID = @cid AND Status = @absent GROUP BY StudentID;",
+                conn);
+            cmd.Parameters.AddWithValue("@cid", courseId);
+            cmd.Parameters.AddWithValue("@absent", AttendanceStatus.Absent);
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                result[reader.GetInt32(0)] = Convert.ToInt32(reader.GetValue(1));
+
+            return result;
+        }
+
         public int GetAbsenceCountByStudentAndCourse(int studentId, int courseId)
         {
             using var conn = Database.GetConnection();
             conn.Open();
 
-            string sql = @"SELECT COUNT(*) 
+            string sql = @"SELECT COUNT(*)
                    FROM Attendance
-                   WHERE StudentID = @sid 
+                   WHERE StudentID = @sid
                      AND CourseID = @cid
                      AND Status = 'Absent';";
 
@@ -80,16 +125,11 @@ namespace StudentAttendanceSystem.Repositories
 
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
-        public int GetRemainingAbsenceRight(int studentId, int courseId)
-        {
-            int absenceCount = GetAbsenceCountByStudentAndCourse(studentId, courseId);
-            return 3 - absenceCount;
-        }
 
-        public bool IsFailedDueToAbsenteeism(int studentId, int courseId)
-        {
-            int absenceCount = GetAbsenceCountByStudentAndCourse(studentId, courseId);
-            return absenceCount >= 4;
-        }
+        public int GetRemainingAbsenceRight(int studentId, int courseId) =>
+            AbsencePolicy.RemainingAbsences(GetAbsenceCountByStudentAndCourse(studentId, courseId));
+
+        public bool IsFailedDueToAbsenteeism(int studentId, int courseId) =>
+            AbsencePolicy.IsFailed(GetAbsenceCountByStudentAndCourse(studentId, courseId));
     }
 }
