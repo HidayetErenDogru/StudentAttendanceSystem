@@ -7,9 +7,22 @@ namespace StudentAttendanceSystem.Data
     public static class Database
     {
         private static readonly string DbFileName = "attendance.db";
+        private static string? _databasePathOverride;
+
+        /// <summary>
+        /// Points the application at a different database file (used by automated tests).
+        /// Pass <c>null</c> to return to the default location next to the executable.
+        /// </summary>
+        public static void UseDatabasePath(string? path)
+        {
+            _databasePathOverride = path;
+        }
 
         public static string GetDatabasePath()
         {
+            if (!string.IsNullOrWhiteSpace(_databasePathOverride))
+                return _databasePathOverride;
+
             string basePath = AppDomain.CurrentDomain.BaseDirectory;
             string dataFolder = Path.Combine(basePath, "Data");
 
@@ -30,7 +43,7 @@ namespace StudentAttendanceSystem.Data
             return new SQLiteConnection(GetConnectionString());
         }
 
-        public static void InitializeDatabase()
+        public static void InitializeDatabase(bool seedDemoData = true)
         {
             string dbPath = GetDatabasePath();
 
@@ -83,7 +96,7 @@ CREATE TABLE IF NOT EXISTS Attendance (
                 cmd.ExecuteNonQuery();
 
             // Seed initial data if tables are empty
-            if (!IsSeeded(conn))
+            if (seedDemoData && !IsSeeded(conn))
             {
                 SeedData(conn);
             }
