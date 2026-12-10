@@ -1,0 +1,110 @@
+﻿using System.Reflection;
+using System.Text.RegularExpressions;
+using StudentAttendanceSystem.Data;
+using StudentAttendanceSystem.Forms;
+using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Services;
+using Xunit;
+
+namespace StudentAttendanceSystem.Tests;
+
+/// <summary>
+/// Guards the layering: Forms -> Services -> Repositories -> Data.
+/// Forms must not reach the database; services must not show UI.
+/// </summary>
+public class ArchitectureTests
+{
+    private static readonly Assembly App = typeof(Database).Assembly;
+
+    private static IEnumerable<Type> TypesIn(string ns) =>
+        App.GetTypes().Where(t => t.Namespace == ns && !t.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)));
+
+    /// <summary>Types a class depends on through its fields and constructor parameters.</summary>
+    private static IEnumerable<Type> Dependencies(Type type)
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        return type.GetFields(all).Select(f => f.FieldType)
+            .Concat(type.GetConstructors(all).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType));
+    }
+
+    private static bool IsDataAccess(Type t) =>
+        t.Namespace == typeof(IStudentRepository).Namespace ||
+        t.Namespace == typeof(Database).Namespace ||
+        (t.Namespace?.StartsWith("System.Data", StringComparison.Ordinal) ?? false);
+
+    /// <summary>Source files of one folder of the application project.</summary>
+    private static IEnumerable<(string File, string Code)> SourceFiles(string folder)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "StudentAttendanceSystem.sln")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+
+        string path = Path.Combine(dir!.FullName, "src", "StudentAttendanceSystem", folder);
+        return Directory.GetFiles(path, "*.cs").Select(f => (Path.GetFileName(f), File.ReadAllText(f)));
+    }
+
+    [Fact]
+    public void Forms_depend_only_on_services_not_on_repositories_or_the_database()
+    {
+        var offenders = TypesIn(typeof(MainForm).Namespace!)
+            .SelectMany(t => Dependencies(t).Where(IsDataAccess).Select(d => $"{t.Name} -> {d.FullName}"))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Forms_source_contains_no_sql_or_data_access_code()
+    {
+        // Case-sensitive: matches type names and upper-case SQL keywords, not ordinary words in comments.
+        var forbidden = new Regex(@"SQLite|\bDatabase\.|Repository\b|\.Repositories\b|\b(SELECT|INSERT|UPDATE|DELETE)\s+(\*|INTO|FROM|\w+\s+SET)");
+
+        var offenders = SourceFiles("Forms").Where(f => forbidden.IsMatch(f.Code)).Select(f => f.File).ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Services_do_not_use_windows_forms()
+    {
+        var offenders = TypesIn(typeof(StudentService).Namespace!)
+            .SelectMany(t => Dependencies(t)
+                .Where(d => d.Namespace?.StartsWith("System.Windows.Forms", StringComparison.Ordinal) ?? false)
+                .Select(d => $"{t.Name} -> {d.FullName}"))
+            .ToList();
+        Assert.Empty(offenders);
+
+        Assert.Empty(SourceFiles("Services").Where(f => f.Code.Contains("System.Windows.Forms") || f.Code.Contains("MessageBox")).Select(f => f.File));
+    }
+
+    [Theory]
+    [InlineData(typeof(StudentService))]
+    [InlineData(typeof(CourseService))]
+    [InlineData(typeof(AttendanceService))]
+    [InlineData(typeof(FormFactory))]
+    public void Dependencies_are_received_through_a_single_constructor(Type type)
+    {
+        var ctor = Assert.Single(type.GetConstructors());
+        Assert.NotEmpty(ctor.GetParameters());
+    }
+
+    [Theory]
+    [InlineData(typeof(StudentService))]
+    [InlineData(typeof(CourseService))]
+    [InlineData(typeof(AttendanceService))]
+    public void Services_depend_on_repository_interfaces_not_implementations(Type service)
+    {
+        var parameters = service.GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
+
+        Assert.All(parameters, p => Assert.True(p.IsInterface, $"{service.Name} takes {p.Name}, which is not an interface"));
+    }
+
+    [Theory]
+    [InlineData(typeof(StudentRepository), typeof(IStudentRepository))]
+    [InlineData(typeof(CourseRepository), typeof(ICourseRepository))]
+    [InlineData(typeof(AttendanceRepository), typeof(IAttendanceRepository))]
+    [InlineData(typeof(MessageBoxNotificationSender), typeof(INotificationSender))]
+    public void Implementations_fulfil_their_interfaces(Type implementation, Type contract) =>
+        Assert.True(contract.IsAssignableFrom(implementation));
+}
