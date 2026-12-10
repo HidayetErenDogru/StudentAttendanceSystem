@@ -35,7 +35,8 @@ namespace StudentAttendanceSystem.Data
         public static string GetConnectionString()
         {
             string dbPath = GetDatabasePath();
-            return $"Data Source={dbPath};Version=3;";
+            // Foreign Keys=True: System.Data.SQLite does not enforce FOREIGN KEY constraints by default.
+            return $"Data Source={dbPath};Version=3;Foreign Keys=True;";
         }
 
         public static SQLiteConnection GetConnection()

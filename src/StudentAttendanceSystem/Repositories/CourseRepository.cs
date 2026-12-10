@@ -65,15 +65,51 @@ namespace StudentAttendanceSystem.Repositories
             cmd.ExecuteNonQuery();
         }
 
-        public void Delete(int courseId)
+        /// <summary>Number of attendance records that belong to the course.</summary>
+        public int CountAttendanceRecords(int courseId)
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            string sql = "DELETE FROM Courses WHERE CourseID = @id;";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Attendance WHERE CourseID = @id;", conn);
             cmd.Parameters.AddWithValue("@id", courseId);
-            cmd.ExecuteNonQuery();
+            return Convert.ToInt32(cmd.ExecuteScalar());
+        }
+
+        /// <summary>
+        /// Deletes the course together with its attendance records in one transaction.
+        /// If anything fails, the transaction is rolled back and nothing is deleted.
+        /// </summary>
+        /// <returns>Number of course rows deleted (0 if the course no longer exists).</returns>
+        public int Delete(int courseId)
+        {
+            using var conn = Database.GetConnection();
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+
+            try
+            {
+                using (var cmd = new SQLiteCommand("DELETE FROM Attendance WHERE CourseID = @id;", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@id", courseId);
+                    cmd.ExecuteNonQuery();
+                }
+
+                int deleted;
+                using (var cmd = new SQLiteCommand("DELETE FROM Courses WHERE CourseID = @id;", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@id", courseId);
+                    deleted = cmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return deleted;
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
         }
     }
 }

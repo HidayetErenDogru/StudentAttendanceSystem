@@ -123,17 +123,24 @@ namespace StudentAttendanceSystem
                 return;
             }
 
-            if (MessageBox.Show("Are you sure?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            try
             {
-                try
-                {
-                    _repo.Delete(_selectedId.Value);
-                    LoadCourses();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error deleting course: " + ex.Message);
-                }
+                int attendanceCount = _repo.CountAttendanceRecords(_selectedId.Value);
+                string question = attendanceCount > 0
+                    ? $"This course has {attendanceCount} attendance record(s).\n" +
+                      "The course and all of these records will be permanently deleted.\n\nContinue?"
+                    : "The course will be permanently deleted.\n\nContinue?";
+
+                if (MessageBox.Show(question, "Confirm Delete", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+
+                _repo.Delete(_selectedId.Value);
+                LoadCourses();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error deleting course. No data was deleted.\n\n" + ex.Message);
             }
         }
 

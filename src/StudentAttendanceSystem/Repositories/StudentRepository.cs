@@ -73,15 +73,51 @@ namespace StudentAttendanceSystem.Repositories
             cmd.ExecuteNonQuery();
         }
 
-        public void Delete(int studentId)
+        /// <summary>Number of attendance records that belong to the student.</summary>
+        public int CountAttendanceRecords(int studentId)
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            string sql = "DELETE FROM Students WHERE StudentID = @id;";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Attendance WHERE StudentID = @id;", conn);
             cmd.Parameters.AddWithValue("@id", studentId);
-            cmd.ExecuteNonQuery();
+            return Convert.ToInt32(cmd.ExecuteScalar());
+        }
+
+        /// <summary>
+        /// Deletes the student together with their attendance records in one transaction.
+        /// If anything fails, the transaction is rolled back and nothing is deleted.
+        /// </summary>
+        /// <returns>Number of student rows deleted (0 if the student no longer exists).</returns>
+        public int Delete(int studentId)
+        {
+            using var conn = Database.GetConnection();
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+
+            try
+            {
+                using (var cmd = new SQLiteCommand("DELETE FROM Attendance WHERE StudentID = @id;", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@id", studentId);
+                    cmd.ExecuteNonQuery();
+                }
+
+                int deleted;
+                using (var cmd = new SQLiteCommand("DELETE FROM Students WHERE StudentID = @id;", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@id", studentId);
+                    deleted = cmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return deleted;
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
         }
     }
 }
