@@ -26,7 +26,7 @@ namespace StudentAttendanceSystem.Forms
                 Font = new Font("Consolas", 12f),
                 TextAlign = HorizontalAlignment.Center,
                 Width = FieldWidth,
-                Height = 64,
+                Height = 54,
                 Margin = new Padding(0, 0, 0, 12),
                 AccessibleName = "Recovery key"
             };

@@ -309,6 +309,7 @@ namespace StudentAttendanceSystem.Forms
         public const string ChevronDown = "";
         public const string User = "\uE77B";
         public const string Lock = "\uE72E";
+        public const string Key = "\uE8D7";
         public const string SignOut = "\uE7E8";
         public const string Users = "\uE716";
         public const string AuditLog = "\uE9D9";

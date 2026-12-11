@@ -90,7 +90,7 @@ namespace StudentAttendanceSystem.Forms
             refresh.Click += (s, e) => OnNavigatedTo(null);
             if (security?.CanManage == true)
             {
-                RecoveryKeyButton = new AppButton("Recovery key", ButtonKind.Secondary, Glyphs.Lock);
+                RecoveryKeyButton = new AppButton("Recovery key", ButtonKind.Secondary, Glyphs.Key);
                 RecoveryKeyButton.Click += (s, e) => ShowRecoveryKey(security);
                 Actions.Controls.Add(RecoveryKeyButton);
             }
