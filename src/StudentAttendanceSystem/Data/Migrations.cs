@@ -21,7 +21,21 @@ namespace StudentAttendanceSystem.Data
             new(6, "Add the append-only audit log", V6_AddAuditLog),
             new(7, "Add the notification outbox", V7_AddOutbox),
             new(8, "Accept only known attendance statuses", V8_ValidAttendanceStatus),
+            new(9, "Index attendance by lesson with its status", V9_IndexAttendanceWithStatus),
         };
+
+        /// <summary>
+        /// The dashboard found the records of a course through the index on course and date and then read
+        /// each one from the table for its status: 24 seconds for 500,000 records. This index also holds
+        /// the status and the student, so those queries read the index alone (under a second). It starts
+        /// with course and date, so it replaces that index and saving costs no more than before.
+        /// </summary>
+        private static string? V9_IndexAttendanceWithStatus(SqliteConnection conn, SqliteTransaction tx)
+        {
+            Execute(conn, tx, "CREATE INDEX IF NOT EXISTS IX_Attendance_Course_Date_Status ON Attendance(CourseID, AttendanceDate, Status, StudentID);");
+            Execute(conn, tx, "DROP INDEX IF EXISTS IX_Attendance_Course_Date;");
+            return null;
+        }
 
         /// <summary>
         /// Attendance statuses were only checked by the user interface. Triggers now refuse any

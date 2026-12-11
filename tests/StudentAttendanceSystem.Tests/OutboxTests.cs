@@ -434,7 +434,7 @@ public class OutboxTests : IDisposable
     private int _admins;
 
     /// <summary>The real main window of a signed-in administrator, shown off screen.</summary>
-    private MainForm OpenAdminWindow()
+    private MainForm OpenAdminWindow(INotificationSender? sender = null)
     {
         string name = $"outbox.admin{++_admins}", password = TestAuth.NewPassword();
         TestAuth.AddUser(name, password, UserRole.Admin);
@@ -442,7 +442,7 @@ public class OutboxTests : IDisposable
         Assert.True(auth.SignIn(name, password).Succeeded);
         string prefs = Path.Combine(TestDatabase.TempFolder, $"prefs-{Guid.NewGuid():N}.json");
         _prefs.Add(prefs);
-        var form = Program.CreateMainForm(_dialogs, new JsonPreferencesRepository(prefs), auth);
+        var form = Program.CreateMainForm(_dialogs, new JsonPreferencesRepository(prefs), auth, sender);
         form.StartPosition = FormStartPosition.Manual;
         form.Location = new System.Drawing.Point(-30000, -30000);
         form.ShowInTaskbar = false;
@@ -521,5 +521,58 @@ public class OutboxTests : IDisposable
             Assert.Equal(1, form.LastBackgroundDispatch!.Sent);         // the window's own (simulated) sender
             Assert.Equal(OutboxStatus.Sent, Single().Status);
         });
+    }
+
+    /// <summary>
+    /// Regression (audit D9): the timer's round sent on the window's thread, so a slow SMS service
+    /// froze the window, and a round that took longer than the timer's interval could start again.
+    /// </summary>
+    [Fact]
+    public void Main_window_sends_on_a_worker_thread_and_never_runs_two_rounds_at_once()
+    {
+        Sta.Run(() =>
+        {
+            _sender.Outcome = _ => ScriptedSender.Temporary();
+            Lesson(students: 1, absent: 1);
+            _db.Execute("UPDATE Outbox SET NextAttemptAt = '2000-01-01 00:00:00';");
+
+            using var release = new ManualResetEventSlim();
+            int windowThread = Environment.CurrentManagedThreadId, senderThread = 0, calls = 0;
+            var slow = new ScriptedSender
+            {
+                Outcome = _ =>
+                {
+                    senderThread = Environment.CurrentManagedThreadId;
+                    Interlocked.Increment(ref calls);
+                    release.Wait(TimeSpan.FromSeconds(10));       // a slow SMS service
+                    return null;
+                }
+            };
+            using var form = OpenAdminWindow(slow);
+
+            var round = form.DispatchInBackgroundAsync();
+            Assert.Same(round, form.DispatchInBackgroundAsync());    // the running round is not started again
+            Application.DoEvents();                                    // the window keeps working meanwhile
+            Assert.False(round.IsCompleted);
+
+            release.Set();
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (!round.IsCompleted && DateTime.UtcNow < deadline) { Application.DoEvents(); Thread.Sleep(5); }
+            Assert.True(round.IsCompleted);
+            Application.DoEvents();
+
+            Assert.NotEqual(windowThread, senderThread);
+            Assert.Equal(1, calls);
+            Assert.Equal(1, form.LastBackgroundDispatch!.Sent);
+            Assert.Equal(OutboxStatus.Sent, Single().Status);
+        });
+    }
+
+    [Fact]
+    public void The_simulated_sender_keeps_every_message_sent_from_several_threads_at_once()
+    {
+        var sender = new SimulatedNotificationSender();
+        Parallel.For(0, 5_000, i => sender.SendInstructorAlert(new InstructorAlert($"Course {i}", new DateTime(2026, 3, 2), 3)));
+        Assert.Equal(5_000, sender.Outbox.Count);
     }
 }

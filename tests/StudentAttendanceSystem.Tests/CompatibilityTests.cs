@@ -139,9 +139,10 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     }
 
     [Fact]
-    public void Attendance_is_indexed_by_lesson()
+    public void Attendance_is_indexed_by_lesson_with_its_status()
     {
-        Assert.Equal(1, Count(_path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='IX_Attendance_Course_Date';"));
+        Assert.Equal(1, Count(_path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='IX_Attendance_Course_Date_Status';"));
+        Assert.Equal(0, Count(_path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='IX_Attendance_Course_Date';"));      // replaced
     }
 
     [Fact]

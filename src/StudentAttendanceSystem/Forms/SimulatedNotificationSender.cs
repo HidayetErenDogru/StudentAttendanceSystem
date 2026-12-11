@@ -14,14 +14,18 @@ namespace StudentAttendanceSystem.Forms
     /// </summary>
     public sealed class SimulatedNotificationSender : INotificationSender
     {
+        // Sent from the window's thread after saving and from a worker thread by the background round.
         private readonly List<string> _outbox = new();
+        private readonly object _lock = new();
 
-        /// <summary>Every simulated message of this session, oldest first.</summary>
-        public IReadOnlyList<string> Outbox => _outbox;
+        /// <summary>Every simulated message of this session, oldest first (a copy).</summary>
+        public IReadOnlyList<string> Outbox { get { lock (_lock) return _outbox.ToArray(); } }
 
-        public void SendInstructorAlert(InstructorAlert alert) => _outbox.Add(NotificationText.InstructorAlert(alert));
+        public void SendInstructorAlert(InstructorAlert alert) => Add(NotificationText.InstructorAlert(alert));
 
-        public void SendStudentNotice(StudentAbsenceNotice notice) => _outbox.Add(NotificationText.StudentNotice(notice));
+        public void SendStudentNotice(StudentAbsenceNotice notice) => Add(NotificationText.StudentNotice(notice));
+
+        private void Add(string message) { lock (_lock) _outbox.Add(message); }
     }
 
     /// <summary>Texts of the simulated notifications and of their summary, in the language of the interface.</summary>

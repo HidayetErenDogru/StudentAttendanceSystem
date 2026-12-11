@@ -52,7 +52,7 @@ namespace StudentAttendanceSystem
             var auth = CreateAuthService(new PasswordHasher());
             DatabaseSecurityService.RecordStartup(auth.Audit, report.EncryptedExistingDatabase, report.EncryptedBackups, unlockedWithRecoveryKey);
             BackupService.RunAutomaticBackup(new BackupRepository(), auth.Audit);
-            SendWaitingNotifications();
+            _ = Task.Run(SendWaitingNotifications);   // never delays the sign-in window
             Application.Run(new AppShell(auth, () =>
             {
                 var main = CreateMainForm(new ThemedDialogs(), preferences, auth);
@@ -62,8 +62,9 @@ namespace StudentAttendanceSystem
         }
 
         /// <summary>
-        /// Sends notifications left waiting when the program last closed. A failure here only delays
-        /// them: the main window tries again every minute.
+        /// Sends notifications left waiting when the program last closed, on a worker thread. A failure,
+        /// or closing the program before it finishes, only delays them: the main window tries again every
+        /// minute, and a message is claimed in the database before it is sent, so none is sent twice.
         /// </summary>
         private static void SendWaitingNotifications()
         {
@@ -154,7 +155,8 @@ namespace StudentAttendanceSystem
         /// Composition root: the only place that knows the concrete classes. Every other class
         /// receives its dependencies through its constructor (Forms -> Services -> Repositories).
         /// </summary>
-        internal static MainForm CreateMainForm(IUserDialogs dialogs, IPreferencesRepository preferences, AuthService auth)
+        /// <param name="sender">Sends SMS and alerts; the simulation when null (tests pass their own).</param>
+        internal static MainForm CreateMainForm(IUserDialogs dialogs, IPreferencesRepository preferences, AuthService auth, INotificationSender? sender = null)
         {
             IStudentRepository studentRepository = new StudentRepository();
             ICourseRepository courseRepository = new CourseRepository();
@@ -162,7 +164,7 @@ namespace StudentAttendanceSystem
             IAttendanceRepository attendanceRepository = new AttendanceRepository();
             INotificationOutboxRepository outboxRepository = new NotificationOutboxRepository();
             IDashboardRepository dashboardRepository = new DashboardRepository();
-            INotificationSender notifications = new SimulatedNotificationSender();
+            INotificationSender notifications = sender ?? new SimulatedNotificationSender();
 
             IUserRepository userRepository = new UserRepository();
 

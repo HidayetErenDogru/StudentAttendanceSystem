@@ -185,10 +185,12 @@ WHERE A.CourseID = @cid";
             using var conn = Database.GetConnection();
             conn.Open();
 
+            // "+CourseID" keeps SQLite from choosing the index of the whole course (50,000 entries in a
+            // large school); the unique index on student, course and date finds this student's records.
             string sql = @"SELECT COUNT(*)
                    FROM Attendance
                    WHERE StudentID = @sid
-                     AND CourseID = @cid
+                     AND +CourseID = @cid
                      AND Status = @absent;";
 
             using var cmd = new SqliteCommand(sql, conn);

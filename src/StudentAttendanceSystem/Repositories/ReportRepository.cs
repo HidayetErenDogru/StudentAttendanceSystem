@@ -28,19 +28,27 @@ WITH Scope AS (SELECT CourseID FROM Courses
 
         public List<ReportStudentRow> GetStudentRows(DateTime from, DateTime to, int? courseId, int? instructorUserId)
         {
-            // Enrolled students, and students who have records in the course without being enrolled now.
+            // The records are counted in one pass (a query per student and status took 40 seconds for
+            // 5,000 students with 100 lessons each). Enrolled students, and students who have records in
+            // the course without being enrolled now.
             const string sql = Scope + @",
+Counts AS MATERIALIZED (
+    SELECT CourseID, StudentID,
+           SUM(Status = 'Present' AND AttendanceDate BETWEEN @from AND @to) AS Present,
+           SUM(Status = 'Absent'  AND AttendanceDate BETWEEN @from AND @to) AS Absent,
+           SUM(Status = 'Excused' AND AttendanceDate BETWEEN @from AND @to) AS Excused,
+           SUM(Status = 'Absent') AS AllAbsences
+    FROM Attendance WHERE CourseID IN (SELECT CourseID FROM Scope)
+    GROUP BY CourseID, StudentID),
 Pairs AS (SELECT CourseID, StudentID FROM Enrollments WHERE CourseID IN (SELECT CourseID FROM Scope)
           UNION
-          SELECT DISTINCT CourseID, StudentID FROM Attendance WHERE CourseID IN (SELECT CourseID FROM Scope))
+          SELECT CourseID, StudentID FROM Counts)
 SELECT C.CourseID, IFNULL(C.CourseCode, ''), C.CourseName, S.StudentID, IFNULL(S.StudentNumber, ''), S.FullName,
-       (SELECT COUNT(*) FROM Attendance A WHERE A.CourseID = P.CourseID AND A.StudentID = P.StudentID AND A.Status = 'Present' AND A.AttendanceDate BETWEEN @from AND @to),
-       (SELECT COUNT(*) FROM Attendance A WHERE A.CourseID = P.CourseID AND A.StudentID = P.StudentID AND A.Status = 'Absent'  AND A.AttendanceDate BETWEEN @from AND @to),
-       (SELECT COUNT(*) FROM Attendance A WHERE A.CourseID = P.CourseID AND A.StudentID = P.StudentID AND A.Status = 'Excused' AND A.AttendanceDate BETWEEN @from AND @to),
-       (SELECT COUNT(*) FROM Attendance A WHERE A.CourseID = P.CourseID AND A.StudentID = P.StudentID AND A.Status = 'Absent')
+       IFNULL(K.Present, 0), IFNULL(K.Absent, 0), IFNULL(K.Excused, 0), IFNULL(K.AllAbsences, 0)
 FROM Pairs P
 JOIN Courses  C ON C.CourseID  = P.CourseID
 JOIN Students S ON S.StudentID = P.StudentID
+LEFT JOIN Counts K ON K.CourseID = P.CourseID AND K.StudentID = P.StudentID
 ORDER BY C.CourseName COLLATE NAME, C.CourseID, S.StudentNumber, S.FullName COLLATE NAME;";
 
             var list = new List<ReportStudentRow>();

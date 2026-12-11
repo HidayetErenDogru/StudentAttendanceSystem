@@ -268,7 +268,7 @@ namespace StudentAttendanceSystem.Forms
             RestoreReport? report = null;
             try
             {
-                report = _backups.Restore(path, recoveryKey);
+                using (Busy()) report = _backups.Restore(path, recoveryKey);
             }
             catch (BackupException ex)
             {

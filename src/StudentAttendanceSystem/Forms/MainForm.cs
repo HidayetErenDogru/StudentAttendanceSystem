@@ -39,6 +39,25 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Sends what is due in the outbox. Never throws: errors are kept in the report and tried again next round.</summary>
         public void RunBackgroundDispatch() => LastBackgroundDispatch = _notifications.DispatchInBackground();
 
+        private Task? _dispatching;
+
+        /// <summary>
+        /// The timer's round: sends what is due on a worker thread, so a slow SMS service never freezes
+        /// the window. A round still running is not started again. Messages are claimed in the database
+        /// before they are sent, so a round started elsewhere at the same time never sends them twice.
+        /// </summary>
+        public Task DispatchInBackgroundAsync()
+        {
+            if (_dispatching is { IsCompleted: false }) return _dispatching;
+            return _dispatching = RunDispatchOnWorkerAsync();
+        }
+
+        private async Task RunDispatchOnWorkerAsync()
+        {
+            var report = await Task.Run(_notifications.DispatchInBackground);     // never throws
+            if (!IsDisposed) LastBackgroundDispatch = report;                    // back on the window's thread
+        }
+
         // ---- automatic backup while the window is open ---------------------------------------------
 
         /// <summary>How often the main window checks whether the daily automatic backup is due.</summary>
@@ -178,7 +197,7 @@ namespace StudentAttendanceSystem.Forms
             _security = pages.Security;
             _notifications = pages.Notifications;
             _dispatchTimer = new System.Windows.Forms.Timer { Interval = (int)BackgroundDispatchInterval.TotalMilliseconds };
-            _dispatchTimer.Tick += (s, e) => RunBackgroundDispatch();
+            _dispatchTimer.Tick += (s, e) => _ = DispatchInBackgroundAsync();
             _backupTimer = new System.Windows.Forms.Timer { Interval = (int)AutomaticBackupCheckInterval.TotalMilliseconds };
             _backupTimer.Tick += (s, e) => RunAutomaticBackupCheck();
             _idleTimer = new System.Windows.Forms.Timer { Interval = (int)IdleCheckInterval.TotalMilliseconds };

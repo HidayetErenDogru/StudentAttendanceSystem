@@ -326,4 +326,37 @@ public class ReportTests : IDisposable
             Assert.Equal(0, page.Grid.Rows.Count);
         });
     }
+
+    /// <summary>Notices the cursor while the file is written (audit D9: exports run on the window's thread).</summary>
+    private sealed class CursorWatchingWriter : IReportWriter
+    {
+        public ReportFormat Format => ReportFormat.Csv;
+        public string Extension => ".csv";
+        public Cursor? Seen { get; private set; }
+
+        public void Write(ReportTable table, Stream output)
+        {
+            Seen = Cursor.Current;
+            output.WriteByte((byte)'x');
+        }
+    }
+
+    [Fact]
+    public void Exporting_shows_the_wait_cursor_until_the_file_is_written()
+    {
+        Sta.Run(() =>
+        {
+            var writer = new CursorWatchingWriter();
+            var service = new ReportService(new ReportRepository(), TestAccess.DatabaseAdmin(), new IReportWriter[] { writer }, new ManualClock());
+            using var page = new ReportsPage(service, new CourseService(new CourseRepository(), TestAccess.DatabaseAdmin()), _dialogs);
+            page.OnNavigatedTo(null);
+            Cursor.Current = Cursors.Default;
+
+            page.ExportTo(PathFor(".csv"));
+
+            Assert.True(File.Exists(PathFor(".csv")));
+            Assert.Equal(Cursors.WaitCursor, writer.Seen);
+            Assert.Equal(Cursors.Default, Cursor.Current);
+        });
+    }
 }

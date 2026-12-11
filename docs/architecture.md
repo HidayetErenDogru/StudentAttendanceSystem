@@ -80,7 +80,8 @@ sent. Sending is `NotificationDispatcher`: it claims due messages under a write 
 next attempt time (1, 5, 15, 60 minutes), or `Failed` after 5 attempts or a permanent error
 (`NotificationDeliveryException` with `Permanent`). A message whose lease runs out (the program
 stopped while sending) is claimed again, so delivery is *at least once*. The lesson's messages
-are sent right after saving; the main window sends what is due every minute and at start-up;
+are sent right after saving (on the window's thread, so the page can show the result); what is
+due is sent at start-up and every minute on a worker thread (see [Threads](#threads-and-volume));
 administrators manage the outbox on the *Notifications* page (`NotificationService`, permission
 `ManageNotifications`; retry and cancel are audited).
 
@@ -159,7 +160,8 @@ erDiagram
 Constraints and indexes:
 
 - `Attendance`: `UNIQUE(StudentID, CourseID, AttendanceDate)` – one status per student per lesson;
-  index `IX_Attendance_Course_Date`.
+  index `IX_Attendance_Course_Date_Status` (course, date, status, student), so that loading a lesson,
+  the history and the dashboard's counts read the index alone.
 - `Enrollments`: primary key `(CourseID, StudentID)`; index `IX_Enrollments_Student`.
 - `Notifications`: `CHECK` that only student notifications have a student; unique index
   `UX_Notifications_Lesson` on `(Kind, CourseID, AttendanceDate, StudentID)` prevents duplicates.
@@ -184,6 +186,7 @@ migrations in order, each in its own transaction, and copies the database first
 | 6 | `AuditLog` – append-only audit log (triggers refuse UPDATE and DELETE), entries chained by SHA-256 hashes; see [SECURITY.md](SECURITY.md) |
 | 7 | `Outbox` – notification outbox: text, phone number, status, attempts, next attempt and last error of every SMS and instructor alert |
 | 8 | Triggers that accept only `Present`, `Absent` and `Excused` as attendance status (older rows are kept and counted in the upgrade report) |
+| 9 | Index on course, date, status and student in place of the one on course and date: the dashboard of a school with 500,000 attendance records opens in about a second instead of 24 |
 
 The database file is encrypted independently of the schema version (see [SECURITY.md](SECURITY.md#database-encryption)): a file left unencrypted by an earlier version is encrypted before any migration runs, so every backup that follows is encrypted as well.
 
@@ -233,3 +236,34 @@ The interface is available in English, Turkish and Dutch (`Localization/L.cs`).
   when a catalog misses one, has one that is no longer used, or drops a `{0}` placeholder; they
   open every page in Turkish and Dutch at the minimum window size and check that nothing is cut
   off and nothing is left untranslated.
+
+## Threads and volume
+
+- **One thread for the interface.** Saving, backups, restores and report exports run on the
+  window's thread with the wait cursor, so nothing else can change the data meanwhile (a restore
+  replaces the whole file). Only sending what is due runs on a worker thread, at start-up and
+  every minute: one round at a time (`MainForm.DispatchInBackgroundAsync`), and a message is
+  claimed in the database before it is sent, so two rounds never send it twice. The round writes
+  no audit entries, so it never competes with the audit chain, and `SimulatedNotificationSender`
+  locks its list because both threads call it.
+- **A real SMS gateway** would make saving wait for that lesson's messages. It should then leave
+  them to the background round (they wait at most a minute), which only needs the save to skip
+  its own send.
+- **Volume.** `VolumeTests` fills a database with 5,000 students, 10 courses of 500 students and
+  100 lessons each (500,000 attendance records) and times what reads the most. On a developer
+  laptop (the test's limits are several times higher, for slower computers):
+
+  | Action | Time |
+  |---|---|
+  | Dashboard | 0.6 s |
+  | Student list (5,000 students) | < 0.1 s |
+  | Open and save a lesson of 500 students, with its notifications | 0.2 s |
+  | History of a course (50,500 records) | 0.1 s |
+  | Student and course summary reports | 0.4 s each |
+  | Student summary (5,000 rows) as Excel / CSV / PDF | 1.5 / 0.4 / 2.7 s |
+  | Backup | 5.7 s |
+
+  The test found that the dashboard took 24 seconds: its counts found the records through the
+  index on course and date and then read each one from the table for its status. Migration 9
+  replaced that index with one that also holds the status and the student, and the student
+  summary report now counts in one pass instead of four queries per student and course.

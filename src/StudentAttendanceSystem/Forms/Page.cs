@@ -118,7 +118,7 @@ namespace StudentAttendanceSystem.Forms
         {
             try
             {
-                action();
+                using (Busy()) action();
                 return true;
             }
             catch (Exception ex)
@@ -126,6 +126,23 @@ namespace StudentAttendanceSystem.Forms
                 Dialogs.Show(MessageKind.Error, failureTitle, consequence + "\n\n" + L.F("Details: {0}", ex.Message));
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Shows the wait cursor until disposed. Saving, exporting and backing up run on the window's
+        /// thread, so nothing else can change the data meanwhile; they take a few seconds at most even
+        /// for a large school (see VolumeTests), and the cursor shows that the program is working.
+        /// </summary>
+        protected static IDisposable Busy()
+        {
+            var previous = Cursor.Current ?? Cursors.Default;
+            Cursor.Current = Cursors.WaitCursor;
+            return new RestoreCursor(previous);
+        }
+
+        private sealed class RestoreCursor(Cursor previous) : IDisposable
+        {
+            public void Dispose() => Cursor.Current = previous;
         }
 
         protected bool ConfirmDiscard(string what) =>

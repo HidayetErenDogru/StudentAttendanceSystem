@@ -462,7 +462,8 @@ What the tests cover:
 | Business rules, notifications and the outbox | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `OutboxTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
 | Reports (Excel, PDF, CSV) | `ReportTests` |
 | Languages (catalogs, formats, every page in Turkish and Dutch, switching) | `LocalizationTests` |
-| Start-up and data folder | `DataFolderTests` |
+| Start-up, data folder and demo data | `DataFolderTests`, `DemoDataTests` |
+| Volume: 5,000 students and 500,000 attendance records (dashboard, lists, saving, reports, backup) | `VolumeTests` |
 | Workflows (pinned actions, release version check), package vulnerability check, Dependabot | `DependencySecurityTests`, `WorkflowTests` |
 | Regressions of fixed defects | `RegressionTests` |
 | User interface (real window, layout at minimum size, themes, texts, tables) | `FormSmokeTests` |
@@ -512,6 +513,11 @@ docs/                     architecture, release notes, screenshots, logo
   `NotificationDeliveryException` with `permanent: true` for errors that retrying cannot fix.
 - **Notifications are sent at least once, not exactly once.** If the program stops between
   sending a message and marking it as sent, the message is sent again after 2 minutes.
+- **Long actions keep the window busy.** Saving, backups, restores and report exports run on
+  the window's thread with the wait cursor; for 5,000 students and 500,000 attendance records
+  each takes at most about six seconds ([measured](docs/architecture.md#threads-and-volume)). Waiting
+  notifications are sent in the background. A real SMS gateway would make saving wait for that
+  lesson's messages.
 - **Local database.** The SQLite file lives next to the program; there is no network or
   multi-user access. Sign-in, roles and the audit log protect the data inside the application,
   but not against someone who can edit the database file directly: see

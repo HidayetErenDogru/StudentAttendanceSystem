@@ -462,7 +462,7 @@ public class AuthServiceTests : IDisposable
     [Fact]
     public void New_database_is_at_the_latest_version_with_a_users_table()
     {
-        Assert.Equal(8, Migrations.All.Count);
+        Assert.Equal(9, Migrations.All.Count);
         Assert.Equal(Migrations.All.Count, _db.Scalar("PRAGMA user_version;"));
         Assert.Equal(1, _db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Users';"));
     }
