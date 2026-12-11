@@ -518,6 +518,9 @@ docs/                     architecture, release notes, screenshots, logo
   or alert is written in the language in use when the attendance is saved, and is not translated
   later. Dates in tables, reports and file names stay `yyyy-MM-dd`, and CSV files keep one
   format in every language (`83.3%`), so they can be read by other programs.
+- **CSV files are comma-separated** in every language. Excel with Turkish or Dutch regional
+  settings expects semicolons and shows a CSV opened by double-click in one column: use the
+  **Excel** format for Excel, or import the CSV with *Data → From Text/CSV*.
 - **Date pickers in the dark theme** keep the light Windows style, because the native
   control cannot be recoloured.
 - **The release is not code-signed**, so SmartScreen may warn on first start.

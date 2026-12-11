@@ -61,6 +61,8 @@ automatically at the first start, after a backup copy.
 - **Protect the recovery key and the backups.** Anyone with the recovery key and a copy of the
   database or a backup can read it.
 - The database is local to this computer; there is no network or multi-user access.
+- CSV files are comma-separated. To open a report in Excel with Turkish or Dutch regional
+  settings, export it in the Excel format (a CSV opened by double-click shows in one column).
 
 The full list of limitations is in the *Known limitations* section of `README.md`, and the
 security model in `docs/SECURITY.md` of the source repository.
