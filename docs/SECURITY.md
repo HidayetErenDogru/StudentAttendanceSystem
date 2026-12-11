@@ -228,5 +228,7 @@ it when it is no longer needed.
 
 ## Reporting a problem
 
-This is a portfolio project. Please open an issue in the repository for any security problem
-you find; do not include real personal data.
+Please report security problems **privately**, not in a public issue: use *Report a vulnerability*
+on the **Security** tab of the repository (GitHub private vulnerability reporting). Describe the
+problem and how to reproduce it; do not include real personal data. Other bugs can be reported
+as normal issues.
