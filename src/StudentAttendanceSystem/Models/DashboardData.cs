@@ -41,4 +41,11 @@
         int Present,
         int Absent,
         int Excused);
+
+    /// <summary>Attendance counts of one day over all courses.</summary>
+    public sealed record DayTotals(
+        string AttendanceDate,
+        int Present,
+        int Absent,
+        int Excused);
 }

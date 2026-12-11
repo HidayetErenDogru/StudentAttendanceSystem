@@ -130,6 +130,25 @@ public class UiTests : IDisposable
                 }
                 foreach (var label in Sta.All<TextLabel>(page).Where(l => l.Visible && l.AutoSize && l.Text.Length > 0))
                     Assert.True(label.Width >= label.GetPreferredSize(new Size(label.MaximumSize.Width, 0)).Width - 1, $"{key}: label \"{label.Text}\" is cut off");
+
+                // No empty band under the page header (the subtitle height is measured at the real width).
+                var subtitle = page.Subtitle.RectangleToScreen(page.Subtitle.ClientRectangle);
+                var firstCard = Sta.All<Card>(page).Where(c => c.Visible).Min(c => c.RectangleToScreen(c.ClientRectangle).Top);
+                Assert.True(firstCard - subtitle.Bottom <= page.LogicalToDeviceUnits(40), $"{key}: gap of {firstCard - subtitle.Bottom}px under the header");
+
+                // Card titles are never shortened.
+                foreach (var card in Sta.All<StatCard>(page))
+                    Assert.True(card.CaptionFits, $"{key}: card title \"{card.Caption}\" does not fit");
+
+                // The search toolbar never covers the table under it.
+                if (page is StudentsPage or CoursesPage)
+                {
+                    var grid = Sta.All<AppGrid>(page).Single();
+                    var bar = grid.Parent!.Controls.OfType<FlowLayoutPanel>().Single();
+                    Assert.True(bar.Bottom <= grid.Top, $"{key}: the toolbar overlaps the table");
+                    foreach (Control c in bar.Controls)
+                        Assert.True(c.Bottom <= bar.ClientSize.Height && c.Right <= bar.ClientSize.Width, $"{key}: \"{c.Text}\" sticks out of the toolbar");
+                }
             }
         });
     }
@@ -168,6 +187,8 @@ public class UiTests : IDisposable
             var page = form.Page<DashboardPage>();
             Assert.Equal(("10", "4", "–", "0"), (page.Students.Value, page.Courses.Value, page.Rate.Value, page.Sms.Value));
             Assert.Equal("40 enrollments in all courses", page.Students.Detail);
+            Assert.Equal("SMS SIMULATED", page.Sms.Caption);
+            Assert.Empty(page.AttendanceChart.Weeks);
 
             // Record a lesson with three absences through the attendance page, then come back.
             form.Navigate(PageKey.Attendance);
@@ -183,6 +204,12 @@ public class UiTests : IDisposable
             Assert.Equal(4, page.CourseGrid.Rows.Count);
             Assert.Single(page.LessonGrid.Rows.Cast<DataGridViewRow>());
             Assert.Empty(page.RiskGrid.Rows.Cast<DataGridViewRow>());
+
+            // Both charts show the week of the lesson.
+            var week = Assert.Single(page.AttendanceChart.Weeks);
+            Assert.Equal((new DateTime(2026, 4, 6), 7, 3, 0), (week.WeekStart, week.Present, week.Absent, week.Excused));
+            Assert.Same(page.AttendanceChart.Weeks, page.AbsenceChart.Weeks);
+            Assert.Contains("70% attendance", page.AttendanceChart.AccessibleName);
         });
     }
 
@@ -618,5 +645,63 @@ public class PresentationTextTests
         }
         double l1 = L(a), l2 = L(b);
         return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+}
+
+public class BrandingAndChartTests
+{
+    [Fact]
+    public void Program_icon_is_embedded_and_contains_the_usual_windows_sizes()
+    {
+        using var icon = Logo.LoadIcon();
+        Assert.NotNull(icon);
+
+        using var stream = new MemoryStream();
+        Logo.WriteIcon(stream, 16, 32, 256);
+        var bytes = stream.ToArray();
+        Assert.Equal(new byte[] { 0, 0, 1, 0, 3, 0 }, bytes.Take(6).ToArray()); // icon header with 3 images
+        Assert.Equal(16, bytes[6]);
+        Assert.Equal(0, bytes[6 + 32]); // 256 is written as 0
+        using var read = new Icon(new MemoryStream(bytes), new Size(32, 32));
+        Assert.Equal(32, read.Width);
+    }
+
+    [Fact]
+    public void Logo_is_drawn_on_a_transparent_background()
+    {
+        using var bmp = Logo.Render(64);
+        Assert.Equal(0, bmp.GetPixel(0, 0).A);             // rounded corner
+        Assert.Equal(255, bmp.GetPixel(32, 6).A);          // tile
+        Assert.Equal(Color.White.ToArgb(), bmp.GetPixel(30, 47).ToArgb()); // calendar page
+    }
+
+    [Fact]
+    public void Week_texts_are_english_and_explain_empty_weeks()
+    {
+        var culture = Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            Assert.Equal("09 Mar", WeeklyChart.WeekLabel(new DateTime(2026, 3, 9)));
+            Assert.Equal("Week of 09 Mar – 15 Mar 2026: 80% attendance · 8 present · 2 absent · 0 excused",
+                WeeklyChart.WeekText(new WeeklyAttendance(new DateTime(2026, 3, 9), 8, 2, 0)));
+            Assert.Equal("Week of 16 Mar – 22 Mar 2026: no lessons recorded",
+                WeeklyChart.WeekText(new WeeklyAttendance(new DateTime(2026, 3, 16), 0, 0, 0)));
+        }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = culture;
+        }
+    }
+
+    [Fact]
+    public void Wrapping_toolbar_height_follows_its_line_breaks()
+    {
+        using var bar = new FlowLayoutPanel { Width = 200, WrapContents = true, Padding = Padding.Empty };
+        for (int i = 0; i < 3; i++) bar.Controls.Add(new Panel { Size = new Size(90, 20), Margin = new Padding(0, 0, 10, 5) });
+        // 100 + 100 per line fits 200: two on the first line, one on the second.
+        Assert.Equal(50, StudentsPage.WrappedHeight(bar));
+        bar.Width = 400;
+        Assert.Equal(25, StudentsPage.WrappedHeight(bar));
     }
 }

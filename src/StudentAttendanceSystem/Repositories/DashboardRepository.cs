@@ -96,6 +96,24 @@ LIMIT @count;";
             return list;
         }
 
+        public List<DayTotals> GetDailyTotals()
+        {
+            const string sql = @"
+SELECT AttendanceDate, SUM(Status = 'Present'), SUM(Status = 'Absent'), SUM(Status = 'Excused')
+FROM Attendance
+GROUP BY AttendanceDate
+ORDER BY AttendanceDate;";
+
+            var list = new List<DayTotals>();
+            using var conn = Database.GetConnection();
+            conn.Open();
+            using var cmd = new SQLiteCommand(sql, conn);
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                list.Add(new DayTotals(r.GetString(0), Int(r, 1), Int(r, 2), Int(r, 3)));
+            return list;
+        }
+
         private static int Int(SQLiteDataReader r, int i) => r.IsDBNull(i) ? 0 : Convert.ToInt32(r.GetValue(i));
     }
 }

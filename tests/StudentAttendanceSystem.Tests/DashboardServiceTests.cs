@@ -1,4 +1,5 @@
-﻿using StudentAttendanceSystem.Models;
+﻿using System.Globalization;
+using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Services;
 using Xunit;
@@ -186,5 +187,72 @@ public class PreferencesTests : IDisposable
     {
         Assert.Throws<ArgumentException>(() => new JsonPreferencesRepository(" "));
         Assert.Throws<ArgumentNullException>(() => new PreferencesService(null!));
+    }
+}
+
+public class WeeklyAttendanceTests
+{
+    private static DayTotals Day(string date, int present, int absent, int excused = 0) => new(date, present, absent, excused);
+
+    [Theory]
+    [InlineData("2026-03-09", "2026-03-09")] // Monday
+    [InlineData("2026-03-12", "2026-03-09")] // Thursday
+    [InlineData("2026-03-15", "2026-03-09")] // Sunday belongs to the week that started on Monday
+    public void Weeks_start_on_monday(string date, string monday) =>
+        Assert.Equal(DateTime.Parse(monday, CultureInfo.InvariantCulture), DashboardService.WeekStart(DateTime.Parse(date, CultureInfo.InvariantCulture)));
+
+    [Fact]
+    public void Days_are_added_up_per_week_and_weeks_without_lessons_show_as_zero()
+    {
+        var weeks = DashboardService.Weeks(new[]
+        {
+            Day("2026-03-09", 8, 2), Day("2026-03-11", 9, 0, 1), // same week
+            Day("2026-03-23", 5, 5)                              // a week later, after an empty week
+        }, 8);
+
+        Assert.Equal(new[] { "2026-03-09", "2026-03-16", "2026-03-23" }, weeks.Select(w => w.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        Assert.Equal((17, 2, 1, 20), (weeks[0].Present, weeks[0].Absent, weeks[0].Excused, weeks[0].Total));
+        Assert.Equal(17 / 20.0, weeks[0].Rate);
+        Assert.Equal(0, weeks[1].Total);
+        Assert.Null(weeks[1].Rate);
+        Assert.Equal(0.5, weeks[2].Rate);
+    }
+
+    [Fact]
+    public void Only_the_newest_weeks_are_kept()
+    {
+        var days = Enumerable.Range(0, 12).Select(i => Day(new DateTime(2026, 1, 5).AddDays(7 * i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), i, 0));
+        var weeks = DashboardService.Weeks(days, 8);
+        Assert.Equal(8, weeks.Count);
+        Assert.Equal(new DateTime(2026, 3, 23), weeks[^1].WeekStart);
+        Assert.Equal(4, weeks[0].Present);
+    }
+
+    [Fact]
+    public void No_records_give_no_weeks_and_the_count_is_checked()
+    {
+        Assert.Empty(DashboardService.Weeks(Array.Empty<DayTotals>(), 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DashboardService.Weeks(Array.Empty<DayTotals>(), 0));
+    }
+
+    [Fact]
+    public void Summary_weeks_come_from_the_saved_attendance()
+    {
+        using var db = new TestDatabase(seedDemoData: true);
+        var attendance = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), new NotificationLogRepository(), new FakeNotificationSender());
+        var course = new CourseRepository().GetAll()[0];
+        foreach (var date in new[] { new DateTime(2026, 3, 10), new DateTime(2026, 3, 24) })
+        {
+            var sheet = attendance.LoadSheet(course, date);
+            sheet.Entries[0].Status = AttendanceStatus.Absent;
+            attendance.Save(sheet);
+        }
+
+        var weeks = new DashboardService(new DashboardRepository()).GetSummary().Weeks;
+
+        Assert.Equal(3, weeks.Count);
+        Assert.Equal((9, 1), (weeks[0].Present, weeks[0].Absent));
+        Assert.Equal(0, weeks[1].Total);
+        Assert.Equal((9, 1), (weeks[2].Present, weeks[2].Absent));
     }
 }

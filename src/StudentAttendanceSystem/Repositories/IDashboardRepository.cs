@@ -16,5 +16,8 @@ namespace StudentAttendanceSystem.Repositories
 
         /// <summary>The most recently recorded lessons, newest first.</summary>
         List<LessonTotals> GetRecentLessons(int count);
+
+        /// <summary>Attendance counts per day over all courses, oldest first.</summary>
+        List<DayTotals> GetDailyTotals();
     }
 }

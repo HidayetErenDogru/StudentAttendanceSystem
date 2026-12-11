@@ -37,6 +37,13 @@ namespace StudentAttendanceSystem.Services
         public int Total => Present + Absent + Excused;
     }
 
+    /// <summary>Attendance of one calendar week (Monday to Sunday) over all courses.</summary>
+    public sealed record WeeklyAttendance(DateTime WeekStart, int Present, int Absent, int Excused)
+    {
+        public int Total => Present + Absent + Excused;
+        public double? Rate => DashboardService.Rate(Present, Total);
+    }
+
     /// <summary>Everything the dashboard shows, computed from the real records.</summary>
     public sealed record DashboardSummary(
         DatabaseTotals Totals,
@@ -45,7 +52,8 @@ namespace StudentAttendanceSystem.Services
         int StudentsFailed,
         IReadOnlyList<CourseOverview> Courses,
         IReadOnlyList<StudentAtRisk> AtRisk,
-        IReadOnlyList<RecentLesson> RecentLessons)
+        IReadOnlyList<RecentLesson> RecentLessons,
+        IReadOnlyList<WeeklyAttendance> Weeks)
     {
         public int Records => Totals.Present + Totals.Absent + Totals.Excused;
     }
@@ -54,6 +62,9 @@ namespace StudentAttendanceSystem.Services
     public class DashboardService
     {
         public const int RecentLessonCount = 8;
+
+        /// <summary>Number of weeks in the dashboard charts.</summary>
+        public const int WeekCount = 8;
 
         private readonly IDashboardRepository _repository;
 
@@ -78,6 +89,32 @@ namespace StudentAttendanceSystem.Services
                 1 => AbsenceRisk.OneLeft,
                 _ => null
             };
+        }
+
+        /// <summary>Monday of the week that contains <paramref name="date"/>.</summary>
+        public static DateTime WeekStart(DateTime date) => date.Date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+        /// <summary>
+        /// Totals of the last <paramref name="count"/> weeks, ending with the newest week that has
+        /// records. Weeks without lessons are included with zeros, so the chart shows the gaps.
+        /// </summary>
+        public static List<WeeklyAttendance> Weeks(IEnumerable<DayTotals> days, int count)
+        {
+            if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
+            var byWeek = days
+                .GroupBy(d => WeekStart(DateTime.ParseExact(d.AttendanceDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)))
+                .ToDictionary(g => g.Key, g => (Present: g.Sum(d => d.Present), Absent: g.Sum(d => d.Absent), Excused: g.Sum(d => d.Excused)));
+            if (byWeek.Count == 0) return new List<WeeklyAttendance>();
+
+            // Ends with the newest week; starts no earlier than the first week with records.
+            var last = byWeek.Keys.Max();
+            count = Math.Min(count, (int)((last - byWeek.Keys.Min()).TotalDays / 7) + 1);
+            return Enumerable.Range(0, count)
+                .Select(i => last.AddDays(-7 * (count - 1 - i)))
+                .Select(w => byWeek.TryGetValue(w, out var t)
+                    ? new WeeklyAttendance(w, t.Present, t.Absent, t.Excused)
+                    : new WeeklyAttendance(w, 0, 0, 0))
+                .ToList();
         }
 
         public DashboardSummary GetSummary()
@@ -120,7 +157,8 @@ namespace StudentAttendanceSystem.Services
                 failedStudents,
                 courses,
                 atRisk,
-                recent);
+                recent,
+                Weeks(_repository.GetDailyTotals(), WeekCount));
         }
     }
 }
