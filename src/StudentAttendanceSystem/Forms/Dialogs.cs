@@ -61,6 +61,7 @@ namespace StudentAttendanceSystem.Forms
             MinimizeBox = false;
             MaximizeBox = false;
             KeyPreview = true;
+            Icon = Logo.LoadIcon() ?? Icon;     // the application icon, not the default WinForms one
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -149,11 +150,13 @@ namespace StudentAttendanceSystem.Forms
             Text = L.T("Attendance Saved");
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
-            Size = new Size(760, 560);
-            MinimumSize = new Size(560, 420);
+            // Sizes in 96-DPI units, scaled in OnLoad: at 150 % the texts grow, so the window must grow too.
+            Size = new Size(760, 600);
+            MinimumSize = new Size(560, 460);
             Padding = new Padding(20);
 
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));     // long texts wrap instead of widening the window
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -195,8 +198,8 @@ namespace StudentAttendanceSystem.Forms
             var footer = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 12, 0, 0) };
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            footer.Controls.Add(new TextLabel(L.T("SMS sending is simulated: no real messages were sent."), TextStyle.Small)
-            { Anchor = AnchorStyles.Left, Margin = new Padding(0) }, 0, 0);
+            footer.Controls.Add(new TextLabel(L.T("SMS sending is simulated: no real messages were sent."), TextStyle.Small, wrap: true)
+            { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 0, 12, 0) }, 0, 0);
             var close = new AppButton(L.T("Close"), ButtonKind.Primary) { DialogResult = DialogResult.OK, Margin = new Padding(0), Anchor = AnchorStyles.Right };
             footer.Controls.Add(close, 1, 0);
             root.Controls.Add(footer);
@@ -204,6 +207,17 @@ namespace StudentAttendanceSystem.Forms
             AcceptButton = close;
             CancelButton = close;
             Controls.Add(root);
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            if (DeviceDpi != 96)
+            {
+                MinimumSize = LogicalToDeviceUnits(new Size(560, 460));
+                Size = LogicalToDeviceUnits(new Size(760, 600));
+                if (Owner != null) CenterToParent();
+            }
         }
 
         public TextLabel Headline { get; }

@@ -281,6 +281,50 @@ public class LocalizationTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(AppLanguage.English)]
+    [InlineData(AppLanguage.Turkish)]
+    [InlineData(AppLanguage.Dutch)]
+    public void Save_summary_fits_its_window_and_shows_the_messages(AppLanguage language)
+    {
+        // In Dutch the footer text widened the window's layout: the Close button was cut off and the
+        // table had no room for a single message.
+        Sta.Run(() =>
+        {
+            L.Use(language);
+            var day = new DateTime(2026, 11, 30);
+            var notices = new List<StudentAbsenceNotice>
+            {
+                new("20250101", AbsencePolicy.BuildStudentMessage(2), "Student One", 2),
+                new("20250104", AbsencePolicy.BuildStudentMessage(1), "Student Two", 1),
+                new("20250107", AbsencePolicy.BuildStudentMessage(3), "Student Three", 3)
+            };
+            var result = new AttendanceSaveResult(10, new InstructorAlert("Cyber Security", day, 3), notices) { Undelivered = 1 };
+            using var dialog = new SaveSummaryDialog(new SaveSummary("Cyber Security", day, 6, 3, 1, result))
+            {
+                StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ShowInTaskbar = false
+            };
+            dialog.Show();
+            Application.DoEvents();
+            Assert.True(dialog.Grid.DisplayedRowCount(includePartialRow: false) >= 2, $"{language}: fewer than two messages are visible");
+
+            // 760 pixels at 150 % is the room of a 507 pixel window at 100 %: what the dialog had when its
+            // size was not scaled. Whatever the width, nothing may stick out of the window.
+            dialog.MinimumSize = Size.Empty;
+            foreach (int width in new[] { dialog.Width, 507 })
+            {
+                dialog.Size = new Size(width, dialog.Height);
+                Application.DoEvents();
+                var root = (TableLayoutPanel)dialog.Controls[0];
+                foreach (Control c in root.Controls)
+                    Assert.True(c.Right <= root.ClientSize.Width + 1, $"{language}, {width}px: {c.GetType().Name} is {c.Right - root.ClientSize.Width}px wider than the window");
+                var close = Sta.All<AppButton>(dialog).Single();
+                var inside = dialog.RectangleToScreen(dialog.ClientRectangle);
+                Assert.True(inside.Contains(close.RectangleToScreen(close.ClientRectangle)), $"{language}, {width}px: the Close button is cut off");
+            }
+        });
+    }
+
     [Fact]
     public void Texts_translated_through_a_variable_all_have_a_translation()
     {

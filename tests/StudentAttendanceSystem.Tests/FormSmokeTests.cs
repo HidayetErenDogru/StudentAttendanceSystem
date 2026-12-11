@@ -682,6 +682,21 @@ public class PresentationTextTests
 public class BrandingAndChartTests
 {
     [Fact]
+    public void Dialogs_show_the_application_icon_in_their_title_bar()
+    {
+        Sta.Run(() =>
+        {
+            static byte[] Bytes(Icon icon) { using var s = new MemoryStream(); icon.Save(s); return s.ToArray(); }
+            using var logo = Logo.LoadIcon()!;
+            var result = new AttendanceSaveResult(1, null, new List<StudentAbsenceNotice>());
+            using var summary = new SaveSummaryDialog(new SaveSummary("Math", new DateTime(2026, 4, 6), 1, 0, 0, result));
+            using var message = new MessageDialog(MessageKind.Info, "Title", "Text", "OK", null);
+            Assert.Equal(Bytes(logo), Bytes(summary.Icon!));
+            Assert.Equal(Bytes(logo), Bytes(message.Icon!));
+        });
+    }
+
+    [Fact]
     public void Program_icon_is_embedded_and_contains_the_usual_windows_sizes()
     {
         using var icon = Logo.LoadIcon();

@@ -28,7 +28,6 @@ namespace StudentAttendanceSystem.Forms
         protected AccountForm(string title, string subtitle)
         {
             Text = $"{title} - {L.T(MainForm.AppTitle)}";
-            Icon = Logo.LoadIcon() ?? Icon;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
