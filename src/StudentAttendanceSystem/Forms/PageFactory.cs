@@ -19,10 +19,11 @@ namespace StudentAttendanceSystem.Forms
         private readonly DashboardService _dashboard;
         private readonly UserService _users;
         private readonly AuditLogService _auditLog;
+        private readonly DatabaseSecurityService _security;
         private readonly IUserDialogs _dialogs;
 
         public PageFactory(Authorizer access, StudentService students, CourseService courses, EnrollmentService enrollments,
-            AttendanceService attendance, DashboardService dashboard, UserService users, AuditLogService auditLog, IUserDialogs dialogs)
+            AttendanceService attendance, DashboardService dashboard, UserService users, AuditLogService auditLog, DatabaseSecurityService security, IUserDialogs dialogs)
         {
             _access = access ?? throw new ArgumentNullException(nameof(access));
             _students = students ?? throw new ArgumentNullException(nameof(students));
@@ -32,10 +33,13 @@ namespace StudentAttendanceSystem.Forms
             _dashboard = dashboard ?? throw new ArgumentNullException(nameof(dashboard));
             _users = users ?? throw new ArgumentNullException(nameof(users));
             _auditLog = auditLog ?? throw new ArgumentNullException(nameof(auditLog));
+            _security = security ?? throw new ArgumentNullException(nameof(security));
             _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         }
 
         public IUserDialogs Dialogs => _dialogs;
+
+        public DatabaseSecurityService Security => _security;
 
         public DashboardPage CreateDashboard() => new(_dashboard, _dialogs);
         public StudentsPage CreateStudents() => new(_students, _dialogs, readOnly: !_access.Can(Permission.ManageStudents));
@@ -45,7 +49,7 @@ namespace StudentAttendanceSystem.Forms
         public AttendancePage CreateAttendance() => new(_courses, _attendance, _dialogs);
         public HistoryPage CreateHistory() => new(_courses, _attendance, _dialogs);
         public UsersPage CreateUsers() => new(_users, _access.CurrentUser().UserID, _dialogs);
-        public AuditLogPage CreateAuditLog() => new(_auditLog, _dialogs);
+        public AuditLogPage CreateAuditLog() => new(_auditLog, _dialogs, _security);
 
         /// <summary>The pages the signed-in user may open, in menu order.</summary>
         public IReadOnlyList<Page> CreateAll()

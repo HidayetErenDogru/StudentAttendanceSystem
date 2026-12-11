@@ -22,24 +22,56 @@ namespace StudentAttendanceSystem
             Application.ThreadException += OnThreadException;
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
 
-            try
-            {
-                Data.Database.InitializeDatabase();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "The database could not be opened, so the application will close.\n\n" + ex.Message,
-                    MainForm.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
             var preferences = new JsonPreferencesRepository(PreferencesPath());
             Theme.Set(new PreferencesService(preferences).GetTheme(Theme.SystemTheme()));
 
+            if (!OpenDatabase(out var report, out bool unlockedWithRecoveryKey))
+                return;
+
             // Sign-in comes first: the main window only opens for a signed-in user.
             var auth = CreateAuthService(new PasswordHasher());
-            Application.Run(new AppShell(auth, () => CreateMainForm(new ThemedDialogs(), preferences, auth)));
+            DatabaseSecurityService.RecordStartup(auth.Audit, report.EncryptedExistingDatabase, report.EncryptedBackups, unlockedWithRecoveryKey);
+            Application.Run(new AppShell(auth, () =>
+            {
+                var main = CreateMainForm(new ThemedDialogs(), preferences, auth);
+                main.AskToStoreRecoveryKey = true;
+                return main;
+            }));
+        }
+
+        /// <summary>
+        /// Opens (and if needed creates, encrypts and upgrades) the database. When its key can not
+        /// be read on this computer, asks for the recovery key. False when the application must close.
+        /// </summary>
+        private static bool OpenDatabase(out Data.MigrationReport report, out bool unlockedWithRecoveryKey)
+        {
+            unlockedWithRecoveryKey = false;
+            while (true)
+            {
+                try
+                {
+                    report = Data.Database.InitializeDatabase();
+                    return true;
+                }
+                catch (Data.DatabaseLockedException locked)
+                {
+                    using var unlock = new UnlockDatabaseForm(locked.Message, Data.Database.UnlockWithRecoveryKey);
+                    if (unlock.ShowDialog() != DialogResult.OK)
+                    {
+                        report = null!;
+                        return false;
+                    }
+                    unlockedWithRecoveryKey = true;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        "The database could not be opened, so the application will close.\n\n" + ex.Message,
+                        MainForm.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    report = null!;
+                    return false;
+                }
+            }
         }
 
         /// <summary>User preferences are kept next to the database file.</summary>
@@ -79,8 +111,9 @@ namespace StudentAttendanceSystem
             var dashboardService = new DashboardService(dashboardRepository, access);
             var userService = new UserService(userRepository, courseRepository, auth.Hasher, access);
             var auditLogService = new AuditLogService(new AuditLogRepository(), access);
+            var securityService = new DatabaseSecurityService(new DatabaseKeyRepository(), access);
 
-            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, dialogs);
+            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 

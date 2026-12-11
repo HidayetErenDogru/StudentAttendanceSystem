@@ -23,10 +23,12 @@ namespace StudentAttendanceSystem.Forms
         private Panel? _menu;
         private Control? _sidebar;
         private readonly Panel _content;
+        private readonly DatabaseSecurityService _security;
 
         public MainForm(PageFactory pages, PreferencesService preferences, AuthService auth)
         {
             ArgumentNullException.ThrowIfNull(pages);
+            _security = pages.Security;
             _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             User = auth.Session.RequireUser();
@@ -81,6 +83,32 @@ namespace StudentAttendanceSystem.Forms
             using var form = new ChangePasswordForm(auth);
             return form.ShowDialog(owner) == DialogResult.OK;
         };
+
+        /// <summary>
+        /// Set by the application (not by tests): after the window opens, an administrator who has not yet
+        /// confirmed storing the database recovery key is shown it.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool AskToStoreRecoveryKey { get; set; }
+
+        /// <summary>Shows the recovery key the first time; replaceable in tests. True when the administrator confirmed storing it.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, string, bool> PresentRecoveryKey { get; set; } = (owner, key) =>
+        {
+            using var form = new DatabaseRecoveryKeyForm(key, firstTime: true);
+            return form.ShowDialog(owner) == DialogResult.OK;
+        };
+
+        /// <summary>Asks an administrator to store the recovery key until one confirms it. Instructors are never asked.</summary>
+        public void PromptForRecoveryKey()
+        {
+            if (IsDisposed || !_security.RecoveryKeyNeedsConfirmation()) return;
+            if (PresentRecoveryKey(this, _security.RevealRecoveryKey()))
+            {
+                _security.ConfirmRecoveryKeyStored();
+                CurrentPage?.Toast.Show(MessageKind.Success, "Thank you. The recovery key is confirmed as stored.");
+            }
+        }
 
         public T Page<T>() where T : Page => _pages.Values.OfType<T>().Single();
 
@@ -215,6 +243,7 @@ namespace StudentAttendanceSystem.Forms
         {
             base.OnShown(e);
             FitMenu();
+            if (AskToStoreRecoveryKey) BeginInvoke(new Action(PromptForRecoveryKey));
         }
 
         /// <summary>

@@ -40,7 +40,7 @@ namespace StudentAttendanceSystem.Forms
 
         public IReadOnlyList<AuditLogRow> Shown => (Grid.DataSource as List<AuditLogRow>) ?? new List<AuditLogRow>();
 
-        public AuditLogPage(AuditLogService audit, IUserDialogs dialogs)
+        public AuditLogPage(AuditLogService audit, IUserDialogs dialogs, DatabaseSecurityService? security = null)
             : base(PageKey.AuditLog, "Audit Log", "Who did what and when. Entries can not be changed or deleted; times are in UTC.", dialogs)
         {
             _audit = audit ?? throw new ArgumentNullException(nameof(audit));
@@ -88,6 +88,12 @@ namespace StudentAttendanceSystem.Forms
             Verify.Click += (s, e) => VerifyIntegrity();
             var refresh = new AppButton("Refresh", ButtonKind.Secondary, Glyphs.Refresh);
             refresh.Click += (s, e) => OnNavigatedTo(null);
+            if (security?.CanManage == true)
+            {
+                RecoveryKeyButton = new AppButton("Recovery key", ButtonKind.Secondary, Glyphs.Lock);
+                RecoveryKeyButton.Click += (s, e) => ShowRecoveryKey(security);
+                Actions.Controls.Add(RecoveryKeyButton);
+            }
             Actions.Controls.Add(Verify);
             Actions.Controls.Add(refresh);
 
@@ -150,6 +156,27 @@ namespace StudentAttendanceSystem.Forms
             Count.Text = result.IsTruncated
                 ? $"Showing the newest {result.Entries.Count:N0} of {result.TotalCount:N0} entries. Narrow the filters to see older ones."
                 : $"{result.TotalCount:N0} {NotificationText.Plural(result.TotalCount, "entry", "entries")}";
+        }
+
+        /// <summary>Shown only to administrators; null otherwise.</summary>
+        public AppButton? RecoveryKeyButton { get; }
+
+        /// <summary>Shows the recovery key; replaceable in tests. Returns true when the administrator confirmed storing it.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, string, bool> PresentRecoveryKey { get; set; } = (owner, key) =>
+        {
+            using var form = new DatabaseRecoveryKeyForm(key, firstTime: false);
+            return form.ShowDialog(owner) == DialogResult.OK;
+        };
+
+        private void ShowRecoveryKey(DatabaseSecurityService security)
+        {
+            string? key = null;
+            if (!TryRun("Could not show the recovery key", "The database key could not be read.", () => key = security.RevealRecoveryKey()) || key == null)
+                return;
+            if (PresentRecoveryKey(FindForm() ?? (IWin32Window)this, key))
+                TryRun("Could not save the confirmation", "The key file could not be updated.", security.ConfirmRecoveryKeyStored);
+            OnNavigatedTo(null);    // the new audit entries
         }
 
         private void VerifyIntegrity()

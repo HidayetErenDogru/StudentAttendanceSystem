@@ -32,7 +32,11 @@ namespace StudentAttendanceSystem.Models
         UserDeleted,
         CoursesAssigned,
         AccessDenied,
-        AuditLogVerified
+        AuditLogVerified,
+        DatabaseEncrypted,
+        DatabaseUnlockedWithRecoveryKey,
+        RecoveryKeyViewed,
+        RecoveryKeyConfirmed
     }
 
     /// <summary>How it ended.</summary>

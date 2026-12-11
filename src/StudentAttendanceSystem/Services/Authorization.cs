@@ -29,7 +29,9 @@ namespace StudentAttendanceSystem.Services
         /// <summary>Access every course, not only the courses assigned to the user.</summary>
         AccessAllCourses,
         /// <summary>Read the audit log and check its integrity.</summary>
-        ViewAuditLog
+        ViewAuditLog,
+        /// <summary>See the database recovery key and confirm that it is stored safely.</summary>
+        ManageDatabaseSecurity
     }
 
     /// <summary>The fixed role-to-permission map. Administrators can do everything.</summary>
