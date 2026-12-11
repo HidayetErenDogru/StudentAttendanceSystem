@@ -126,6 +126,12 @@ namespace StudentAttendanceSystem.Services
                 throw Deny(record, session, account == null ? "Account no longer exists" : !account.IsActive ? "Account inactive" : "Session does not match the account",
                     permission, courseId, L.T("Your account is no longer active. Sign in again or contact an administrator."));
 
+            // A temporary password (new account or reset by an administrator) opens nothing until it
+            // is replaced: the sign-in window asks for a new one, and this holds without the window too.
+            if (account.MustChangePassword)
+                throw Deny(record, session, "Password change required", permission, courseId,
+                    L.T("Your password must be changed first. Sign in again to choose a new password."));
+
             var user = new UserSession(account.UserID, account.UserName, account.DisplayName, account.Role);
             if (permission is Permission p && !RolePermissions.Has(user.Role, p))
                 throw Deny(record, user, "Missing permission", permission, courseId, null);

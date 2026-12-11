@@ -72,6 +72,37 @@ public class AuthorizationTests : IDisposable
 
     private static Services For(UserAccount account) => For(TestAccess.Session(account));
 
+    // ---- temporary passwords (regression, audit D3) ----------------------------------------------
+
+    /// <summary>
+    /// "Change your temporary password" was only enforced by the sign-in window: a session started
+    /// with a temporary password could use every service. The services now refuse until the
+    /// password is changed, and also when an administrator resets the password of a signed-in user.
+    /// </summary>
+    [Fact]
+    public void A_temporary_password_opens_no_service_until_it_is_changed()
+    {
+        var created = For(_admin).Users.Create("new.teacher", "New Teacher", UserRole.Instructor);
+        Assert.True(created.Result.Succeeded);
+        var auth = TestAuth.CreateService();
+        var signIn = auth.SignIn("new.teacher", created.TemporaryPassword);
+        Assert.True(signIn.Succeeded);
+        Assert.True(signIn.MustChangePassword);
+        var students = For(auth.Session).Students;
+
+        var denied = Assert.Throws<AccessDeniedException>(() => students.GetAll());
+        Assert.Equal("Your password must be changed first. Sign in again to choose a new password.", denied.Message);
+        Assert.Contains(new AuditLogRepository().ReadAll(), e => e.Action == AuditAction.AccessDenied && e.Details!.StartsWith("Password change required"));
+
+        string password = TestAuth.NewPassword();
+        Assert.True(auth.ChangePassword(created.TemporaryPassword, password, password).Succeeded);
+        students.GetAll();      // allowed now
+
+        // Reset by an administrator while signed in: refused from the next action on.
+        Assert.True(For(_admin).Users.ResetPassword(created.UserID!.Value).Result.Succeeded);
+        Assert.Throws<AccessDeniedException>(() => students.GetAll());
+    }
+
     private static Course Course(int id) => new CourseRepository().GetById(id)!;
 
     private long Count(string table) => _db.Scalar($"SELECT COUNT(*) FROM {table};");

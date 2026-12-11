@@ -551,6 +551,7 @@
   "You have {0} absences left in this course.": "Bu derste {0} devamsızlık hakkınız kaldı.",
   "You will be signed out and must sign in with an account of the backup.": "Oturumunuz kapatılacak; yedekteki bir hesapla giriş yapmanız gerekecek.",
   "Your account is no longer active. Sign in again or contact an administrator.": "Hesabınız artık etkin değil. Yeniden giriş yapın ya da bir yöneticiye başvurun.",
+  "Your password must be changed first. Sign in again to choose a new password.": "Önce parolanızın değiştirilmesi gerekiyor. Yeni bir parola belirlemek için yeniden giriş yapın.",
   "Your password was changed.": "Parolanız değiştirildi.",
   "[course result] Failed": "Kaldı",
   "\"{0}\" to {1} will not be sent. You can retry it later.": "{1} alıcısına gidecek \"{0}\" gönderilmeyecek. Daha sonra yeniden deneyebilirsiniz.",

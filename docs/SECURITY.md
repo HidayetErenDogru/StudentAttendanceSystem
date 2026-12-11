@@ -22,7 +22,9 @@ with an SQLite database file; every statement below should be read with that in 
   courses assigned to them, read only except for taking attendance.
 - Permissions are enforced in the service layer, not only by hiding menu items. Every check
   reads the account from the database again, so deactivating or demoting a user takes effect at
-  their next action.
+  their next action. The same check refuses everything while the account still has a temporary
+  password (a new account, or a password reset by an administrator), so the password must be
+  changed before anything else is possible, with or without the sign-in window.
 - The last active administrator can not be demoted, deactivated or deleted (service rule and
   database trigger).
 - Only administrators can see the database recovery key (permission `ManageDatabaseSecurity`).

@@ -551,6 +551,7 @@
   "You have {0} absences left in this course.": "U hebt in dit vak nog {0} afwezigheden over.",
   "You will be signed out and must sign in with an account of the backup.": "U wordt afgemeld en moet u aanmelden met een account uit de back-up.",
   "Your account is no longer active. Sign in again or contact an administrator.": "Uw account is niet meer actief. Meld u opnieuw aan of neem contact op met een beheerder.",
+  "Your password must be changed first. Sign in again to choose a new password.": "Uw wachtwoord moet eerst worden gewijzigd. Meld u opnieuw aan om een nieuw wachtwoord te kiezen.",
   "Your password was changed.": "Uw wachtwoord is gewijzigd.",
   "[course result] Failed": "Gezakt",
   "\"{0}\" to {1} will not be sent. You can retry it later.": "\"{0}\" aan {1} wordt niet verzonden. U kunt het later opnieuw proberen.",
