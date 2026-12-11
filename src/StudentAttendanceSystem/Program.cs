@@ -24,6 +24,14 @@ namespace StudentAttendanceSystem
             Application.ThreadException += OnThreadException;
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
 
+            // Nothing works without a data folder that can be written to; say so before anything uses it.
+            if (DataFolderProblem(Data.Database.GetDataFolder()) is string problem)
+            {
+                L.Use(L.SystemLanguage());
+                MessageBox.Show(problem, L.T(MainForm.AppTitle), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             var preferences = new JsonPreferencesRepository(PreferencesPath());
             L.Use(new PreferencesService(preferences).GetLanguage(L.SystemLanguage()));
             Theme.Set(new PreferencesService(preferences).GetTheme(Theme.SystemTheme()));
@@ -88,6 +96,17 @@ namespace StudentAttendanceSystem
                 }
             }
         }
+
+        /// <summary>
+        /// The message shown when the database can not be kept in <paramref name="folder"/>, in the
+        /// current language; null when it can. The technical details stay in English.
+        /// </summary>
+        internal static string? DataFolderProblem(string folder) =>
+            Data.Database.CheckDataFolder(folder) is Exception ex
+                ? L.F("The application can not save its data in {0}.", folder) + "\n\n"
+                  + L.T("Move the application folder to a folder you can write to, for example in Documents, and start it again. Folders such as Program Files can not be changed without administrator rights.")
+                  + "\n\n" + L.F("Details: {0}", ex.Message)
+                : null;
 
         /// <summary>User preferences are kept next to the database file.</summary>
         internal static string PreferencesPath() =>

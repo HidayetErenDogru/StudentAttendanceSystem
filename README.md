@@ -359,6 +359,18 @@ erDiagram
 
 The build is not code-signed, so Windows SmartScreen may ask for confirmation.
 
+If the folder can not be written to (for example a folder under `Program Files`), the program
+says so at start-up and closes: move the folder somewhere you can write to and start it again.
+
+### Update to a new version
+
+1. Close the program. To be safe, make a backup first (*Backup* page, *Back up now*).
+2. Extract the new version to a new folder.
+3. Copy the whole `Data` folder from the old folder into the new one, **including
+   `attendance.db.key`**. Without the key file the database opens only with the recovery key.
+4. Start the new version. A database from an older version is upgraded automatically, after a
+   backup copy is written next to it.
+
 ### Build from source
 
 Requirements: Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)

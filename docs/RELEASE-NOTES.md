@@ -24,6 +24,16 @@ delete the `Data` folder.
 The build is not code-signed, so Windows SmartScreen may show a warning: choose
 *More info → Run anyway* if you trust the source.
 
+If the folder can not be written to (for example a folder under `Program Files`), the program
+says so at start-up and closes: move the folder somewhere you can write to and start it again.
+
+## Updating to a later version
+
+Extract the new version to a new folder and copy the whole `Data` folder of the old one into it,
+**including `attendance.db.key`**: without the key file the database opens only with the
+recovery key. Make a backup first (*Backup* page) to be safe. Older databases are upgraded
+automatically at the first start, after a backup copy.
+
 ## Highlights
 
 - **Attendance:** students, courses, enrollments, taking attendance (mouse or `P` / `A` / `E`

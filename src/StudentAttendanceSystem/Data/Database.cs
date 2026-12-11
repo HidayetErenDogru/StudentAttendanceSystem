@@ -39,13 +39,51 @@ namespace StudentAttendanceSystem.Data
             if (!string.IsNullOrWhiteSpace(_databasePathOverride))
                 return _databasePathOverride;
 
-            string basePath = AppDomain.CurrentDomain.BaseDirectory;
-            string dataFolder = Path.Combine(basePath, "Data");
+            string dataFolder = GetDataFolder();
 
             if (!Directory.Exists(dataFolder))
                 Directory.CreateDirectory(dataFolder);
 
             return Path.Combine(dataFolder, DbFileName);
+        }
+
+        /// <summary>
+        /// The folder of the database, without creating it: <c>Data</c> next to the program, or the
+        /// folder of a database elsewhere (tests).
+        /// </summary>
+        public static string GetDataFolder() =>
+            !string.IsNullOrWhiteSpace(_databasePathOverride)
+                ? Path.GetDirectoryName(Path.GetFullPath(_databasePathOverride)) ?? "."
+                : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");
+
+        /// <summary>
+        /// Why the database can not be kept in <paramref name="folder"/>, or null when it can: the
+        /// folder can be created, a file can be written in it, and a database file already there
+        /// can be opened for writing. Leaves nothing behind but the folder.
+        /// </summary>
+        /// <remarks>
+        /// A program extracted to a folder that normal users can only read (such as Program Files)
+        /// would otherwise fail at the first write with a technical error.
+        /// </remarks>
+        public static Exception? CheckDataFolder(string folder)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                string probe = Path.Combine(folder, $".write-test-{Guid.NewGuid():N}.tmp");
+                using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+
+                // Shared like SQLite opens it, so a database in use by another window still passes.
+                string database = Path.Combine(folder, DbFileName);
+                if (File.Exists(database))
+                    using (new FileStream(database, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete)) { }
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+                                       or ArgumentException or System.Security.SecurityException)
+            {
+                return ex;
+            }
         }
 
         /// <summary>
