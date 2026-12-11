@@ -38,7 +38,9 @@ namespace StudentAttendanceSystem.Models
         RecoveryKeyViewed,
         RecoveryKeyConfirmed,
         BackupCreated,
-        BackupRestored
+        BackupRestored,
+        NotificationRetried,
+        NotificationCancelled
     }
 
     /// <summary>How it ended.</summary>

@@ -52,8 +52,8 @@ public class AuditLogTests : IDisposable
     [Fact]
     public void Migration_6_creates_the_audit_log_with_append_only_triggers()
     {
-        Assert.Equal(6, Migrations.All.Count);
-        Assert.Equal(6, _db.Scalar("PRAGMA user_version;"));
+        Assert.Equal(6, Migrations.All[5].Version);
+        Assert.Equal(Migrations.All.Count, _db.Scalar("PRAGMA user_version;"));
         Assert.Equal(3, _db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='AuditLog';"));
         // No foreign keys: entries must outlive the users and records they mention.
         Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM pragma_foreign_key_list('AuditLog');"));
@@ -506,7 +506,7 @@ public class AuditLogTests : IDisposable
     {
         using var legacy = new LegacyDatabase("INSERT INTO Students (StudentNumber, FullName) VALUES ('UPG1', 'Old Student');");
         var report = Database.InitializeDatabase(seedDemoData: false);
-        Assert.Equal(6, report.ToVersion);
+        Assert.Equal(Migrations.All.Count, report.ToVersion);
         Assert.NotNull(report.BackupPath);
         Assert.Equal(1, legacy.Scalar("SELECT COUNT(*) FROM Students;"));
         Assert.Equal(0, legacy.Scalar("SELECT COUNT(*) FROM AuditLog;"));

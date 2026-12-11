@@ -400,13 +400,13 @@ public class DatabaseEncryptionTests : IDisposable
         using (var conn = Database.GetConnection())
         {
             conn.Open();
-            new SqliteCommand("DROP TABLE AuditLog; PRAGMA user_version = 5;", conn).ExecuteNonQuery();
+            new SqliteCommand("DROP TABLE Outbox; PRAGMA user_version = 6;", conn).ExecuteNonQuery();
         }
 
         Database.UseDatabasePath(path);
         var report = Database.InitializeDatabase();
 
-        Assert.Equal(5, report.FromVersion);
+        Assert.Equal(6, report.FromVersion);
         Assert.NotNull(report.BackupPath);
         Assert.Equal(DatabaseFileState.Encrypted, DatabaseEncryption.Probe(report.BackupPath!));
         Assert.False(ContainsText(report.BackupPath!, "Software Engineering"));

@@ -9,7 +9,7 @@ namespace StudentAttendanceSystem.Repositories
     public class CourseRepository : ICourseRepository
     {
         /// <summary>Tables with a CourseID foreign key (fixed names, never user input).</summary>
-        private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications" };
+        private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications", "Outbox" };
 
         private const string Columns = "CourseID, CourseCode, CourseName, InstructorName, InstructorUserID";
 

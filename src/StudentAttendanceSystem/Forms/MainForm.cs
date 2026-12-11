@@ -20,15 +20,30 @@ namespace StudentAttendanceSystem.Forms
         private readonly AuthService _auth;
         private readonly Dictionary<PageKey, Page> _pages = new();
         private readonly Dictionary<PageKey, NavButton> _nav = new();
+        private readonly List<PageKey> _menuOrder = new();
         private Panel? _menu;
         private Control? _sidebar;
         private readonly Panel _content;
         private readonly DatabaseSecurityService _security;
+        private readonly NotificationService _notifications;
+        private readonly System.Windows.Forms.Timer _dispatchTimer;
+
+        /// <summary>How often waiting notifications are sent while the window is open.</summary>
+        public static readonly TimeSpan BackgroundDispatchInterval = TimeSpan.FromMinutes(1);
+
+        /// <summary>The last background round (for tests and diagnostics).</summary>
+        public DispatchReport? LastBackgroundDispatch { get; private set; }
+
+        /// <summary>Sends what is due in the outbox. Never throws: errors are kept in the report and tried again next round.</summary>
+        public void RunBackgroundDispatch() => LastBackgroundDispatch = _notifications.DispatchInBackground();
 
         public MainForm(PageFactory pages, PreferencesService preferences, AuthService auth)
         {
             ArgumentNullException.ThrowIfNull(pages);
             _security = pages.Security;
+            _notifications = pages.Notifications;
+            _dispatchTimer = new System.Windows.Forms.Timer { Interval = (int)BackgroundDispatchInterval.TotalMilliseconds };
+            _dispatchTimer.Tick += (s, e) => RunBackgroundDispatch();
             _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             User = auth.Session.RequireUser();
@@ -126,10 +141,12 @@ namespace StudentAttendanceSystem.Forms
                 (PageKey.Attendance, "Take Attendance", Glyphs.Attendance),
                 (PageKey.History, "Attendance History", Glyphs.History),
                 (PageKey.Users, "Users", Glyphs.Users),
+                (PageKey.Notifications, "Notifications", Glyphs.Notifications),
                 (PageKey.AuditLog, "Audit Log", Glyphs.AuditLog),
                 (PageKey.Backup, "Backup", Glyphs.Backup),
             }.Where(item => _pages.ContainsKey(item.Key)).ToArray();
 
+            _menuOrder.AddRange(items.Select(item => item.Key));
             var menu = new Panel { Dock = DockStyle.Top, Height = items.Length * 44 + 8, Padding = new Padding(8, 0, 8, 0) };
             _menu = menu;
             _sidebar = sidebar;
@@ -137,7 +154,7 @@ namespace StudentAttendanceSystem.Forms
             for (int i = items.Length - 1; i >= 0; i--)     // Dock.Top stacks the last added on top
             {
                 var (key, text, glyph) = items[i];
-                var button = new NavButton(text, glyph) { Height = 44, Shortcut = $"Ctrl+{i + 1}" };
+                var button = new NavButton(text, glyph) { Height = 44, Shortcut = i < 9 ? $"Ctrl+{i + 1}" : i == 9 ? "Ctrl+0" : "" };
                 button.Click += (s, e) => Navigate(key);
                 _nav[key] = button;
                 menu.Controls.Add(button);
@@ -158,13 +175,11 @@ namespace StudentAttendanceSystem.Forms
             ThemeButton.Click += (s, e) => ToggleTheme();
             var themeHost = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8, 0, 8, 0) };
             themeHost.Controls.Add(ThemeButton);
-            var footer = new TextLabel("SMS sending is simulated.", TextStyle.Small) { Dock = DockStyle.Bottom, AutoSize = false, Height = 26, Padding = new Padding(24, 4, 8, 0) };
 
             sidebar.Controls.Add(menu);
             sidebar.Controls.Add(section);
             sidebar.Controls.Add(brand);
             sidebar.Controls.Add(BuildAccountPanel());
-            sidebar.Controls.Add(footer);
             sidebar.Controls.Add(themeHost);
             UpdateThemeButton();
             return sidebar;
@@ -246,6 +261,7 @@ namespace StudentAttendanceSystem.Forms
             base.OnShown(e);
             FitMenu();
             if (AskToStoreRecoveryKey) BeginInvoke(new Action(PromptForRecoveryKey));
+            _dispatchTimer.Start();
         }
 
         /// <summary>
@@ -300,12 +316,13 @@ namespace StudentAttendanceSystem.Forms
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
             HandleShortcut(keyData) || base.ProcessCmdKey(ref msg, keyData);
 
-        /// <summary>Ctrl+1 to Ctrl+N open the menu items in their order (only the items of the user's role).</summary>
+        /// <summary>Ctrl+1 to Ctrl+9, and Ctrl+0 for the tenth, open the menu items in menu order (only the items of the user's role).</summary>
         public bool HandleShortcut(Keys keyData)
         {
             if ((keyData & Keys.Modifiers) != Keys.Control) return false;
-            int index = (keyData & Keys.KeyCode) - Keys.D1;
-            var keys = _nav.Keys.OrderBy(k => (int)k).ToList();
+            var code = keyData & Keys.KeyCode;
+            int index = code == Keys.D0 ? 9 : code - Keys.D1;
+            var keys = _menuOrder;
             if (index < 0 || index >= keys.Count) return false;
             Navigate(keys[index]);
             return true;
@@ -347,6 +364,7 @@ namespace StudentAttendanceSystem.Forms
             {
                 Theme.Changed -= Theme_Changed;
                 _tips.Dispose();
+                _dispatchTimer.Dispose();
             }
             base.Dispose(disposing);
         }

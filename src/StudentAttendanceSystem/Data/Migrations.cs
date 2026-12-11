@@ -19,7 +19,44 @@ namespace StudentAttendanceSystem.Data
             new(4, "Add user accounts", V4_AddUsers),
             new(5, "Assign courses to instructors and protect the last administrator", V5_InstructorsAndLastAdmin),
             new(6, "Add the append-only audit log", V6_AddAuditLog),
+            new(7, "Add the notification outbox", V7_AddOutbox),
         };
+
+        /// <summary>
+        /// Phase 8.6: the notification outbox. A notification is written here in the same transaction
+        /// that records it in the Notifications log (at most one per lesson), and is then sent and
+        /// retried from here. Course, lesson and recipient are copied, so the text that is sent is
+        /// the text that was decided. Rows go with their student or course when those are deleted.
+        /// </summary>
+        private static string? V7_AddOutbox(SqliteConnection conn, SqliteTransaction tx)
+        {
+            Execute(conn, tx, @"
+CREATE TABLE Outbox (
+    OutboxID        INTEGER PRIMARY KEY AUTOINCREMENT,
+    Kind            TEXT NOT NULL CHECK (Kind IN ('StudentAbsence', 'InstructorAlert')),
+    CourseID        INTEGER NOT NULL REFERENCES Courses(CourseID),
+    CourseName      TEXT NOT NULL,
+    AttendanceDate  TEXT NOT NULL,
+    StudentID       INTEGER REFERENCES Students(StudentID),
+    Recipient       TEXT NOT NULL CHECK (length(Recipient) BETWEEN 1 AND 100),
+    RecipientName   TEXT NOT NULL DEFAULT '',
+    Address         TEXT,
+    Body            TEXT NOT NULL CHECK (length(Body) BETWEEN 1 AND 1000),
+    Count           INTEGER NOT NULL DEFAULT 0,
+    Status          TEXT NOT NULL CHECK (Status IN ('Pending', 'Sending', 'Sent', 'Failed', 'Cancelled')),
+    Attempts        INTEGER NOT NULL DEFAULT 0 CHECK (Attempts >= 0),
+    CreatedAt       TEXT NOT NULL,
+    NextAttemptAt   TEXT,
+    LockedUntil     TEXT,
+    SentAt          TEXT,
+    LastError       TEXT CHECK (LastError IS NULL OR length(LastError) <= 500),
+    CHECK ((Kind = 'StudentAbsence') = (StudentID IS NOT NULL))
+);");
+            Execute(conn, tx, "CREATE UNIQUE INDEX UX_Outbox_Lesson ON Outbox(Kind, CourseID, AttendanceDate, IFNULL(StudentID, 0));");
+            Execute(conn, tx, "CREATE INDEX IX_Outbox_Due ON Outbox(Status, NextAttemptAt);");
+            Execute(conn, tx, "CREATE INDEX IX_Outbox_Student ON Outbox(StudentID);");
+            return null;
+        }
 
         /// <summary>
         /// Phase 8.3: the audit log. No foreign keys, so entries stay when users, students or

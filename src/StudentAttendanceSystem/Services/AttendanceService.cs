@@ -14,22 +14,25 @@ namespace StudentAttendanceSystem.Services
     {
         private readonly IEnrollmentRepository _enrollments;
         private readonly IAttendanceRepository _attendance;
-        private readonly INotificationLogRepository _notificationLog;
+        private readonly INotificationOutboxRepository _outbox;
         private readonly INotificationSender _notifications;
         private readonly Authorizer _access;
+        private readonly TimeProvider _clock;
 
         public AttendanceService(
             IEnrollmentRepository enrollments,
             IAttendanceRepository attendance,
-            INotificationLogRepository notificationLog,
+            INotificationOutboxRepository outbox,
             INotificationSender notifications,
-            Authorizer access)
+            Authorizer access,
+            TimeProvider? clock = null)
         {
             _enrollments = enrollments ?? throw new ArgumentNullException(nameof(enrollments));
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
-            _notificationLog = notificationLog ?? throw new ArgumentNullException(nameof(notificationLog));
+            _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
             _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
             _access = access ?? throw new ArgumentNullException(nameof(access));
+            _clock = clock ?? TimeProvider.System;
         }
 
         /// <summary>
@@ -56,9 +59,9 @@ namespace StudentAttendanceSystem.Services
 
         /// <summary>
         /// Saves the sheet in one transaction, then notifies based on what actually changed.
-        /// Each notification is sent at most once per lesson: saving again, or marking a student
+        /// Each notification is created at most once per lesson: saving again, or marking a student
         /// Absent -> Present -> Absent on the same day, does not repeat SMS or instructor alerts.
-        /// A notification is recorded before it is sent, so it is never sent twice.
+        /// Notifications go through the outbox: recorded first, then sent, and retried if sending fails.
         /// </summary>
         public AttendanceSaveResult Save(AttendanceSheet sheet)
         {
@@ -85,41 +88,60 @@ namespace StudentAttendanceSystem.Services
             AuditChanges(sheet, changes);
 
             int courseId = sheet.Course.CourseID;
+            var now = _clock.GetUtcNow().UtcDateTime;
+            var queued = new List<long>();
 
             InstructorAlert? alert = null;
-            if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes)
-                && _notificationLog.TryRecordInstructorAlert(courseId, sheet.Date))
+            if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
             {
-                alert = new InstructorAlert(sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes));
-                _notifications.SendInstructorAlert(alert);
+                var candidate = new InstructorAlert(sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes));
+                string instructor = string.IsNullOrWhiteSpace(sheet.Course.InstructorName) ? "Course instructor" : sheet.Course.InstructorName!;
+                long? id = _outbox.EnqueueOnce(new NewOutboxMessage(NotificationKind.InstructorAlert, courseId, sheet.Course.CourseName,
+                    sheet.Date, null, instructor, instructor, null, NotificationMessages.InstructorAlertText(candidate), candidate.AbsentCount), now);
+                if (id is long alertId)
+                {
+                    alert = candidate;
+                    queued.Add(alertId);
+                }
             }
 
-            var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes)
-                .Where(id => _notificationLog.TryRecordStudentAbsence(courseId, sheet.Date, id))
-                .ToList();
-
             var notices = new List<StudentAbsenceNotice>();
+            var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes);
             if (studentsToNotify.Count > 0)
             {
-                // One query for all absence totals; numbers and names come from the sheet already in memory.
+                // One query for all absence totals and one for the phone numbers; names come from the sheet.
                 var absenceCounts = _attendance.GetAbsenceCountsByCourse(courseId);
+                var phones = _enrollments.GetStudentsByCourse(courseId).ToDictionary(s => s.StudentID, s => s.PhoneNumber);
                 var entriesById = sheet.Entries.ToDictionary(e => e.StudentID);
 
                 foreach (int studentId in studentsToNotify)
                 {
                     entriesById.TryGetValue(studentId, out var entry);
                     int absences = absenceCounts.TryGetValue(studentId, out var count) ? count : 0;
+                    phones.TryGetValue(studentId, out var phone);
                     var notice = new StudentAbsenceNotice(
-                        entry?.StudentNumber ?? studentId.ToString(),
+                        entry?.StudentNumber ?? studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         AbsencePolicy.BuildStudentMessage(absences),
                         entry?.FullName ?? "",
-                        absences);
-                    _notifications.SendStudentNotice(notice);
-                    notices.Add(notice);
+                        absences) { PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone };
+
+                    long? id = _outbox.EnqueueOnce(new NewOutboxMessage(NotificationKind.StudentAbsence, courseId, sheet.Course.CourseName,
+                        sheet.Date, studentId, notice.StudentNumber, notice.FullName, notice.PhoneNumber, notice.Message, absences), now);
+                    if (id is long noticeId)
+                    {
+                        notices.Add(notice);
+                        queued.Add(noticeId);
+                    }
                 }
             }
 
-            return new AttendanceSaveResult(records.Count, alert, notices);
+            // Send this lesson's messages now, so the summary can tell what was delivered. What fails
+            // stays in the outbox and is retried later.
+            // The attendance is already saved: a failure here must not report the save as failed.
+            int delivered;
+            try { delivered = NotificationDispatcher.Dispatch(_outbox, _notifications, now, queued).Sent; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { delivered = 0; }
+            return new AttendanceSaveResult(records.Count, alert, notices) { Undelivered = queued.Count - delivered };
         }
 
         /// <summary>

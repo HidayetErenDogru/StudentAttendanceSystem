@@ -14,5 +14,8 @@ namespace StudentAttendanceSystem.Data
 
         public static string ToDb(DateTime date) =>
             date.ToString(Format, CultureInfo.InvariantCulture);
+
+        public static DateTime FromDb(string text) =>
+            DateTime.ParseExact(text, Format, CultureInfo.InvariantCulture);
     }
 }

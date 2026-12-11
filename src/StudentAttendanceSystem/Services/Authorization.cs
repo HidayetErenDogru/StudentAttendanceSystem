@@ -33,7 +33,9 @@ namespace StudentAttendanceSystem.Services
         /// <summary>See the database recovery key and confirm that it is stored safely.</summary>
         ManageDatabaseSecurity,
         /// <summary>Back up the database and restore a backup.</summary>
-        ManageBackups
+        ManageBackups,
+        /// <summary>See the notification outbox, send due messages, retry and cancel messages.</summary>
+        ManageNotifications
     }
 
     /// <summary>The fixed role-to-permission map. Administrators can do everything.</summary>

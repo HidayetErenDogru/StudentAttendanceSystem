@@ -9,7 +9,7 @@ namespace StudentAttendanceSystem.Repositories
     public class StudentRepository : IStudentRepository
     {
         /// <summary>Tables with a StudentID foreign key (fixed names, never user input).</summary>
-        private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications" };
+        private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications", "Outbox" };
 
         public List<Student> GetAll() =>
             Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students ORDER BY FullName", null);

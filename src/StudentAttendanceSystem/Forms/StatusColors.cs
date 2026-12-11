@@ -31,6 +31,9 @@ namespace StudentAttendanceSystem.Forms
             nameof(AuditOutcome.Success) => (p.PresentBack, p.PresentFore),
             nameof(AuditOutcome.Failure) => (p.ExcusedBack, p.ExcusedFore),
             nameof(AuditOutcome.Denied) => (p.AbsentBack, p.AbsentFore),
+            nameof(OutboxStatus.Sent) => (p.PresentBack, p.PresentFore),
+            nameof(OutboxStatus.Pending) or nameof(OutboxStatus.Sending) => (p.ExcusedBack, p.ExcusedFore),
+            nameof(OutboxStatus.Failed) => (p.AbsentBack, p.AbsentFore),
             _ => (p.SurfaceAlt, p.TextMuted)
         };
     }

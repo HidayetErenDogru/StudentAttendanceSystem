@@ -30,8 +30,7 @@ namespace StudentAttendanceSystem.Forms
 
         /// <summary>Only facts from the database: course, day and number of absent students.</summary>
         public static string InstructorAlert(InstructorAlert alert) =>
-            $"Instructor alert: {alert.AbsentCount} {Plural(alert.AbsentCount, "student was", "students were")} absent " +
-            $"from {alert.CourseName} on {Date(alert.Date)}.";
+            NotificationMessages.InstructorAlertText(alert);
 
         public static string StudentNotice(StudentAbsenceNotice notice) =>
             string.IsNullOrEmpty(notice.FullName)
@@ -49,7 +48,10 @@ namespace StudentAttendanceSystem.Forms
             if (parts.Count == 0)
                 return "No notifications were needed.";
             int total = result.StudentsNotified + (result.InstructorAlerted ? 1 : 0);
-            return $"{string.Join(" and ", parts)} {(total == 1 ? "was" : "were")} sent (simulated).";
+            if (result.Undelivered == 0)
+                return $"{string.Join(" and ", parts)} {(total == 1 ? "was" : "were")} sent (simulated).";
+            return $"{string.Join(" and ", parts)} {(total == 1 ? "was" : "were")} created. {result.Undelivered} could not be sent yet " +
+                   $"and will be retried automatically (see Notifications).";
         }
 
         public static string Plural(int count, string one, string many) => count == 1 ? one : many;

@@ -239,7 +239,7 @@ public class WeeklyAttendanceTests
     public void Summary_weeks_come_from_the_saved_attendance()
     {
         using var db = new TestDatabase(seedDemoData: true);
-        var attendance = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), new NotificationLogRepository(), new FakeNotificationSender(), TestAccess.DatabaseAdmin());
+        var attendance = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), new NotificationOutboxRepository(), new FakeNotificationSender(), TestAccess.DatabaseAdmin());
         var course = new CourseRepository().GetAll()[0];
         foreach (var date in new[] { new DateTime(2026, 3, 10), new DateTime(2026, 3, 24) })
         {

@@ -61,5 +61,11 @@ namespace StudentAttendanceSystem.Services
         public bool InstructorAlerted => InstructorAlert != null;
         public int StudentsNotified => Notices.Count;
         public bool HasNotifications => InstructorAlerted || Notices.Count > 0;
+
+        /// <summary>
+        /// Notifications of this save that could not be delivered yet. They stay in the outbox and are
+        /// retried automatically (or shown as failed on the Notifications page).
+        /// </summary>
+        public int Undelivered { get; init; }
     }
 }

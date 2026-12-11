@@ -32,12 +32,23 @@ namespace StudentAttendanceSystem
             var auth = CreateAuthService(new PasswordHasher());
             DatabaseSecurityService.RecordStartup(auth.Audit, report.EncryptedExistingDatabase, report.EncryptedBackups, unlockedWithRecoveryKey);
             BackupService.RunAutomaticBackup(new BackupRepository(), auth.Audit);
+            SendWaitingNotifications();
             Application.Run(new AppShell(auth, () =>
             {
                 var main = CreateMainForm(new ThemedDialogs(), preferences, auth);
                 main.AskToStoreRecoveryKey = true;
                 return main;
             }));
+        }
+
+        /// <summary>
+        /// Sends notifications left waiting when the program last closed. A failure here only delays
+        /// them: the main window tries again every minute.
+        /// </summary>
+        private static void SendWaitingNotifications()
+        {
+            try { NotificationDispatcher.Dispatch(new NotificationOutboxRepository(), new SimulatedNotificationSender(), DateTime.UtcNow); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { /* retried by the main window */ }
         }
 
         /// <summary>
@@ -96,7 +107,7 @@ namespace StudentAttendanceSystem
             ICourseRepository courseRepository = new CourseRepository();
             IEnrollmentRepository enrollmentRepository = new EnrollmentRepository();
             IAttendanceRepository attendanceRepository = new AttendanceRepository();
-            INotificationLogRepository notificationLogRepository = new NotificationLogRepository();
+            INotificationOutboxRepository outboxRepository = new NotificationOutboxRepository();
             IDashboardRepository dashboardRepository = new DashboardRepository();
             INotificationSender notifications = new SimulatedNotificationSender();
 
@@ -108,14 +119,15 @@ namespace StudentAttendanceSystem
             var courseService = new CourseService(courseRepository, access);
             var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository, access);
             var attendanceService = new AttendanceService(
-                enrollmentRepository, attendanceRepository, notificationLogRepository, notifications, access);
+                enrollmentRepository, attendanceRepository, outboxRepository, notifications, access);
             var dashboardService = new DashboardService(dashboardRepository, access);
             var userService = new UserService(userRepository, courseRepository, auth.Hasher, access);
             var auditLogService = new AuditLogService(new AuditLogRepository(), access);
             var securityService = new DatabaseSecurityService(new DatabaseKeyRepository(), access);
             var backupService = new BackupService(new BackupRepository(), access);
+            var notificationService = new NotificationService(outboxRepository, notifications, access);
 
-            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, backupService, dialogs);
+            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, backupService, notificationService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 

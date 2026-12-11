@@ -45,7 +45,7 @@ public class AttendanceServiceTests : IDisposable
     {
         var enrollments = new EnrollmentRepository();
         var attendance = new AttendanceRepository();
-        var log = new NotificationLogRepository();
+        var log = new NotificationOutboxRepository();
 
         Assert.Throws<ArgumentNullException>(() => new AttendanceService(null!, attendance, log, _sender, TestAccess.FakeAdmin()));
         Assert.Throws<ArgumentNullException>(() => new AttendanceService(enrollments, null!, log, _sender, TestAccess.FakeAdmin()));
