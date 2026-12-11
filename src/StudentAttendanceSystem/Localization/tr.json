@@ -41,7 +41,7 @@
   "All {0} entries are intact.": "{0} girdinin tamamı sağlam.",
   "All {0} entry is intact.": "{0} girdi sağlam.",
   "An administrator reset your password. Choose a new password to continue.": "Bir yönetici parolanızı sıfırladı. Devam etmek için yeni bir parola seçin.",
-  "An automatic backup is made at start-up once a day; the newest {0} are kept. Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.": "Açılışta günde bir kez otomatik yedek alınır; en yeni {0} yedek saklanır. Yedekleri düzenli olarak başka bir sürücüye kopyalayın: aynı diskteki yedek, disk arızasında kurtulmaz.",
+  "An automatic backup is made once a day, at start-up or while the application is open; the newest {0} are kept. Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.": "Günde bir kez, açılışta veya uygulama açıkken otomatik yedek alınır; en yeni {0} yedek saklanır. Yedekleri düzenli olarak başka bir sürücüye kopyalayın: aynı diskteki yedek, disk arızasında kurtulmaz.",
   "Assigned": "Atandı",
   "At least one active administrator is required. Make another account an active administrator first.": "En az bir etkin yönetici gerekir. Önce başka bir hesabı etkin yönetici yapın.",
   "At risk": "Risk altında",

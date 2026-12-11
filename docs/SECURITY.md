@@ -107,7 +107,8 @@ Administrators back up and restore the database on the *Backup* page (permission
   (`integrity_check` and the row count of every table) and only then given its name. A
   generated name never replaces an existing file. A chosen file must end in `.backup`, so a
   backup can never replace the key file, the preferences or another document.
-- **Automatic backups:** at start-up, when the newest automatic backup is at least a day old;
+- **Automatic backups:** at start-up and, while the program is open, at the hourly check, when
+  the newest automatic backup is at least a day old;
   the newest 10 are kept, manual backups are never deleted. A failure does not stop the
   application and is recorded in the audit log.
 - **Checking before restoring:** a file must open, pass the integrity check, contain the

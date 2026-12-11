@@ -183,7 +183,10 @@ namespace StudentAttendanceSystem
                 new IReportWriter[] { new ExcelReportWriter(), new PdfReportWriter(), new CsvReportWriter() });
 
             var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, backupService, notificationService, reportService, dialogs);
-            return new MainForm(pages, new PreferencesService(preferences), auth);
+            return new MainForm(pages, new PreferencesService(preferences), auth)
+            {
+                AutomaticBackup = () => BackupService.RunAutomaticBackup(new BackupRepository(), auth.Audit)
+            };
         }
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)

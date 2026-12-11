@@ -41,7 +41,7 @@
   "All {0} entries are intact.": "Alle {0} items zijn intact.",
   "All {0} entry is intact.": "Het {0} item is intact.",
   "An administrator reset your password. Choose a new password to continue.": "Een beheerder heeft uw wachtwoord opnieuw ingesteld. Kies een nieuw wachtwoord om verder te gaan.",
-  "An automatic backup is made at start-up once a day; the newest {0} are kept. Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.": "Bij het opstarten wordt eenmaal per dag automatisch een back-up gemaakt; de nieuwste {0} worden bewaard. Kopieer back-ups regelmatig naar een ander station: een back-up op dezelfde schijf overleeft geen schijfdefect.",
+  "An automatic backup is made once a day, at start-up or while the application is open; the newest {0} are kept. Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.": "Eenmaal per dag wordt automatisch een back-up gemaakt, bij het opstarten of terwijl de toepassing geopend is; de nieuwste {0} worden bewaard. Kopieer back-ups regelmatig naar een ander station: een back-up op dezelfde schijf overleeft geen schijfdefect.",
   "Assigned": "Toegewezen",
   "At least one active administrator is required. Make another account an active administrator first.": "Er is minstens één actieve beheerder nodig. Maak eerst een ander account actieve beheerder.",
   "At risk": "Risico",

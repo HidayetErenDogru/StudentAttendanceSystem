@@ -131,7 +131,8 @@ tested application while keeping its original purpose, business rules and databa
 - Administrators keep a recovery key that opens the database on another computer
 
 **Backup and restore** *(administrators)*
-- *Back up now* or to a chosen file; an automatic backup once a day at start-up (newest 10 kept)
+- *Back up now* or to a chosen file; an automatic backup once a day, at start-up or while the
+  application is open (newest 10 kept)
 - Every backup is encrypted and checked after writing; the list shows what each one holds
 - Restoring checks the file, backs up the current database first and replaces it in one step;
   backups of another installation need its recovery key

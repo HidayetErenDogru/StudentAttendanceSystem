@@ -377,6 +377,40 @@ public class BackupTests : IDisposable
         Assert.Equal(13, Entries(AuditAction.BackupCreated).Count(e => e.UserID == null && e.Outcome == AuditOutcome.Success));
     }
 
+    /// <summary>
+    /// Regression (audit D7): the daily automatic backup only ran at start-up, so a program left
+    /// open for days made no new backup. The main window now checks every hour whether it is due.
+    /// </summary>
+    [Fact]
+    public void The_main_window_makes_the_daily_backup_while_the_program_stays_open()
+    {
+        Sta.Run(() =>
+        {
+            string password = TestAuth.NewPassword();
+            TestAuth.AddUser("open.admin", password, UserRole.Admin);
+            var auth = TestAuth.CreateService();
+            Assert.True(auth.SignIn("open.admin", password).Succeeded);
+            using var form = Program.CreateMainForm(_dialogs, new JsonPreferencesRepository(NewPath("prefs") + ".json"), auth);
+            Assert.Equal(TimeSpan.FromHours(1), MainForm.AutomaticBackupCheckInterval);
+            List<string> Automatic() => Directory.GetFiles(DatabaseBackup.Folder(), "*-auto.backup").ToList();
+
+            form.RunAutomaticBackupCheck();
+            string first = Assert.Single(Automatic());
+            Assert.Equal(first, form.LastAutomaticBackup!.Created!.Path);
+
+            form.RunAutomaticBackupCheck();         // an hour later: not due yet
+            Assert.Single(Automatic());
+            Assert.Null(form.LastAutomaticBackup!.Created);
+
+            // The same window a day later: the newest automatic backup is 25 hours old.
+            File.Move(first, Path.Combine(DatabaseBackup.Folder(), DatabaseBackup.DefaultFileName(BackupKind.Automatic, DateTime.UtcNow.AddHours(-25))));
+            form.RunAutomaticBackupCheck();
+            Assert.Equal(2, Automatic().Count);
+            Assert.NotNull(form.LastAutomaticBackup!.Created);
+            Assert.Equal(2, Entries(AuditAction.BackupCreated).Count(e => e.UserID == null && e.Outcome == AuditOutcome.Success));
+        });
+    }
+
     [Fact]
     public void A_failing_automatic_backup_is_audited_and_does_not_stop_the_application()
     {

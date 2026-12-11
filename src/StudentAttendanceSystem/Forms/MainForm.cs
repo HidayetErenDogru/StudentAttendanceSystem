@@ -39,6 +39,30 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Sends what is due in the outbox. Never throws: errors are kept in the report and tried again next round.</summary>
         public void RunBackgroundDispatch() => LastBackgroundDispatch = _notifications.DispatchInBackground();
 
+        // ---- automatic backup while the window is open ---------------------------------------------
+
+        /// <summary>How often the main window checks whether the daily automatic backup is due.</summary>
+        public static readonly TimeSpan AutomaticBackupCheckInterval = TimeSpan.FromHours(1);
+
+        private readonly System.Windows.Forms.Timer _backupTimer;
+
+        /// <summary>
+        /// Makes the daily automatic backup if it is due (set by the composition root). It also runs at
+        /// start-up; checking while the window is open keeps a daily backup for a program that stays
+        /// open for days.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<AutomaticBackupResult>? AutomaticBackup { get; set; }
+
+        /// <summary>The result of the last check while the window was open.</summary>
+        public AutomaticBackupResult? LastAutomaticBackup { get; private set; }
+
+        /// <summary>Runs <see cref="AutomaticBackup"/>. Never throws: a failure is in the result and in the audit log.</summary>
+        public void RunAutomaticBackupCheck()
+        {
+            if (AutomaticBackup != null) LastAutomaticBackup = AutomaticBackup();
+        }
+
         // ---- locking after inactivity ----------------------------------------------------------------
 
         /// <summary>The session locks after this long without keyboard or mouse input.</summary>
@@ -155,6 +179,8 @@ namespace StudentAttendanceSystem.Forms
             _notifications = pages.Notifications;
             _dispatchTimer = new System.Windows.Forms.Timer { Interval = (int)BackgroundDispatchInterval.TotalMilliseconds };
             _dispatchTimer.Tick += (s, e) => RunBackgroundDispatch();
+            _backupTimer = new System.Windows.Forms.Timer { Interval = (int)AutomaticBackupCheckInterval.TotalMilliseconds };
+            _backupTimer.Tick += (s, e) => RunAutomaticBackupCheck();
             _idleTimer = new System.Windows.Forms.Timer { Interval = (int)IdleCheckInterval.TotalMilliseconds };
             _idleTimer.Tick += (s, e) => CheckIdle();
             IdleTime = () =>
@@ -402,6 +428,7 @@ namespace StudentAttendanceSystem.Forms
             _dispatchTimer.Start();
             _activeSinceUtc = DateTime.UtcNow;
             _idleTimer.Start();
+            _backupTimer.Start();
         }
 
         /// <summary>
@@ -538,6 +565,7 @@ namespace StudentAttendanceSystem.Forms
                 _tips.Dispose();
                 _dispatchTimer.Dispose();
                 _idleTimer.Dispose();
+                _backupTimer.Dispose();
             }
             base.Dispose(disposing);
         }

@@ -169,7 +169,7 @@ namespace StudentAttendanceSystem.Forms
                 return;
 
             FolderLabel.Text = L.F("Backup folder: {0}", listing.Folder) + "\n" +
-                               L.F("An automatic backup is made at start-up once a day; the newest {0} are kept. Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.",
+                               L.F("An automatic backup is made once a day, at start-up or while the application is open; the newest {0} are kept. Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.",
                                    BackupService.AutomaticBackupsKept);
             UnusableLabel.Text = listing.Unusable.Count == 0 ? "" :
                 L.Plural(listing.Unusable.Count, "{0} file in the folder can not be restored:", "{0} files in the folder can not be restored:") + " " +
