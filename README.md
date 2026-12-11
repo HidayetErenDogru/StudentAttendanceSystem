@@ -13,7 +13,7 @@
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4">
   <img alt="WinForms" src="https://img.shields.io/badge/UI-WinForms-0078D4">
   <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-003B57">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-661%20passing-2EA44F">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-695%20passing-2EA44F">
   <img alt="Line coverage" src="https://img.shields.io/badge/line%20coverage-88%25-2EA44F">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
 </p>
@@ -56,7 +56,7 @@ tested application while keeping its original purpose, business rules and databa
   through constructors, enforced by architecture tests;
 - a versioned database schema with automatic, backed-up upgrades of existing databases;
 - user accounts with roles, an encrypted database, backups and a tamper-evident audit log;
-- 661 automated tests running against temporary databases, including UI tests of the real window;
+- 695 automated tests running against temporary databases, including UI tests of the real window;
 - a modern single-window interface in English, Turkish and Dutch, with a dashboard, light and
   dark themes and high-DPI support;
 - continuous integration with GitHub Actions and a packaged Windows release.
@@ -353,7 +353,8 @@ erDiagram
 1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
 2. Download `StudentAttendanceSystem-<version>-win-x64.zip` from the *Releases* page and
    extract it to a folder you can write to.
-. On the first start, create the first administrator account and keep the one-time recovery
+3. Start `StudentAttendanceSystem.exe`.
+4. On the first start, create the first administrator account and keep the one-time recovery
    code it shows. After signing in, the database recovery key is shown: store it away from the
    computer (see *Using the application*).
 
@@ -426,23 +427,23 @@ dotnet test StudentAttendanceSystem.sln --collect "Code Coverage;Format=cobertur
 
 | | Result |
 |---|---|
-| Tests | **661 passed**, 0 failed, 0 skipped |
+| Tests | **695 passed**, 0 failed, 0 skipped |
 | Build | 0 errors, 0 warnings (`-warnaserror` in CI) |
-| Line coverage | **88.2 %** of the application (Debug build) |
-| Branch coverage | **75.5 %** (Debug build) |
+| Line coverage | **88.3 %** of the application (Debug build) |
+| Branch coverage | **75.7 %** (Debug build) |
 
 Line / branch coverage per layer (Debug build):
 
 | Layer | Lines | Branches |
 |---|---|---|
 | Models | 100 % | 85.7 % |
-| Repositories | 99.1 % | 93.0 % |
-| Services | 97.6 % | 87.1 % |
-| Data | 97.1 % | 86.2 % |
+| Repositories | 99.2 % | 92.6 % |
+| Services | 97.4 % | 87.2 % |
+| Data | 97.3 % | 86.4 % |
 | Localization | 97.1 % | 86.0 % |
 | Reports | 96.5 % | 95.6 % |
-| Forms (UI) | 81.4 % | 65.5 % |
-| `Program.cs` (start-up, error windows) | 28.6 % | – |
+| Forms (UI) | 81.8 % | 65.9 % |
+| `Program.cs` (start-up, error windows) | 30.7 % | – |
 
 What the tests cover:
 
@@ -451,12 +452,14 @@ What the tests cover:
 | Architecture rules (layer dependencies, no SQL in forms) | `ArchitectureTests` |
 | Repositories and SQL constraints | `StudentRepositoryTests`, `CourseRepositoryTests`, `AttendanceRepositoryTests`, `AttendanceUpsertTests`, `EnrollmentTests`, `HistoryTests`, `ForeignKeyAndDeleteTests` |
 | Schema, migrations, legacy databases | `DatabaseTests`, `DatabaseIntegrityTests`, `SchemaMigratorTests`, `OrphanCleanupMigrationTests`, `CompatibilityTests`, `DbDateTests` |
-| Accounts, roles and permissions | `AuthServiceTests`, `PasswordHasherTests`, `UserServiceTests`, `AuthorizationTests`, `AccountFormTests`, `RoleUiTests`, `SecurityTests` |
+| Accounts, roles and permissions | `AuthServiceTests`, `PasswordHasherTests`, `UserServiceTests`, `AuthorizationTests`, `AccountFormTests`, `RoleUiTests`, `SecurityTests`, `SessionLockTests` |
 | Audit log | `AuditLogTests`, `AuditLogPageTests` |
-| Encryption, recovery key, backup and restore | `DatabaseEncryptionTests`, `DatabaseSecurityTests`, `BackupTests` |
+| Encryption, recovery key, backup and restore | `DatabaseEncryptionTests`, `DatabaseSecurityTests`, `BackupTests`, `SecretClipboardTests` |
 | Business rules, notifications and the outbox | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `OutboxTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
 | Reports (Excel, PDF, CSV) | `ReportTests` |
 | Languages (catalogs, formats, every page in Turkish and Dutch, switching) | `LocalizationTests` |
+| Start-up and data folder | `DataFolderTests` |
+| Package vulnerability check and Dependabot settings | `DependencySecurityTests` |
 | Regressions of fixed defects | `RegressionTests` |
 | User interface (real window, layout at minimum size, themes, texts, tables) | `FormSmokeTests` |
 
