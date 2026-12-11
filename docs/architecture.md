@@ -56,6 +56,7 @@ flowchart TB
 | **Repositories** | SQL queries behind interfaces; one class per aggregate. | Data, Models |
 | **Data** | Connection string, encryption and its key (DPAPI key file, recovery key), backups and restore, schema creation, versioned migrations, demo data. | Microsoft.Data.Sqlite (SQLite3 Multiple Ciphers) |
 | **Models** | Plain records shared by all layers. | – |
+| **Localization** | `L`: the interface language, translation of English texts from embedded catalogs, and the date, number and percentage formats of the language. | – (usable from every layer) |
 
 `Program.CreateMainForm` is the composition root: it creates the repositories, services and
 pages and passes them in through constructors (no service locator, no static state in the
@@ -196,3 +197,29 @@ The database file is encrypted independently of the schema version (see [SECURIT
   table/flow panels instead of fixed coordinates.
 - Pages ask before leaving with unsaved changes; destructive actions ask for confirmation
   with *Cancel* as the default answer; success messages appear inline instead of pop-ups.
+
+## Languages
+
+The interface is available in English, Turkish and Dutch (`Localization/L.cs`).
+
+- **The English text is the key.** Code writes `L.T("Save attendance")`, `L.F("{0} students", n)` or
+  `L.Plural(n, "{0} entry", "{0} entries")`. The Turkish and Dutch catalogs (`tr.json`, `nl.json`)
+  are embedded in the program and map each English text to its translation. A missing text is
+  shown in English and recorded in `L.Missing`, which the layout tests check stays empty.
+  A word that means different things in different places has a context:
+  `L.T("Failed", "course result")` ("Kaldı") is not the "Failed" of a message ("Başarısız").
+- **Only what is shown is translated.** Attendance statuses, audit actions and audit details are
+  stored in English, and the grids, filters and reports translate them when they show them
+  (`StatusColors.Display`, combo boxes hold a `Choice(value, text)`), so one database works in
+  every language and filters compare values, not texts.
+- **Formats follow the language** (`L.Culture`, `L.Date`, `L.Percent`: `%83,3` in Turkish,
+  `83,3%` in Dutch). The process culture is not changed. CSV files keep one format in every
+  language; ISO dates (`yyyy-MM-dd`) are used in tables and file names.
+- **Choosing the language:** the first start follows the language Windows was installed in
+  (English when it is neither Turkish nor Dutch); the choice is saved in `preferences.json`. The sign-in window
+  has a language list, and the globe button in the menu rebuilds the main window in the new
+  language on the same page without signing out (not while a page has unsaved changes).
+- **Tests** (`LocalizationTests`) find every `L.T` / `L.F` / `L.Plural` text in the source and fail
+  when a catalog misses one, has one that is no longer used, or drops a `{0}` placeholder; they
+  open every page in Turkish and Dutch at the minimum window size and check that nothing is cut
+  off and nothing is left untranslated.

@@ -117,6 +117,9 @@ tested application while keeping its original purpose, business rules and databa
 
 **Interface**
 - Left navigation menu, `Ctrl+1` … `Ctrl+9` and `Ctrl+0` to switch pages (the pages of the user's role; the first ten items)
+- **English, Turkish and Dutch**: the language follows the Windows language on first start and can be changed on
+  the sign-in window or with the globe button in the menu (the user stays signed in); dates,
+  numbers and percentages follow the chosen language, and reports are exported in it
 - Light and dark theme (follows Windows on first start, then remembered)
 - Per-monitor high-DPI support and layouts that adapt to the window size
 - Friendly error, success and confirmation messages; *Cancel* is the default for destructive actions
@@ -180,6 +183,9 @@ flowchart TB
 - `Program.CreateMainForm` is the single composition root; the UI tests start the
   application through it with a temporary database.
 - Saving a lesson is one transaction; notifications are planned from the saved changes.
+- Texts are translated with `L.T("English text")` from embedded JSON catalogs. Only what is shown
+  is translated: stored values (statuses, audit entries) stay English, so a database works in
+  every language.
 
 See **[docs/architecture.md](docs/architecture.md)** for the detailed layer diagram, the
 attendance-saving sequence diagram, schema versions and business rules.
@@ -293,7 +299,7 @@ dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
 ## Using the application
 
 - **Data location:** the database is created as `Data\attendance.db` next to the program, with
-  its key file `Data\attendance.db.key` and the theme choice `Data\preferences.json`. Close the
+  its key file `Data\attendance.db.key` and the theme and language choice `Data\preferences.json`. Close the
   program and delete the `Data` folder to start again with the demo data.
 - **Backups:** `Data\Backups`, see the *Backup* page. Copy them to another drive regularly.
 - **Recovery key:** after the first sign-in, an administrator is shown the database recovery
@@ -370,6 +376,7 @@ src/StudentAttendanceSystem/
 ├── Forms/                main window, pages, themed controls, charts, dialogs, logo
 ├── Services/             use cases and business rules
 ├── Reports/              Excel, PDF and CSV report writers
+├── Localization/         L (translation, formats) and the Turkish and Dutch catalogs
 ├── Repositories/         repository interfaces and SQLite / JSON implementations
 ├── Models/               plain data records
 ├── Data/                 connection, schema, migrations, demo data
@@ -397,8 +404,11 @@ docs/                     architecture, release notes, screenshots, logo
   computer itself can open the database. The recovery key can not be changed in the application.
 - **Windows only.** WinForms runs on Windows 10 / 11; the release needs the .NET 10 Desktop
   Runtime (a self-contained package is possible but not provided).
-- **English interface.** Texts and date formats are English on every Windows language;
-  there is no translation support yet.
+- **Three languages, translated by hand.** English, Turkish and Dutch; a text that is not in a
+  catalog is shown in English. Technical error details (shown under *Details*) stay English. An SMS
+  or alert is written in the language in use when the attendance is saved, and is not translated
+  later. Dates in tables, reports and file names stay `yyyy-MM-dd`, and CSV files keep one
+  format in every language (`83.3%`), so they can be read by other programs.
 - **Date pickers in the dark theme** keep the light Windows style, because the native
   control cannot be recoloured.
 - **The release is not code-signed**, so SmartScreen may warn on first start.
