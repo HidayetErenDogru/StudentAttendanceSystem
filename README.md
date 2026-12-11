@@ -1,0 +1,356 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="Student Attendance Management System logo" width="96" height="96">
+</p>
+
+<h1 align="center">Student Attendance Management System</h1>
+
+<p align="center">
+  A Windows desktop application for recording course attendance, enforcing an absence limit
+  and notifying students and instructors – built with C#, .NET 10, WinForms and SQLite.
+</p>
+
+<p align="center">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4">
+  <img alt="WinForms" src="https://img.shields.io/badge/UI-WinForms-0078D4">
+  <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-003B57">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-311%20passing-2EA44F">
+  <img alt="Line coverage" src="https://img.shields.io/badge/line%20coverage-80%25-2EA44F">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/light-1-dashboard.png" alt="Dashboard in the light theme" width="900">
+</p>
+
+> [!IMPORTANT]
+> **SMS sending is simulated.** The application never sends real SMS or any other message.
+> Notification texts are shown in the application and stored in a local log only.
+
+---
+
+## Contents
+
+- [About the project](#about-the-project)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Technology](#technology)
+- [Architecture](#architecture)
+- [Database](#database)
+- [Getting started](#getting-started)
+- [Using the application](#using-the-application)
+- [Testing](#testing)
+- [Continuous integration and releases](#continuous-integration-and-releases)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+- [Privacy](#privacy)
+- [License](#license)
+
+## About the project
+
+The application started as a university capstone project: a small WinForms program that
+records which students attended a lesson and warns students who are close to failing a
+course because of absences. It was then rebuilt step by step into a maintainable,
+tested application while keeping its original purpose, business rules and database:
+
+- a layered architecture (Forms → Services → Repositories → Data) with dependency injection
+  through constructors, enforced by architecture tests;
+- a versioned database schema with automatic, backed-up upgrades of existing databases;
+- 311 automated tests running against temporary databases, including UI tests of the real window;
+- a modern single-window interface with a dashboard, light and dark themes and high-DPI support;
+- continuous integration with GitHub Actions and a packaged Windows release.
+
+## Features
+
+**Dashboard**
+- Totals computed from the database: students, courses, attendance rate, absences,
+  students at risk, failed students, simulated SMS messages and instructor alerts
+- Weekly attendance-rate chart and weekly absence chart (last 8 weeks, hover for details)
+- Per-course attendance bars, students needing attention and the most recent lessons
+
+**Students and courses**
+- Add, edit and delete with inline validation (required fields, unique student number)
+- Search by number, name, department, phone or code (case- and accent-insensitive, Turkish letters included) and
+  filter by department or instructor
+- Deleting asks for confirmation and states how many attendance records are affected
+
+**Enrollments**
+- Choose which students take each course; only enrolled students appear on its attendance sheet
+- Enroll or remove all shown students at once, with an unsaved-changes guard
+
+**Taking attendance**
+- Pick a course and a date; every student starts as *Present*
+- Mark *Absent* / *Excused* with buttons, by clicking the status, or with the keyboard (`P`, `A`, `E`, `Space`)
+- Saving shows **one summary window** with every notification of the lesson
+  (instead of one message box per student)
+
+**Absence rule and notifications**
+- A student may miss **3** lessons per course; the 4th absence means failing the course.
+  Excused absences do not count.
+- After each new absence the student receives an SMS with the number of absences left,
+  a final warning, or a failure notice *(simulated)*
+- When **3 or more** students miss the same lesson, the instructor receives an alert *(simulated)*
+- A notification log guarantees at most one SMS per student and one alert per lesson,
+  even if a status is changed back and forth
+
+**Attendance history**
+- Every saved lesson of a course, filterable by date range, status and student
+
+**Interface**
+- Left navigation menu, `Ctrl+1` … `Ctrl+6` to switch pages
+- Light and dark theme (follows Windows on first start, then remembered)
+- Per-monitor high-DPI support and layouts that adapt to the window size
+- Friendly error, success and confirmation messages; *Cancel* is the default for destructive actions
+
+## Screenshots
+
+| Light theme | Dark theme |
+|---|---|
+| ![Dashboard, light](docs/screenshots/light-1-dashboard.png) | ![Dashboard, dark](docs/screenshots/dark-1-dashboard.png) |
+| ![Students, light](docs/screenshots/light-2-students.png) | ![Students, dark](docs/screenshots/dark-2-students.png) |
+| ![Courses, light](docs/screenshots/light-3-courses.png) | ![Courses, dark](docs/screenshots/dark-3-courses.png) |
+| ![Enrollments, light](docs/screenshots/light-4-enrollments.png) | ![Enrollments, dark](docs/screenshots/dark-4-enrollments.png) |
+| ![Take attendance, light](docs/screenshots/light-5-attendance.png) | ![Take attendance, dark](docs/screenshots/dark-5-attendance.png) |
+| ![Attendance history, light](docs/screenshots/light-6-history.png) | ![Attendance history, dark](docs/screenshots/dark-6-history.png) |
+
+<details>
+<summary>Dialogs, validation and small windows</summary>
+
+| | |
+|---|---|
+| ![Notification summary after saving](docs/screenshots/light-summary.png) | ![Notification summary, dark](docs/screenshots/dark-summary.png) |
+| ![Delete confirmation](docs/screenshots/dark-confirm.png) | ![Inline validation](docs/screenshots/light-validation.png) |
+| ![Dashboard at the minimum window size](docs/screenshots/small-dashboard.png) | ![Students at the minimum window size](docs/screenshots/small-students.png) |
+
+</details>
+
+All screenshots were taken from the real application at 150 % display scaling with a
+temporary database containing the fictional demo data.
+
+## Technology
+
+| Area | Choice |
+|---|---|
+| Language / runtime | C# 14, .NET 10 (LTS), nullable reference types enabled |
+| User interface | Windows Forms with custom themed controls (no third-party UI library) |
+| Database | SQLite via `System.Data.SQLite.Core` 1.0.119 |
+| Charts, icons, logo | Drawn with GDI+ and the Windows icon font – no chart package |
+| Tests | xUnit 2.9, Microsoft.NET.Test.Sdk, built-in Microsoft code coverage |
+| CI / CD | GitHub Actions on `windows-latest` |
+
+The application uses exactly one runtime NuGet package (`System.Data.SQLite.Core`).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    Forms["Forms<br/>pages, themed controls, dialogs"] --> Services["Services<br/>use cases, business rules"]
+    Services --> Repositories["Repository interfaces"]
+    Impl["SQLite / JSON repositories"] -. implement .-> Repositories
+    Impl --> Data["Data<br/>schema, migrations"] --> DB[("SQLite")]
+    Services -. INotificationSender .-> Sim["Simulated SMS sender"]
+```
+
+- **Forms** contain no SQL and no business rules; **Services** contain the rules and depend
+  only on repository interfaces; **Repositories** contain all SQL. The dependency direction
+  is checked by automated architecture tests.
+- `Program.CreateMainForm` is the single composition root; the UI tests start the
+  application through it with a temporary database.
+- Saving a lesson is one transaction; notifications are planned from the saved changes.
+
+See **[docs/architecture.md](docs/architecture.md)** for the detailed layer diagram, the
+attendance-saving sequence diagram, schema versions and business rules.
+
+## Database
+
+```mermaid
+erDiagram
+    Students ||--o{ Enrollments : "is enrolled in"
+    Courses  ||--o{ Enrollments : "has"
+    Students ||--o{ Attendance : "has"
+    Courses  ||--o{ Attendance : "records"
+    Courses  ||--o{ Notifications : "for lesson of"
+    Students |o--o{ Notifications : "receives SMS"
+
+    Students {
+        INTEGER StudentID PK
+        TEXT StudentNumber UK
+        TEXT FullName
+        TEXT Department
+        TEXT ClassLevel
+        TEXT PhoneNumber
+    }
+    Courses {
+        INTEGER CourseID PK
+        TEXT CourseCode
+        TEXT CourseName
+        TEXT InstructorName
+    }
+    Enrollments {
+        INTEGER CourseID PK, FK
+        INTEGER StudentID PK, FK
+    }
+    Attendance {
+        INTEGER AttendanceID PK
+        INTEGER StudentID FK
+        INTEGER CourseID FK
+        TEXT AttendanceDate
+        TEXT Status
+        TEXT Notes
+    }
+    Notifications {
+        INTEGER NotificationID PK
+        TEXT Kind
+        INTEGER CourseID FK
+        TEXT AttendanceDate
+        INTEGER StudentID FK
+        TEXT SentAt
+    }
+```
+
+- One status per student, course and day: `UNIQUE(StudentID, CourseID, AttendanceDate)`.
+- Foreign keys are enforced; deletes remove dependent rows in one transaction.
+- The schema version is kept in `PRAGMA user_version`. Older databases are upgraded
+  automatically at start-up, **after a backup copy** (`attendance.db.v{n}-{timestamp}.bak`)
+  is written next to the database.
+
+## Getting started
+
+### Run the release build
+
+1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
+2. Download `StudentAttendanceSystem-<version>-win-x64.zip` from the *Releases* page and
+   extract it to a folder you can write to.
+3. Start `StudentAttendanceSystem.exe`.
+
+The build is not code-signed, so Windows SmartScreen may ask for confirmation.
+
+### Build from source
+
+Requirements: Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+(Visual Studio 2026 or later works as well – open `StudentAttendanceSystem.sln`).
+
+```powershell
+git clone <repository-url>
+cd StudentAttendanceSystem
+dotnet build StudentAttendanceSystem.sln --configuration Release
+dotnet run --project src/StudentAttendanceSystem --configuration Release
+```
+
+Create the same package as the release workflow:
+
+```powershell
+dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
+  --configuration Release --runtime win-x64 --self-contained false `
+  -p:DebugType=None -p:ContinuousIntegrationBuild=true `
+  --output publish/StudentAttendanceSystem
+```
+
+## Using the application
+
+- **Data location:** the database is created as `Data\attendance.db` next to the program,
+  the theme choice as `Data\preferences.json`. Close the program and delete the `Data`
+  folder to start again with the demo data.
+- **Demo data:** a new database contains 10 students and 4 courses. All names and phone
+  numbers are fictional (phone numbers use the `0555 000 00xx` range).
+- **Keyboard:** `Ctrl+1` … `Ctrl+6` pages · on *Take Attendance* `P` / `A` / `E` mark the
+  selected students, `Space` cycles the status · `Esc` closes dialogs.
+
+## Testing
+
+```powershell
+dotnet test StudentAttendanceSystem.sln
+```
+
+Every test creates its own temporary SQLite database in `%TEMP%\StudentAttendanceSystem.Tests`
+and deletes it afterwards; the real database is never used. UI tests open the real main
+window off-screen and answer dialogs with a test double.
+
+With code coverage (Cobertura XML in `TestResults`):
+
+```powershell
+dotnet test StudentAttendanceSystem.sln --collect "Code Coverage;Format=cobertura" --results-directory TestResults
+```
+
+### Results (version 1.0.0)
+
+| | Result |
+|---|---|
+| Tests | **311 passed**, 0 failed, 0 skipped |
+| Build | 0 errors, 0 warnings (`-warnaserror` in CI) |
+| Line coverage | **80.1 %** (Debug) · 81.5 % (Release, as reported by CI) |
+| Branch coverage | **62.4 %** (Debug) · 62.5 % (Release) |
+
+Line / branch coverage per layer (Debug build):
+
+| Layer | Lines | Branches |
+|---|---|---|
+| Models | 100 % | 100 % |
+| Repositories | 100 % | 85.8 % |
+| Data | 97.6 % | 89.1 % |
+| Services | 97.4 % | 89.9 % |
+| Forms (UI) | 73.7 % | 55.4 % |
+
+What the tests cover:
+
+| Area | Test files |
+|---|---|
+| Architecture rules (layer dependencies, no SQL in forms) | `ArchitectureTests` |
+| Repositories and SQL constraints | `StudentRepositoryTests`, `CourseRepositoryTests`, `AttendanceRepositoryTests`, `AttendanceUpsertTests`, `EnrollmentTests`, `HistoryTests`, `ForeignKeyAndDeleteTests` |
+| Schema, migrations, backups, legacy databases | `DatabaseTests`, `DatabaseIntegrityTests`, `SchemaMigratorTests`, `OrphanCleanupMigrationTests`, `CompatibilityTests`, `DbDateTests` |
+| Business rules and notifications | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
+| Regressions of fixed defects | `RegressionTests` |
+| User interface (real window, layout at minimum size, themes, texts) | `FormSmokeTests` |
+
+## Continuous integration and releases
+
+- **[Build and test](.github/workflows/ci.yml)** runs on every push to `main`, every pull
+  request and on demand: restore, Release build with warnings as errors, all tests with
+  coverage, a test and coverage summary on the run page, and the Windows build as a
+  downloadable artifact.
+- **[Release](.github/workflows/release.yml)** runs when a tag such as `v1.0.0` is pushed:
+  it builds and tests, packages `StudentAttendanceSystem-<version>-win-x64.zip` with a
+  SHA-256 checksum and creates a **draft** GitHub release for review.
+
+## Project structure
+
+```
+StudentAttendanceSystem.sln
+src/StudentAttendanceSystem/
+├── Program.cs            entry point and composition root
+├── Forms/                main window, pages, themed controls, charts, dialogs, logo
+├── Services/             use cases and business rules
+├── Repositories/         repository interfaces and SQLite / JSON implementations
+├── Models/               plain data records
+├── Data/                 connection, schema, migrations, demo data
+└── Resources/app.ico     application icon
+tests/StudentAttendanceSystem.Tests/   xUnit tests (temporary databases, UI tests)
+docs/                     architecture, release notes, screenshots, logo
+.github/workflows/        CI and release pipelines
+```
+
+## Known limitations
+
+- **SMS and instructor alerts are simulated.** There is no SMS gateway; integrating one
+  would mean implementing `INotificationSender`.
+- **Single user, local database.** The SQLite file lives next to the program; there is no
+  login, no user roles and no network or multi-user access.
+- **Windows only.** WinForms runs on Windows 10 / 11; the release needs the .NET 10 Desktop
+  Runtime (a self-contained package is possible but not provided).
+- **English interface.** Texts and date formats are English on every Windows language;
+  there is no translation support yet.
+- **Date pickers in the dark theme** keep the light Windows style, because the native
+  control cannot be recoloured.
+- **The release is not code-signed**, so SmartScreen may warn on first start.
+- High-DPI layout was verified at 150 % scaling (automated layout tests and a visual test of
+  every page); CI runs the automated tests at 100 %. Other scaling factors were not checked by hand.
+
+## Privacy
+
+- All data stays on the local computer; the application makes no network connections.
+- The repository contains **no real personal data**: demo students, instructors and phone
+  numbers are fictional, and database files (`*.db`, backups) are excluded by `.gitignore`.
+- Release binaries are built without debug symbols and with normalized source paths.
+
+## License
+
+No license has been chosen yet. Until a license file is added, all rights are reserved.
