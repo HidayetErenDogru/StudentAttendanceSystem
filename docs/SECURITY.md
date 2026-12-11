@@ -52,7 +52,10 @@ same way. Both events are written to the audit log.
 **Recovery key.** After signing in, an administrator is shown the recovery key until one
 confirms that it is stored ("Remind me later" is possible); it can be shown again from the
 *Backup* page. Every display is recorded in the audit log, the key itself never is.
-Instructors can not see it.
+Instructors can not see it. The *Copy* button (and Ctrl+C in the key box) marks the copy so that
+Windows keeps it out of the clipboard history (Win+V) and does not sync it to other devices,
+and clears the clipboard after 60 seconds unless something else was copied meanwhile; recovery
+codes and temporary passwords are copied the same way.
 
 **Another computer.** DPAPI ties the key file to this computer. When the database is moved to
 another computer, Windows is reinstalled or the key file is lost, the application starts with
@@ -78,7 +81,9 @@ database: the application refuses to open the file instead.
    before (older backups elsewhere, and file contents that SSDs or the file system may keep in
    freed sectors).
 5. **Files that are not the database.** `preferences.json` (theme only) is not encrypted, and
-   anything copied out of the program (screenshots, the clipboard) is outside its control.
+   anything copied out of the program (screenshots, text pasted elsewhere) is outside its control.
+   Secrets are copied privately (see *Recovery key*), but a program running on the computer can
+   still read the clipboard while they are on it.
 
 ## Backup and restore
 

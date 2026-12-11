@@ -40,6 +40,19 @@ public class SecurityTests
         Assert.Empty(offenders);
     }
 
+    // Regression (audit O1): Clipboard.SetText put the recovery key into the clipboard history.
+    [Fact]
+    public void Only_the_secret_clipboard_writes_to_the_clipboard()
+    {
+        var writes = new Regex(@"\bClipboard\.Set\w*\(");
+        var offenders = AppSources()
+            .Where(f => f.File != Path.Combine("Forms", "SecretClipboard.cs") && writes.IsMatch(f.Code))
+            .Select(f => f.File)
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
     [Fact]
     public void Accounts_are_created_only_by_first_run_setup_and_user_management()
     {

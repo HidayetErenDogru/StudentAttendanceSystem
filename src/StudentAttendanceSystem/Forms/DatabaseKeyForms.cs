@@ -31,18 +31,19 @@ namespace StudentAttendanceSystem.Forms
                 AccessibleName = L.T("Recovery key")
             };
             AddControl(KeyBox);
+            SecretClipboard.Protect(KeyBox, () => recoveryKey);
 
             Stored = new CheckBox { Text = L.T("I have stored the recovery key in a safe place"), AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
             AddControl(Stored);
 
-            var copy = new AppButton(L.T("Copy"), ButtonKind.Secondary);
-            copy.Click += (s, e) => Clipboard.SetText(recoveryKey);
+            CopyButton = new AppButton(L.T("Copy"), ButtonKind.Secondary);
+            CopyButton.Click += (s, e) => SecretClipboard.Current.Copy(recoveryKey);
             ContinueButton = new AppButton(L.T("Continue"), ButtonKind.Primary) { Enabled = false };
             ContinueButton.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
             LaterButton = new AppButton(firstTime ? L.T("Remind me later") : L.T("Close"), ButtonKind.Secondary);
             LaterButton.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             Stored.CheckedChanged += (s, e) => ContinueButton.Enabled = Stored.Checked;
-            AddButtons(ContinueButton, copy, LaterButton);
+            AddButtons(ContinueButton, CopyButton, LaterButton);
             CancelButton = LaterButton;
             ActiveControl = Stored;
         }
@@ -51,6 +52,9 @@ namespace StudentAttendanceSystem.Forms
         public CheckBox Stored { get; }
         public AppButton ContinueButton { get; }
         public AppButton LaterButton { get; }
+
+        /// <summary>Copies the recovery key, kept out of the clipboard history (see <see cref="SecretClipboard"/>).</summary>
+        public AppButton CopyButton { get; }
 
         /// <summary>Six groups on the first line, five on the second.</summary>
         private static string TwoLines(string key)

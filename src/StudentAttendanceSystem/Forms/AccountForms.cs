@@ -403,16 +403,17 @@ namespace StudentAttendanceSystem.Forms
                 AccessibleName = codeName
             };
             AddControl(CodeBox);
+            SecretClipboard.Protect(CodeBox, () => code);
 
             Stored = new CheckBox { Text = confirmText, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
             AddControl(Stored);
 
-            var copy = new AppButton(L.T("Copy"), ButtonKind.Secondary);
-            copy.Click += (s, e) => Clipboard.SetText(CodeBox.Text);
+            CopyButton = new AppButton(L.T("Copy"), ButtonKind.Secondary);
+            CopyButton.Click += (s, e) => SecretClipboard.Current.Copy(code);
             ContinueButton = new AppButton(L.T("Continue"), ButtonKind.Primary) { Enabled = false };
             ContinueButton.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
             Stored.CheckedChanged += (s, e) => ContinueButton.Enabled = Stored.Checked;
-            AddButtons(ContinueButton, copy);
+            AddButtons(ContinueButton, CopyButton);
             ActiveControl = Stored;
         }
 
@@ -421,6 +422,9 @@ namespace StudentAttendanceSystem.Forms
         public TextBox CodeBox { get; }
         public CheckBox Stored { get; }
         public AppButton ContinueButton { get; }
+
+        /// <summary>Copies the code, kept out of the clipboard history (see <see cref="SecretClipboard"/>).</summary>
+        public AppButton CopyButton { get; }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
