@@ -10,6 +10,10 @@ with an SQLite database file; every statement below should be read with that in 
   written in the source code; the first administrator is created on first start.
 - Five failed attempts lock an account for 15 minutes. Unknown user names take as long to reject
   as wrong passwords, and inactive accounts get the same message, so neither can be probed.
+  A locked account takes as long to answer too. Its message does say that the account is locked
+  (so its owner knows why signing in fails), which tells that the user name exists; and anyone
+  who knows a user name can lock that account for 15 minutes. Both are accepted for a local
+  application, where trying names already requires sitting at the computer.
 - After 15 minutes without keyboard or mouse input the session locks: the pages and the menu are
   hidden, every service refuses until the user enters their password again, and wrong passwords
   count towards the same lockout. Signing out from the lock window discards unsaved changes,

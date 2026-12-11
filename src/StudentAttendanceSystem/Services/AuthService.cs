@@ -139,6 +139,7 @@ namespace StudentAttendanceSystem.Services
 
             if (LockedMessage(user) is string locked)
             {
+                _hasher.VerifyDummy(password);      // as long as a real check, so a locked account is not told apart by its speed
                 Log(user, AuditAction.SignIn, AuditOutcome.Failure, "Account locked");
                 return SignInResult.Failed(locked);
             }
@@ -286,6 +287,7 @@ namespace StudentAttendanceSystem.Services
 
             if (LockedMessage(user) is string locked)
             {
+                _hasher.VerifyDummy(code);
                 Log(user, AuditAction.PasswordRecovered, AuditOutcome.Failure, "Account locked");
                 return new(ServiceResult.Invalid([locked]), null);
             }

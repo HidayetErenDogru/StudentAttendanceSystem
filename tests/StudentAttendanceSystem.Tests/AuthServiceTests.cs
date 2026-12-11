@@ -296,6 +296,42 @@ public class AuthServiceTests : IDisposable
         Assert.Equal(UserRole.Instructor, result.Session!.Role);
     }
 
+    /// <summary>
+    /// Regression (audit D4): a locked account was answered before any password was hashed, much
+    /// faster than an unknown user name (which runs a dummy check), so its existence could be told
+    /// by the response time. Both now spend the time of a password check. (The lockout message
+    /// itself still tells that the account exists; see docs/SECURITY.md.)
+    /// </summary>
+    [Fact]
+    public void A_locked_account_takes_as_long_to_answer_as_an_unknown_user_name()
+    {
+        var user = TestAuth.AddUser("timed.user", TestAuth.NewPassword());
+        new UserRepository().SetRecoveryCodeHash(user.UserID, TestAuth.FastHasher().Hash("AAAAA-BBBBB-CCCCC-DDDDD"));
+        for (int i = 0; i < AuthService.MaxFailedAttempts; i++) _auth.SignIn("timed.user", "wrong " + i);
+        var slow = TestAuth.CreateService(_clock, new PasswordHasher(100_000));     // a check takes tens of milliseconds
+        Assert.StartsWith("Too many failed attempts", slow.SignIn("timed.user", "anything").Error);
+
+        static TimeSpan Median(Action action)
+        {
+            var times = new List<TimeSpan>();
+            for (int i = 0; i < 3; i++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                action();
+                times.Add(watch.Elapsed);
+            }
+            return times.Order().ElementAt(1);
+        }
+
+        var unknown = Median(() => slow.SignIn("nobody.here", "anything"));
+        var locked = Median(() => slow.SignIn("timed.user", "anything"));
+        Assert.True(locked >= unknown / 2, $"sign-in: locked {locked.TotalMilliseconds:0} ms, unknown {unknown.TotalMilliseconds:0} ms");
+
+        unknown = Median(() => slow.ResetPasswordWithRecoveryCode("nobody.here", "AAAAA-BBBBB-CCCCC-DDDDD", "x", "x"));
+        locked = Median(() => slow.ResetPasswordWithRecoveryCode("timed.user", "AAAAA-BBBBB-CCCCC-DDDDD", "x", "x"));
+        Assert.True(locked >= unknown / 2, $"recovery: locked {locked.TotalMilliseconds:0} ms, unknown {unknown.TotalMilliseconds:0} ms");
+    }
+
     // ---- password change ----------------------------------------------------------------------
 
     [Fact]
