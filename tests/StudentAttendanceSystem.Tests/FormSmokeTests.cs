@@ -682,6 +682,36 @@ public class PresentationTextTests
 public class BrandingAndChartTests
 {
     [Fact]
+    public void Tables_draw_lines_between_rows_but_not_between_columns()
+    {
+        // A status badge left anti-aliasing switched on, so the cells drawn after it got grey edges.
+        Sta.Run(() =>
+        {
+            using var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ShowInTaskbar = false, Size = new Size(500, 300) };
+            var grid = new AppGrid { StatusColumn = "Status" };
+            grid.AddText("Code", "Code", "Code");
+            grid.AddText("Name", "Name", "Name");
+            grid.AddText("Status", "Status", "Status");
+            grid.DataSource = Enumerable.Range(1, 4).Select(i => new { Code = "C" + i, Name = "Row " + i, Status = "Present" }).ToList();
+            form.Controls.Add(grid);
+            form.Show();
+            Application.DoEvents();
+
+            using var picture = new Bitmap(grid.Width, grid.Height);
+            grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+            for (int row = 0; row < 4; row++)
+            {
+                var cell = grid.GetCellDisplayRectangle(1, row, false);
+                int middle = cell.Top + cell.Height / 2;
+                int background = picture.GetPixel(cell.Left + 2, middle).ToArgb();
+                foreach (int x in new[] { cell.Left, cell.Right - 1 })
+                    Assert.True(picture.GetPixel(x, middle).ToArgb() == background, $"row {row}: a column line at x={x}");
+                Assert.NotEqual(background, picture.GetPixel(cell.Left + 2, cell.Bottom - 1).ToArgb());     // the line under the row
+            }
+        });
+    }
+
+    [Fact]
     public void Dialogs_show_the_application_icon_in_their_title_bar()
     {
         Sta.Run(() =>

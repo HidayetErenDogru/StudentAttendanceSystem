@@ -23,13 +23,23 @@ namespace StudentAttendanceSystem.Forms
 
         public static void RoundedBox(Graphics g, Rectangle r, int radius, Color fill, Color? border = null, float borderWidth = 1f)
         {
+            // The smoothing is put back afterwards: a table cell drawn after a badge would otherwise get
+            // soft edges, which showed as grey lines between the columns.
+            var smoothing = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = Rounded(r, radius);
-            using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
-            if (border is Color b)
+            try
             {
-                using var pen = new Pen(b, borderWidth);
-                g.DrawPath(pen, path);
+                using var path = Rounded(r, radius);
+                using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
+                if (border is Color b)
+                {
+                    using var pen = new Pen(b, borderWidth);
+                    g.DrawPath(pen, path);
+                }
+            }
+            finally
+            {
+                g.SmoothingMode = smoothing;
             }
         }
 
