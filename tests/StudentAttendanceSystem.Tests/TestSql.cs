@@ -15,6 +15,12 @@ public static class TestSql
             ? Database.ConnectionStringFor(path, foreignKeys: false)
             : DatabaseEncryption.ConnectionString(path, null, foreignKeys: false);
 
+    /// <summary>Removes what migration 8 added, so a new database looks like one of version 7 or older.</summary>
+    public const string UndoVersion8 = "DROP TRIGGER TR_Attendance_ValidStatus_Insert; DROP TRIGGER TR_Attendance_ValidStatus_Update;";
+
+    /// <summary>Turns a new database into one of version 6 (before the outbox).</summary>
+    public const string BackToVersion6 = UndoVersion8 + " DROP TABLE Outbox; PRAGMA user_version = 6;";
+
     /// <summary>Deletes a test database with its key file, backups and leftovers (best effort).</summary>
     public static void DeleteDatabaseFiles(string path)
     {

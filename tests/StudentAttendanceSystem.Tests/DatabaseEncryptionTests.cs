@@ -400,7 +400,7 @@ public class DatabaseEncryptionTests : IDisposable
         using (var conn = Database.GetConnection())
         {
             conn.Open();
-            new SqliteCommand("DROP TABLE Outbox; PRAGMA user_version = 6;", conn).ExecuteNonQuery();
+            new SqliteCommand(TestSql.BackToVersion6, conn).ExecuteNonQuery();
         }
 
         Database.UseDatabasePath(path);

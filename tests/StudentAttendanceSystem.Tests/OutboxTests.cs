@@ -339,7 +339,7 @@ public class OutboxTests : IDisposable
     [Fact]
     public void Upgrading_a_version_6_database_adds_the_outbox_and_keeps_the_notification_log()
     {
-        _db.Execute("DROP TABLE Outbox; PRAGMA user_version = 6;");
+        _db.Execute(TestSql.BackToVersion6);
         _db.Execute("INSERT INTO Courses (CourseCode, CourseName) VALUES ('OLD', 'Old Course');");
         _db.Execute("INSERT INTO Notifications (Kind, CourseID, AttendanceDate, StudentID, SentAt) VALUES ('InstructorAlert', (SELECT CourseID FROM Courses WHERE CourseCode = 'OLD'), '2025-01-06', NULL, '2025-01-06 10:00:00');");
 
@@ -347,7 +347,7 @@ public class OutboxTests : IDisposable
         var report = Database.InitializeDatabase(seedDemoData: false);
 
         Assert.Equal(6, report.FromVersion);
-        Assert.Equal(7, report.ToVersion);
+        Assert.Equal(Migrations.All.Count, report.ToVersion);
         Assert.Equal(1, _db.Scalar("SELECT COUNT(*) FROM Notifications;"));
         Assert.Empty(All());
     }

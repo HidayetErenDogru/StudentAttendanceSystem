@@ -178,6 +178,7 @@ migrations in order, each in its own transaction, and copies the database first
 | 5 | `Courses.InstructorUserID` – courses assigned to instructors; triggers that keep the last active administrator |
 | 6 | `AuditLog` – append-only audit log (triggers refuse UPDATE and DELETE), entries chained by SHA-256 hashes; see [SECURITY.md](SECURITY.md) |
 | 7 | `Outbox` – notification outbox: text, phone number, status, attempts, next attempt and last error of every SMS and instructor alert |
+| 8 | Triggers that accept only `Present`, `Absent` and `Excused` as attendance status (older rows are kept and counted in the upgrade report) |
 
 The database file is encrypted independently of the schema version (see [SECURITY.md](SECURITY.md#database-encryption)): a file left unencrypted by an earlier version is encrypted before any migration runs, so every backup that follows is encrypted as well.
 

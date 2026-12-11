@@ -20,7 +20,28 @@ namespace StudentAttendanceSystem.Data
             new(5, "Assign courses to instructors and protect the last administrator", V5_InstructorsAndLastAdmin),
             new(6, "Add the append-only audit log", V6_AddAuditLog),
             new(7, "Add the notification outbox", V7_AddOutbox),
+            new(8, "Accept only known attendance statuses", V8_ValidAttendanceStatus),
         };
+
+        /// <summary>
+        /// Attendance statuses were only checked by the user interface. Triggers now refuse any
+        /// other value on insert and update (a CHECK constraint would need the table to be rebuilt).
+        /// Rows saved before keep their value, so nothing is guessed; the report says how many there are.
+        /// </summary>
+        private static string? V8_ValidAttendanceStatus(SqliteConnection conn, SqliteTransaction tx)
+        {
+            // A frozen snapshot of AttendanceStatus.All, like every migration.
+            const string valid = "('Present', 'Absent', 'Excused')";
+            Execute(conn, tx, "CREATE TRIGGER TR_Attendance_ValidStatus_Insert BEFORE INSERT ON Attendance WHEN NEW.Status NOT IN " + valid +
+                              " BEGIN SELECT RAISE(ABORT, 'INVALID_ATTENDANCE_STATUS'); END;");
+            Execute(conn, tx, "CREATE TRIGGER TR_Attendance_ValidStatus_Update BEFORE UPDATE OF Status ON Attendance WHEN NEW.Status NOT IN " + valid +
+                              " BEGIN SELECT RAISE(ABORT, 'INVALID_ATTENDANCE_STATUS'); END;");
+
+            using var count = new SqliteCommand("SELECT COUNT(*) FROM Attendance WHERE Status NOT IN " + valid + ";", conn, tx);
+            long unknown = count.ScalarInt64();
+            return unknown == 0 ? null
+                : $"{unknown} attendance record(s) have a status other than Present, Absent or Excused; they are kept unchanged";
+        }
 
         /// <summary>
         /// Phase 8.6: the notification outbox. A notification is written here in the same transaction

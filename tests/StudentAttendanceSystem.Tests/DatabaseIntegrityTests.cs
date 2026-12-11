@@ -161,6 +161,10 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     [InlineData("INSERT INTO Enrollments (StudentID, CourseID) VALUES (1, 99);")]
     [InlineData("INSERT INTO Enrollments (StudentID, CourseID) VALUES (99, 1);")]
     [InlineData("INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES (1, 1, '2026-01-01', 'Present'), (1, 1, '2026-01-01', 'Absent');")]
+    [InlineData("INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES (1, 1, '2026-01-01', 'Late');")]
+    [InlineData("INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES (1, 1, '2026-01-01', 'absent');")]
+    [InlineData("INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES (1, 1, '2026-01-01', 'Present'); UPDATE Attendance SET Status = 'Late';")]
+    [InlineData("INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES (1, 1, '2026-01-01', 'Present'); INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES (1, 1, '2026-01-01', 'Late') ON CONFLICT(StudentID, CourseID, AttendanceDate) DO UPDATE SET Status = excluded.Status;")]
     public void Invalid_rows_are_rejected_by_the_database(string sql)
     {
         using var db = new TestDatabase();
@@ -168,5 +172,26 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         TestData.AddCourse("C1");
 
         Assert.Throws<SqliteException>(() => db.Execute(sql));
+    }
+
+    // Regression (audit O4): statuses were checked nowhere. Version 8 adds triggers; rows saved
+    // before keep their value (nothing is guessed) and are named in the upgrade report.
+    [Fact]
+    public void Upgrading_to_version_8_keeps_rows_with_an_unknown_status_and_reports_them()
+    {
+        using var db = new TestDatabase();
+        int student = TestData.AddStudent("1");
+        int course = TestData.AddCourse("C1");
+        db.Execute(TestSql.UndoVersion8 + " PRAGMA user_version = 7;");
+        db.Execute($"INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES ({student}, {course}, '2025-01-06', 'Late');");
+
+        var report = Database.InitializeDatabase(seedDemoData: false);
+
+        Assert.Equal(7, report.FromVersion);
+        Assert.Equal(Migrations.All.Count, report.ToVersion);
+        Assert.Equal("Late", db.ScalarText("SELECT Status FROM Attendance;"));
+        Assert.Contains(report.Notes, n => n.StartsWith("v8: ", StringComparison.Ordinal) && n.Contains("1 attendance record", StringComparison.Ordinal));
+        Assert.Throws<SqliteException>(() => db.Execute("UPDATE Attendance SET Status = 'Unknown';"));
+        db.Execute("UPDATE Attendance SET Status = 'Absent';");     // correcting it is allowed
     }
 }

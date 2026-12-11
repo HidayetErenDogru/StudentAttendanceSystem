@@ -181,6 +181,24 @@ public class AttendanceServiceTests : IDisposable
         Assert.Single(history, h => h.Status == AttendanceStatus.Absent);
     }
 
+    // Regression (audit O4): the service accepted any text as a status; it was saved and
+    // counted as neither present nor absent.
+    [Theory]
+    [InlineData("Late")]
+    [InlineData("present")]
+    [InlineData("")]
+    public void A_status_other_than_present_absent_or_excused_is_refused_and_nothing_is_saved(string status)
+    {
+        var sheet = SheetWithAbsent(_students[0]);
+        sheet.Entries[1].Status = status;
+
+        Assert.Throws<ArgumentException>(() => _service.Save(sheet));
+
+        Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM Attendance;"));
+        Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM Outbox;"));
+        Assert.Empty(_sender.Notices);
+    }
+
     // Absence rule: 3 absences are allowed, the 4th one means the student fails.
     [Theory]
     [InlineData(0, 3, false)]

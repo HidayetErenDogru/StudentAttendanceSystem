@@ -328,7 +328,8 @@ erDiagram
     }
 ```
 
-- One status per student, course and day: `UNIQUE(StudentID, CourseID, AttendanceDate)`.
+- One status per student, course and day: `UNIQUE(StudentID, CourseID, AttendanceDate)`; the status
+  must be `Present`, `Absent` or `Excused` (checked by the service and by triggers).
 - Foreign keys are enforced; deletes remove dependent rows in one transaction.
 - `Notifications` makes each notification unique per lesson; `Outbox` holds its text, phone
   number and delivery state (`Pending`, `Sending`, `Sent`, `Failed`, `Cancelled`). Sent and

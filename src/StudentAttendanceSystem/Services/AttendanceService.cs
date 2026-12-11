@@ -68,6 +68,10 @@ namespace StudentAttendanceSystem.Services
         {
             ArgumentNullException.ThrowIfNull(sheet);
             var user = _access.RequireCourse(Permission.TakeAttendance, sheet.Course.CourseID);
+            // The page only offers the three statuses; anything else is a programming error and saves nothing.
+            if (sheet.Entries.FirstOrDefault(e => e.Status != null && !AttendanceStatus.All.Contains(e.Status)) is { } invalid)
+                throw new ArgumentException(
+                    $"Unknown attendance status \"{invalid.Status}\" for student {invalid.StudentID}. Use Present, Absent or Excused.", nameof(sheet));
             if (_access.CourseScope(user) != null)
             {
                 // Instructors may only record students of the lesson: enrolled, or already on its saved sheet.
