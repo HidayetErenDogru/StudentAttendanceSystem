@@ -32,6 +32,9 @@
   <ItemGroup>
     <!-- The same icon for the window title bar and the taskbar. -->
     <EmbeddedResource Include="Resources\app.ico" LogicalName="StudentAttendanceSystem.app.ico" />
+    <!-- Translations, keyed by the English text (see Localization/L.cs). -->
+    <EmbeddedResource Include="Localization\tr.json" LogicalName="StudentAttendanceSystem.Localization.tr.json" />
+    <EmbeddedResource Include="Localization\nl.json" LogicalName="StudentAttendanceSystem.Localization.nl.json" />
   </ItemGroup>
 
   <ItemGroup>

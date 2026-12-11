@@ -2,6 +2,7 @@
 using System.IO;
 using ClosedXML.Excel;
 using StudentAttendanceSystem.Services;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Reports
 {
@@ -47,7 +48,7 @@ namespace StudentAttendanceSystem.Reports
             excelTable.Theme = XLTableTheme.TableStyleLight9;
             excelTable.ShowAutoFilter = true;
             if (table.Rows.Count == 0)
-                sheet.Cell(header + 1, 1).SetValue("No data in this period.");
+                sheet.Cell(header + 1, 1).SetValue(L.T("No data in this period."));
 
             if (table.Note != null)
                 sheet.Cell(header + Math.Max(1, table.Rows.Count) + 2, 1).SetValue(table.Note);

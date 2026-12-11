@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
@@ -16,11 +17,11 @@ namespace StudentAttendanceSystem.Forms
         public UserSummary User { get; }
         public string DisplayName => User.DisplayName;
         public string UserName => User.UserName;
-        public string Role => User.RoleText;
-        public string Status => User.StatusText;
+        public string Role => L.T(User.RoleText);
+        public string Status => L.T(User.StatusText);
         public string LastSignIn => User.LastLoginAt is DateTime t
-            ? t.ToLocalTime().ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture)
-            : "Never";
+            ? t.ToLocalTime().ToString("dd MMM yyyy HH:mm", L.Culture)
+            : L.T("Never");
     }
 
     /// <summary>One course in the assignment table of an instructor; the check box edits <see cref="Assigned"/>.</summary>
@@ -60,26 +61,26 @@ namespace StudentAttendanceSystem.Forms
         private readonly TableLayoutPanel _left;
 
         public UsersPage(UserService service, int currentUserId, IUserDialogs dialogs)
-            : base(PageKey.Users, "Users", "Create accounts for administrators and instructors, reset passwords and choose the courses of each instructor.", dialogs)
+            : base(PageKey.Users, L.T("Users"), L.T("Create accounts for administrators and instructors, reset passwords and choose the courses of each instructor."), dialogs)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
             _currentUserId = currentUserId;
 
-            NewButton = new AppButton("New user", ButtonKind.Primary, Glyphs.Add);
+            NewButton = new AppButton(L.T("New user"), ButtonKind.Primary, Glyphs.Add);
             NewButton.Click += (s, e) => StartNew();
             Actions.Controls.Add(NewButton);
 
             // ---- user list -------------------------------------------------------------------
-            Search = new InputBox("Search users", Glyphs.Search) { Width = 240, Margin = new Padding(0, 0, 12, 8) };
+            Search = new InputBox(L.T("Search users"), Glyphs.Search) { Width = 240, Margin = new Padding(0, 0, 12, 8) };
             Search.Box.TextChanged += (s, e) => ApplyFilter();
             Count = new TextLabel("", TextStyle.Muted) { Margin = new Padding(0, 9, 0, 8) };
 
-            Grid = new AppGrid { EmptyText = "No users found." };
-            Grid.AddText("DisplayName", "Full name", nameof(UserRow.DisplayName), 50, 120);
-            Grid.AddText("UserName", "User name", nameof(UserRow.UserName), 35, 100);
-            Grid.AddText("Role", "Role", nameof(UserRow.Role), fit: true);
-            Grid.AddText("Status", "Status", nameof(UserRow.Status), fit: true);
-            Grid.AddText("LastSignIn", "Last sign-in", nameof(UserRow.LastSignIn), fit: true);
+            Grid = new AppGrid { EmptyText = L.T("No users found.") };
+            Grid.AddText("DisplayName", L.T("Full name"), nameof(UserRow.DisplayName), 50, 120);
+            Grid.AddText("UserName", L.T("User name"), nameof(UserRow.UserName), 35, 100);
+            Grid.AddText("Role", L.T("Role"), nameof(UserRow.Role), fit: true);
+            Grid.AddText("Status", L.T("Status"), nameof(UserRow.Status), fit: true);
+            Grid.AddText("LastSignIn", L.T("Last sign-in"), nameof(UserRow.LastSignIn), fit: true);
             Grid.SelectionChanged += Grid_SelectionChanged;
 
             var listContent = new TableLayoutPanel { ColumnCount = 1, RowCount = 2 };
@@ -93,25 +94,25 @@ namespace StudentAttendanceSystem.Forms
 
             // ---- courses of the selected instructor ------------------------------------------
             CoursesHint = new TextLabel("", TextStyle.Muted, wrap: true) { Margin = new Padding(0, 0, 0, 8) };
-            CoursesGrid = new AppGrid { ReadOnly = false, EmptyText = "No courses yet. Add courses on the Courses page." };
+            CoursesGrid = new AppGrid { ReadOnly = false, EmptyText = L.T("No courses yet. Add courses on the Courses page.") };
             CoursesGrid.Columns.Add(new DataGridViewCheckBoxColumn
             {
                 Name = "Assigned",
-                HeaderText = "Assigned",
+                HeaderText = L.T("Assigned"),
                 DataPropertyName = nameof(AssignmentRow.Assigned),
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
-            CoursesGrid.AddText("Code", "Code", nameof(AssignmentRow.Code), fit: true).ReadOnly = true;
-            CoursesGrid.AddText("CourseName", "Course name", nameof(AssignmentRow.Name), 60, 140).ReadOnly = true;
-            CoursesGrid.AddText("OtherInstructor", "Now assigned to", nameof(AssignmentRow.OtherInstructor), 40, 110).ReadOnly = true;
+            CoursesGrid.AddText("Code", L.T("Code"), nameof(AssignmentRow.Code), fit: true).ReadOnly = true;
+            CoursesGrid.AddText("CourseName", L.T("Course name"), nameof(AssignmentRow.Name), 60, 140).ReadOnly = true;
+            CoursesGrid.AddText("OtherInstructor", L.T("Now assigned to"), nameof(AssignmentRow.OtherInstructor), 40, 110).ReadOnly = true;
             CoursesGrid.CurrentCellDirtyStateChanged += (s, e) =>
             {
                 if (CoursesGrid.IsCurrentCellDirty) CoursesGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             CoursesGrid.CellValueChanged += (s, e) => UpdateCourseState();
 
-            SaveCoursesButton = new AppButton("Save courses", ButtonKind.Secondary, Glyphs.Save) { Margin = new Padding(8, 0, 0, 8) };
+            SaveCoursesButton = new AppButton(L.T("Save courses"), ButtonKind.Secondary, Glyphs.Save) { Margin = new Padding(8, 0, 0, 8) };
             SaveCoursesButton.Click += (s, e) => SaveCourses();
 
             var coursesContent = new TableLayoutPanel { ColumnCount = 1, RowCount = 2 };
@@ -120,7 +121,7 @@ namespace StudentAttendanceSystem.Forms
             coursesContent.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             coursesContent.Controls.Add(CoursesHint, 0, 0);
             coursesContent.Controls.Add(CoursesGrid, 0, 1);
-            var coursesCard = CardWith("Courses of the instructor", coursesContent, SaveCoursesButton);
+            var coursesCard = CardWith(L.T("Courses of the instructor"), coursesContent, SaveCoursesButton);
 
             _left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0, 0, 16, 0) };
             _left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -133,19 +134,19 @@ namespace StudentAttendanceSystem.Forms
             EditorTitle = new TextLabel("", TextStyle.Heading) { Margin = new Padding(0, 0, 0, 2) };
             EditorHint = new TextLabel("", TextStyle.Muted, wrap: true) { Margin = new Padding(0, 0, 0, 14) };
             Errors = new TextLabel("", TextStyle.Body, wrap: true) { Colour = p => p.Danger, Visible = false, Margin = new Padding(0, 0, 0, 12) };
-            DeleteButton = new AppButton("Delete", ButtonKind.DangerGhost, Glyphs.Delete) { Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(8, 0, 0, 0) };
+            DeleteButton = new AppButton(L.T("Delete"), ButtonKind.DangerGhost, Glyphs.Delete) { Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(8, 0, 0, 0) };
             DeleteButton.Click += (s, e) => DeleteSelected();
 
-            FullName = new InputBox("e.g. Dr. Jane Doe") { Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = "Full name" };
+            FullName = new InputBox(L.T("e.g. Dr. Jane Doe")) { Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = L.T("Full name") };
             FullName.Box.MaxLength = 100;
-            FullName.Box.AccessibleName = "Full name";
-            UserName = new InputBox("e.g. jane.doe") { Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = "User name" };
+            FullName.Box.AccessibleName = L.T("Full name");
+            UserName = new InputBox(L.T("e.g. jane.doe")) { Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = L.T("User name") };
             UserName.Box.MaxLength = 32;
-            UserName.Box.AccessibleName = "User name";
-            Role = new AppComboBox { Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = "Role" };
-            Role.Items.AddRange(new object[] { RoleInstructor, RoleAdministrator });
+            UserName.Box.AccessibleName = L.T("User name");
+            Role = new AppComboBox { Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = L.T("Role") };
+            Role.Items.AddRange(new object[] { L.T(RoleInstructor), L.T(RoleAdministrator) });
             Role.SelectedIndex = 0;
-            Active = new CheckBox { Text = "Account is active (can sign in)", AutoSize = true, Margin = new Padding(0, 0, 0, 12), Font = Theme.Body };
+            Active = new CheckBox { Text = L.T("Account is active (can sign in)"), AutoSize = true, Margin = new Padding(0, 0, 0, 12), Font = Theme.Body };
             foreach (var box in new[] { FullName.Box, UserName.Box }) box.KeyDown += Input_KeyDown;
             Role.SelectedIndexChanged += (s, e) => UpdateEditorState();
             Active.CheckedChanged += (s, e) => UpdateEditorState();
@@ -166,23 +167,23 @@ namespace StudentAttendanceSystem.Forms
             titleRow.Controls.Add(DeleteButton, 1, 0);
             editor.Controls.Add(titleRow);
             editor.Controls.Add(EditorHint);
-            editor.Controls.Add(FieldLabel("Full name", true));
+            editor.Controls.Add(FieldLabel(L.T("Full name"), true));
             editor.Controls.Add(FullName);
-            editor.Controls.Add(FieldLabel("User name", true));
+            editor.Controls.Add(FieldLabel(L.T("User name"), true));
             editor.Controls.Add(UserName);
-            editor.Controls.Add(new TextLabel("3 to 32 letters, digits, dots, hyphens or underscores.", TextStyle.Small, wrap: true) { Margin = new Padding(0, 0, 0, 12) });
-            editor.Controls.Add(FieldLabel("Role", true));
+            editor.Controls.Add(new TextLabel(L.T("3 to 32 letters, digits, dots, hyphens or underscores."), TextStyle.Small, wrap: true) { Margin = new Padding(0, 0, 0, 12) });
+            editor.Controls.Add(FieldLabel(L.T("Role"), true));
             editor.Controls.Add(Role);
             RoleHint = new TextLabel("", TextStyle.Small, wrap: true) { Margin = new Padding(0, 0, 0, 12) };
             editor.Controls.Add(RoleHint);
             editor.Controls.Add(Active);
             editor.Controls.Add(Errors);
 
-            SaveButton = new AppButton("Create user", ButtonKind.Primary, Glyphs.Save);
+            SaveButton = new AppButton(L.T("Create user"), ButtonKind.Primary, Glyphs.Save);
             SaveButton.Click += (s, e) => SaveEditor();
-            ResetPasswordButton = new AppButton("Reset password", ButtonKind.Secondary, Glyphs.Lock);
+            ResetPasswordButton = new AppButton(L.T("Reset password"), ButtonKind.Secondary, Glyphs.Lock);
             ResetPasswordButton.Click += (s, e) => ResetPassword();
-            CancelButton = new AppButton("Clear", ButtonKind.Secondary);
+            CancelButton = new AppButton(L.T("Clear"), ButtonKind.Secondary);
             CancelButton.Click += (s, e) => ShowInEditor(Editing == null ? null : _all.FirstOrDefault(u => u.UserID == Editing.UserID));
             EditorButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
             EditorButtons.Controls.AddRange(new Control[] { SaveButton, CancelButton, ResetPasswordButton });
@@ -248,10 +249,9 @@ namespace StudentAttendanceSystem.Forms
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action<IWin32Window, string, string> ShowTemporaryPassword { get; set; } = (owner, userName, password) =>
         {
-            using var form = new RecoveryCodeForm(password, "Temporary password",
-                $"Give this temporary password to {userName} in person or over a secure channel. " +
-                "It is shown only now, and it must be changed at the first sign-in.",
-                "I have noted the temporary password", "Temporary password");
+            using var form = new RecoveryCodeForm(password, L.T("Temporary password"),
+                L.F("Give this temporary password to {0} in person or over a secure channel. It is shown only now, and it must be changed at the first sign-in.", userName),
+                L.T("I have noted the temporary password"), L.T("Temporary password"));
             form.ShowDialog(owner);
         };
 
@@ -261,7 +261,7 @@ namespace StudentAttendanceSystem.Forms
 
         public override bool CanLeave()
         {
-            if (!IsDirty || ConfirmDiscard("this user"))
+            if (!IsDirty || ConfirmDiscard(L.T("this user")))
             {
                 ShowInEditor(Editing == null ? null : _all.FirstOrDefault(u => u.UserID == Editing.UserID));
                 return true;
@@ -273,7 +273,7 @@ namespace StudentAttendanceSystem.Forms
 
         private void Reload(int? selectId = null)
         {
-            if (!TryRun("Could not load the users", "The user list could not be read from the database.", () => _all = _service.GetAll()))
+            if (!TryRun(L.T("Could not load the users"), L.T("The user list could not be read from the database."), () => _all = _service.GetAll()))
                 return;
             ApplyFilter(selectId);
             if (selectId != null && Editing != null && Editing.UserID == selectId)
@@ -283,7 +283,7 @@ namespace StudentAttendanceSystem.Forms
         private void ApplyFilter(int? selectId = null)
         {
             var shown = _all
-                .Where(u => ListFilter.Matches(Search.Value, new[] { u.DisplayName, u.UserName, u.RoleText, u.StatusText }))
+                .Where(u => ListFilter.Matches(Search.Value, new[] { u.DisplayName, u.UserName, L.T(u.RoleText), L.T(u.StatusText) }))
                 .Select(u => new UserRow(u))
                 .ToList();
 
@@ -300,9 +300,9 @@ namespace StudentAttendanceSystem.Forms
             _suppressSelection = false;
 
             Count.Text = shown.Count != _all.Count
-                ? $"{shown.Count} of {_all.Count} users"
-                : $"{_all.Count} {NotificationText.Plural(_all.Count, "user", "users")}";
-            Grid.EmptyText = "No users match the search.";
+                ? L.F("{0} of {1} users", shown.Count, _all.Count)
+                : L.Plural(_all.Count, "{0} user", "{0} users");
+            Grid.EmptyText = L.T("No users match the search.");
         }
 
         private void Grid_SelectionChanged(object? sender, EventArgs e)
@@ -316,7 +316,7 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Opens an account in the editor (asks first if there are unsaved changes).</summary>
         public bool SelectForEditing(UserSummary user)
         {
-            if (IsDirty && !ConfirmDiscard("this user"))
+            if (IsDirty && !ConfirmDiscard(L.T("this user")))
             {
                 ApplyFilter();
                 return false;
@@ -328,7 +328,7 @@ namespace StudentAttendanceSystem.Forms
 
         public void StartNew()
         {
-            if (IsDirty && !ConfirmDiscard("this user")) return;
+            if (IsDirty && !ConfirmDiscard(L.T("this user"))) return;
             _suppressSelection = true;
             Grid.ClearSelection();
             _suppressSelection = false;
@@ -357,14 +357,14 @@ namespace StudentAttendanceSystem.Forms
             Active.Checked = user?.IsActive ?? true;
             _loadedValues = CurrentValues();
 
-            EditorTitle.Text = user == null ? "New user" : "Edit user";
+            EditorTitle.Text = user == null ? L.T("New user") : L.T("Edit user");
             EditorHint.Text = user == null
-                ? "The new user gets a temporary password, which they must change at the first sign-in."
+                ? L.T("The new user gets a temporary password, which they must change at the first sign-in.")
                 : IsOwnAccount
-                    ? "This is your own account. Another administrator has to change its role or deactivate it."
-                    : $"Editing {user.DisplayName}. The user name can not be changed.";
-            SaveButton.Text = user == null ? "Create user" : "Save changes";
-            CancelButton.Text = user == null ? "Clear" : "Discard changes";
+                    ? L.T("This is your own account. Another administrator has to change its role or deactivate it.")
+                    : L.F("Editing {0}. The user name can not be changed.", user.DisplayName);
+            SaveButton.Text = user == null ? L.T("Create user") : L.T("Save changes");
+            CancelButton.Text = user == null ? L.T("Clear") : L.T("Discard changes");
             Active.Visible = user != null;
             Role.Enabled = !IsOwnAccount;
             Active.Enabled = !IsOwnAccount;
@@ -379,8 +379,8 @@ namespace StudentAttendanceSystem.Forms
         private void UpdateEditorState()
         {
             RoleHint.Text = SelectedRole == UserRole.Admin
-                ? "Administrators manage everything: students, courses, enrollments and users."
-                : "Instructors see their own courses, their students and statistics, and take attendance for them.";
+                ? L.T("Administrators manage everything: students, courses, enrollments and users.")
+                : L.T("Instructors see their own courses, their students and statistics, and take attendance for them.");
         }
 
         private void HideErrors()
@@ -407,7 +407,7 @@ namespace StudentAttendanceSystem.Forms
             if (Editing == null)
             {
                 TemporaryPasswordResult? created = null;
-                if (!TryRun("The user could not be created", "No account was created.",
+                if (!TryRun(L.T("The user could not be created"), L.T("No account was created."),
                         () => created = _service.Create(UserName.Value, FullName.Value, SelectedRole)))
                     return;
                 if (!created!.Result.Succeeded)
@@ -420,13 +420,13 @@ namespace StudentAttendanceSystem.Forms
                 ShowTemporaryPassword(this, name, created.TemporaryPassword!);
                 Reload(created.UserID);
                 ShowInEditor(_all.FirstOrDefault(u => u.UserID == created.UserID));
-                Notify(MessageKind.Success, $"User {name} was created. They choose their own password at the first sign-in.");
+                Notify(MessageKind.Success, L.F("User {0} was created. They choose their own password at the first sign-in.", name));
                 return;
             }
 
             var editing = Editing;
             ServiceResult? result = null;
-            if (!TryRun("The user could not be saved", "Nothing was saved.",
+            if (!TryRun(L.T("The user could not be saved"), L.T("Nothing was saved."),
                     () => result = _service.Update(editing.UserID, FullName.Value, SelectedRole, Active.Checked)))
                 return;
             switch (result!.Status)
@@ -435,10 +435,10 @@ namespace StudentAttendanceSystem.Forms
                     _loadedValues = CurrentValues();
                     Reload(editing.UserID);
                     ShowInEditor(_all.FirstOrDefault(u => u.UserID == editing.UserID));
-                    Notify(MessageKind.Success, $"Changes to {FullName.Value.Trim()} were saved.");
+                    Notify(MessageKind.Success, L.F("Changes to {0} were saved.", FullName.Value.Trim()));
                     break;
                 case ResultStatus.NotFound:
-                    Dialogs.Show(MessageKind.Warning, "User not found", result.Message);
+                    Dialogs.Show(MessageKind.Warning, L.T("User not found"), result.Message);
                     _loadedValues = CurrentValues();
                     ShowInEditor(null);
                     Reload();
@@ -453,23 +453,22 @@ namespace StudentAttendanceSystem.Forms
         {
             if (Editing == null || IsOwnAccount) return;
             var user = Editing;
-            if (!Dialogs.Confirm("Reset the password?",
-                    $"{user.DisplayName} gets a new temporary password and must choose a new password at the next sign-in. " +
-                    "The current password stops working, and a lockout is lifted.", "Reset password"))
+            if (!Dialogs.Confirm(L.T("Reset the password?"),
+                    L.F("{0} gets a new temporary password and must choose a new password at the next sign-in. The current password stops working, and a lockout is lifted.", user.DisplayName), L.T("Reset password")))
                 return;
 
             TemporaryPasswordResult? result = null;
-            if (!TryRun("The password could not be reset", "The password was not changed.", () => result = _service.ResetPassword(user.UserID)))
+            if (!TryRun(L.T("The password could not be reset"), L.T("The password was not changed."), () => result = _service.ResetPassword(user.UserID)))
                 return;
             if (!result!.Result.Succeeded)
             {
-                Dialogs.Show(MessageKind.Warning, "Password not reset", result.Result.Message);
+                Dialogs.Show(MessageKind.Warning, L.T("Password not reset"), result.Result.Message);
                 Reload();
                 return;
             }
             ShowTemporaryPassword(this, user.UserName, result.TemporaryPassword!);
             Reload(user.UserID);
-            Notify(MessageKind.Success, $"The password of {user.DisplayName} was reset.");
+            Notify(MessageKind.Success, L.F("The password of {0} was reset.", user.DisplayName));
         }
 
         public void DeleteSelected()
@@ -477,27 +476,27 @@ namespace StudentAttendanceSystem.Forms
             if (Editing == null || IsOwnAccount) return;
             var user = Editing;
             string courses = user.AssignedCourses > 0
-                ? $" Their {user.AssignedCourses} {NotificationText.Plural(user.AssignedCourses, "course stays", "courses stay")}, without an assigned instructor."
+                ? " " + L.Plural(user.AssignedCourses, "Their {0} course stays, without an assigned instructor.", "Their {0} courses stay, without an assigned instructor.")
                 : "";
-            if (!Dialogs.Confirm("Delete this user?",
-                    $"The account of {user.DisplayName} ({user.UserName}) will be permanently deleted.{courses} " +
-                    "To keep the account but block sign-in, deactivate it instead. This cannot be undone.",
-                    "Delete user", destructive: true))
+            if (!Dialogs.Confirm(L.T("Delete this user?"),
+                    L.F("The account of {0} ({1}) will be permanently deleted.", user.DisplayName, user.UserName) + courses + " " +
+                    L.T("To keep the account but block sign-in, deactivate it instead. This cannot be undone."),
+                    L.T("Delete user"), destructive: true))
                 return;
 
             ServiceResult? result = null;
-            if (!TryRun("The user could not be deleted", "Nothing was deleted.", () => result = _service.Delete(user.UserID)))
+            if (!TryRun(L.T("The user could not be deleted"), L.T("Nothing was deleted."), () => result = _service.Delete(user.UserID)))
                 return;
             if (result!.Succeeded)
             {
                 _loadedValues = CurrentValues();
                 ShowInEditor(null);
                 Reload();
-                Notify(MessageKind.Success, $"User {user.UserName} was deleted.");
+                Notify(MessageKind.Success, L.F("User {0} was deleted.", user.UserName));
             }
             else
             {
-                Dialogs.Show(MessageKind.Warning, "User not deleted", result.Message);
+                Dialogs.Show(MessageKind.Warning, L.T("User not deleted"), result.Message);
                 Reload(user.UserID);
             }
         }
@@ -513,7 +512,7 @@ namespace StudentAttendanceSystem.Forms
             if (instructor)
             {
                 var editing = Editing!;
-                TryRun("Could not load the courses", "The course list could not be read from the database.",
+                TryRun(L.T("Could not load the courses"), L.T("The course list could not be read from the database."),
                     () => _assignments = _service.GetCourseAssignments(editing.UserID).Select(a => new AssignmentRow(a)).ToList());
             }
             _loadedAssignments = CheckedCourses();
@@ -523,10 +522,10 @@ namespace StudentAttendanceSystem.Forms
             _left.RowStyles[0].Height = instructor ? 55 : 78;
             _left.RowStyles[1].Height = instructor ? 45 : 22;
             CoursesHint.Text = Editing == null
-                ? "Select an instructor to choose the courses they teach."
+                ? L.T("Select an instructor to choose the courses they teach.")
                 : instructor
-                    ? $"{Editing.DisplayName} sees only the checked courses, with their students, attendance and statistics. A course has one instructor."
-                    : $"{Editing.DisplayName} is an administrator and sees every course.";
+                    ? L.F("{0} sees only the checked courses, with their students, attendance and statistics. A course has one instructor.", Editing.DisplayName)
+                    : L.F("{0} is an administrator and sees every course.", Editing.DisplayName);
             UpdateCourseState();
         }
 
@@ -542,13 +541,13 @@ namespace StudentAttendanceSystem.Forms
             var user = Editing;
             var ids = CheckedCourses();
             ServiceResult? result = null;
-            if (!TryRun("The courses could not be saved", "The courses of the instructor were not changed.",
+            if (!TryRun(L.T("The courses could not be saved"), L.T("The courses of the instructor were not changed."),
                     () => result = _service.AssignCourses(user.UserID, ids)))
                 return;
             if (!result!.Succeeded)
-                Dialogs.Show(MessageKind.Warning, "Courses not saved", result.Message);
+                Dialogs.Show(MessageKind.Warning, L.T("Courses not saved"), result.Message);
             else
-                Notify(MessageKind.Success, $"{user.DisplayName} now teaches {ids.Count} {NotificationText.Plural(ids.Count, "course", "courses")}.");
+                Notify(MessageKind.Success, L.F("{0} now teaches {1}.", user.DisplayName, L.Plural(ids.Count, "{0} course", "{0} courses")));
             Reload(user.UserID);
             ShowInEditor(_all.FirstOrDefault(u => u.UserID == user.UserID));
         }

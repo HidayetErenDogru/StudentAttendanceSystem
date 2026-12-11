@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -38,7 +39,7 @@ namespace StudentAttendanceSystem.Services
             }
             catch (DuplicateStudentNumberException)
             {
-                return Audited(AuditAction.StudentCreated, ServiceResult.Duplicate($"Student number {student.StudentNumber} is already registered."), null);
+                return Audited(AuditAction.StudentCreated, ServiceResult.Duplicate(L.F("Student number {0} is already registered.", student.StudentNumber)), null);
             }
         }
 
@@ -53,12 +54,12 @@ namespace StudentAttendanceSystem.Services
             try
             {
                 return _students.Update(student) == 0
-                    ? Audited(AuditAction.StudentUpdated, ServiceResult.NotFound("This student no longer exists. The list has been refreshed."), student.StudentID)
+                    ? Audited(AuditAction.StudentUpdated, ServiceResult.NotFound(L.T("This student no longer exists. The list has been refreshed.")), student.StudentID)
                     : Audited(AuditAction.StudentUpdated, ServiceResult.Success(), student.StudentID, ChangedFields(before, student));
             }
             catch (DuplicateStudentNumberException)
             {
-                return Audited(AuditAction.StudentUpdated, ServiceResult.Duplicate($"Student number {student.StudentNumber} belongs to another student."), student.StudentID);
+                return Audited(AuditAction.StudentUpdated, ServiceResult.Duplicate(L.F("Student number {0} belongs to another student.", student.StudentNumber)), student.StudentID);
             }
         }
 
@@ -74,7 +75,7 @@ namespace StudentAttendanceSystem.Services
         {
             _access.Require(Permission.ManageStudents);
             return Audited(AuditAction.StudentDeleted, _students.Delete(studentId) == 0
-                ? ServiceResult.NotFound("This student no longer exists. The list has been refreshed.")
+                ? ServiceResult.NotFound(L.T("This student no longer exists. The list has been refreshed."))
                 : ServiceResult.Success(), studentId);
         }
 

@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
+using StudentAttendanceSystem.Localization;
+
 namespace StudentAttendanceSystem.Forms
 {
     internal static class Draw
@@ -249,6 +251,22 @@ namespace StudentAttendanceSystem.Forms
     /// <summary>Drop-down list drawn in the theme colours.</summary>
     public class AppComboBox : ComboBox, IThemed
     {
+        /// <summary>The value of the selected item: a <see cref="Choice"/>'s value, or the item itself.</summary>
+        [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public object? Selected => SelectedItem is Choice choice ? choice.Value : SelectedItem;
+
+        /// <summary>Selects the item with this value (see <see cref="Selected"/>). False when there is none.</summary>
+        public bool SelectValue(object? value)
+        {
+            for (int i = 0; i < Items.Count; i++)
+                if (Equals(Items[i] is Choice choice ? choice.Value : Items[i], value))
+                {
+                    SelectedIndex = i;
+                    return true;
+                }
+            return false;
+        }
+
         public AppComboBox()
         {
             DropDownStyle = ComboBoxStyle.DropDownList;
@@ -428,7 +446,7 @@ namespace StudentAttendanceSystem.Forms
 
         private void UpdateDescription()
         {
-            var parts = new[] { _selected ? "Current page" : null, _shortcut }.Where(p => p != null);
+            var parts = new[] { _selected ? L.T("Current page") : null, _shortcut }.Where(p => p != null);
             string text = string.Join(", ", parts);
             AccessibleDescription = text.Length == 0 ? null : text;
         }
@@ -436,6 +454,18 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Shows only the icon, centred (the text stays the accessible name and tooltip).</summary>
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool IconOnly { get; set; }
+
+        /// <summary>True when the text is drawn whole, without "…" (measured in bold, as when selected).</summary>
+        public bool TextFits
+        {
+            get
+            {
+                if (IconOnly || Text.Length == 0) return true;
+                int h = Font.Height;
+                int left = h / 2 + h + h * 2;
+                return TextRenderer.MeasureText(Text, Theme.BodyBold, Size.Empty, TextFormatFlags.NoPrefix).Width <= Width - left;
+            }
+        }
 
         /// <summary>Clicks the item from code (keyboard handling and tests), like Button.PerformClick.</summary>
         public void PerformClick() => OnClick(EventArgs.Empty);
@@ -712,5 +742,17 @@ namespace StudentAttendanceSystem.Forms
                 e.Graphics.DrawRectangle(pen, new Rectangle(0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1));
             TextRenderer.DrawText(e.Graphics, e.ToolTipText, Theme.Small, Rectangle.Inflate(e.Bounds, -Pad, -Pad), p.Text, Flags);
         }
+    }
+}
+
+namespace StudentAttendanceSystem.Forms
+{
+    /// <summary>
+    /// An item of a drop-down list: the code works with <see cref="Value"/>, the user reads
+    /// <see cref="Text"/> (translated). Null as value means "all".
+    /// </summary>
+    public sealed record Choice(object? Value, string Text)
+    {
+        public override string ToString() => Text;
     }
 }

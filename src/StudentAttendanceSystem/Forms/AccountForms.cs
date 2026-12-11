@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
@@ -26,7 +27,7 @@ namespace StudentAttendanceSystem.Forms
 
         protected AccountForm(string title, string subtitle)
         {
-            Text = $"{title} - {MainForm.AppTitle}";
+            Text = $"{title} - {L.T(MainForm.AppTitle)}";
             Icon = Logo.LoadIcon() ?? Icon;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             AutoSize = true;
@@ -41,7 +42,7 @@ namespace StudentAttendanceSystem.Forms
             header.SetRowSpan(header.GetControlFromPosition(0, 0)!, 2);
             Heading = new TextLabel(title, TextStyle.Title) { Margin = new Padding(0) };
             header.Controls.Add(Heading, 1, 0);
-            header.Controls.Add(new TextLabel(MainForm.AppTitle, TextStyle.Small) { Margin = new Padding(2, 0, 0, 0) }, 1, 1);
+            header.Controls.Add(new TextLabel(L.T(MainForm.AppTitle), TextStyle.Small) { Margin = new Padding(2, 0, 0, 0) }, 1, 1);
             _fields.Controls.Add(header);
 
             if (subtitle.Length > 0)
@@ -136,19 +137,19 @@ namespace StudentAttendanceSystem.Forms
         private readonly AuthService _auth;
 
         public SetupForm(AuthService auth)
-            : base("Welcome", "Create the administrator account to start. There is no default user name or password.")
+            : base(L.T("Welcome"), L.T("Create the administrator account to start. There is no default user name or password."))
         {
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
 
-            FullName = AddField("Full name", Glyphs.User, maxLength: 100);
-            UserName = AddField("User name", Glyphs.User, maxLength: 32);
-            Password = AddField("Password", Glyphs.Lock, password: true);
-            Confirm = AddField("Confirm password", Glyphs.Lock, password: true);
-            AddText($"Use at least {PasswordPolicy.MinimumLength} characters. A passphrase of several unrelated words is easy to remember and hard to guess.", TextStyle.Small);
+            FullName = AddField(L.T("Full name"), Glyphs.User, maxLength: 100);
+            UserName = AddField(L.T("User name"), Glyphs.User, maxLength: 32);
+            Password = AddField(L.T("Password"), Glyphs.Lock, password: true);
+            Confirm = AddField(L.T("Confirm password"), Glyphs.Lock, password: true);
+            AddText(L.F("Use at least {0} characters. A passphrase of several unrelated words is easy to remember and hard to guess.", PasswordPolicy.MinimumLength), TextStyle.Small);
 
-            CreateButton = new AppButton("Create account", ButtonKind.Primary);
+            CreateButton = new AppButton(L.T("Create account"), ButtonKind.Primary);
             CreateButton.Click += (s, e) => Create();
             AddButtons(CreateButton);
             AcceptButton = CreateButton;
@@ -192,21 +193,32 @@ namespace StudentAttendanceSystem.Forms
         private readonly AuthService _auth;
 
         public LoginForm(AuthService auth, string? userName = null)
-            : base("Sign in", "")
+            : base(L.T("Sign in"), "")
         {
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
 
-            UserName = AddField("User name", Glyphs.User, maxLength: 32);
-            Password = AddField("Password", Glyphs.Lock, password: true);
+            UserName = AddField(L.T("User name"), Glyphs.User, maxLength: 32);
+            Password = AddField(L.T("Password"), Glyphs.Lock, password: true);
 
-            SignInButton = new AppButton("Sign in", ButtonKind.Primary);
+            SignInButton = new AppButton(L.T("Sign in"), ButtonKind.Primary);
             SignInButton.Click += (s, e) => SignIn();
-            ForgotButton = new AppButton("Forgot password?", ButtonKind.Ghost);
+            ForgotButton = new AppButton(L.T("Forgot password?"), ButtonKind.Ghost);
             ForgotButton.Click += (s, e) => Recover();
             AddButtons(SignInButton, ForgotButton);
             AcceptButton = SignInButton;
+
+            Language = new AppComboBox { Width = 160, AccessibleName = L.T("Language"), Margin = new Padding(0, 16, 0, 0) };
+            foreach (var language in L.All) Language.Items.Add(new Choice(language, L.NativeName(language)));
+            Language.SelectValue(L.Language);
+            Language.SelectedIndexChanged += (s, e) =>
+            {
+                if (Language.Selected is not AppLanguage chosen || chosen == L.Language) return;
+                ChosenLanguage = chosen;
+                Close();
+            };
+            AddControl(Language);
 
             UserName.Value = userName ?? "";
             ActiveControl = UserName.Value.Length > 0 ? Password.Box : UserName.Box;
@@ -216,6 +228,12 @@ namespace StudentAttendanceSystem.Forms
         public InputBox Password { get; }
         public AppButton SignInButton { get; }
         public AppButton ForgotButton { get; }
+
+        /// <summary>The interface language. Choosing another one closes the window so that it opens again in it.</summary>
+        public AppComboBox Language { get; }
+
+        /// <summary>The language chosen in <see cref="Language"/> when the window closed for it, otherwise null.</summary>
+        public AppLanguage? ChosenLanguage { get; private set; }
 
         /// <summary>The successful sign-in, or null.</summary>
         public SignInResult? Result { get; private set; }
@@ -259,8 +277,8 @@ namespace StudentAttendanceSystem.Forms
         private readonly AuthService _auth;
 
         public ChangePasswordForm(AuthService auth, bool required = false)
-            : base(required ? "New password" : "Change password",
-                   required ? "An administrator reset your password. Choose a new password to continue." : "")
+            : base(required ? L.T("New password") : L.T("Change password"),
+                   required ? L.T("An administrator reset your password. Choose a new password to continue.") : "")
         {
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             if (required)
@@ -269,14 +287,14 @@ namespace StudentAttendanceSystem.Forms
                 ShowInTaskbar = true;
             }
 
-            Current = AddField(required ? "Temporary password" : "Current password", Glyphs.Lock, password: true);
-            NewPassword = AddField("New password", Glyphs.Lock, password: true);
-            Confirm = AddField("Confirm new password", Glyphs.Lock, password: true);
-            AddText($"Use at least {PasswordPolicy.MinimumLength} characters.", TextStyle.Small);
+            Current = AddField(required ? L.T("Temporary password") : L.T("Current password"), Glyphs.Lock, password: true);
+            NewPassword = AddField(L.T("New password"), Glyphs.Lock, password: true);
+            Confirm = AddField(L.T("Confirm new password"), Glyphs.Lock, password: true);
+            AddText(L.F("Use at least {0} characters.", PasswordPolicy.MinimumLength), TextStyle.Small);
 
-            SaveButton = new AppButton("Save password", ButtonKind.Primary);
+            SaveButton = new AppButton(L.T("Save password"), ButtonKind.Primary);
             SaveButton.Click += (s, e) => Save();
-            var cancel = new AppButton(required ? "Sign out" : "Cancel", ButtonKind.Secondary) { DialogResult = DialogResult.Cancel };
+            var cancel = new AppButton(required ? L.T("Sign out") : L.T("Cancel"), ButtonKind.Secondary) { DialogResult = DialogResult.Cancel };
             AddButtons(SaveButton, cancel);
             AcceptButton = SaveButton;
             CancelButton = cancel;
@@ -308,18 +326,18 @@ namespace StudentAttendanceSystem.Forms
         private readonly AuthService _auth;
 
         public RecoveryForm(AuthService auth, string? userName = null)
-            : base("Reset password", "Enter the recovery code you saved when the administrator account was created.")
+            : base(L.T("Reset password"), L.T("Enter the recovery code you saved when the administrator account was created."))
         {
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
 
-            UserName = AddField("User name", Glyphs.User, maxLength: 32);
-            Code = AddField("Recovery code", Glyphs.Lock, maxLength: 40);
-            NewPassword = AddField("New password", Glyphs.Lock, password: true);
-            Confirm = AddField("Confirm new password", Glyphs.Lock, password: true);
+            UserName = AddField(L.T("User name"), Glyphs.User, maxLength: 32);
+            Code = AddField(L.T("Recovery code"), Glyphs.Lock, maxLength: 40);
+            NewPassword = AddField(L.T("New password"), Glyphs.Lock, password: true);
+            Confirm = AddField(L.T("Confirm new password"), Glyphs.Lock, password: true);
 
-            ResetButton = new AppButton("Reset password", ButtonKind.Primary);
+            ResetButton = new AppButton(L.T("Reset password"), ButtonKind.Primary);
             ResetButton.Click += (s, e) => Reset();
-            var cancel = new AppButton("Cancel", ButtonKind.Secondary) { DialogResult = DialogResult.Cancel };
+            var cancel = new AppButton(L.T("Cancel"), ButtonKind.Secondary) { DialogResult = DialogResult.Cancel };
             AddButtons(ResetButton, cancel);
             AcceptButton = ResetButton;
             CancelButton = cancel;
@@ -364,9 +382,8 @@ namespace StudentAttendanceSystem.Forms
     public sealed class RecoveryCodeForm : AccountForm
     {
         public RecoveryCodeForm(string code)
-            : this(code, "Recovery code", "If you forget your password, this code lets you choose a new one. " +
-                                          "It is shown only now. Write it down or store it in a password manager, away from this computer.",
-                   "I have stored the recovery code in a safe place", "Recovery code")
+            : this(code, L.T("Recovery code"), L.T("If you forget your password, this code lets you choose a new one. It is shown only now. Write it down or store it in a password manager, away from this computer."),
+                   L.T("I have stored the recovery code in a safe place"), L.T("Recovery code"))
         {
         }
 
@@ -391,9 +408,9 @@ namespace StudentAttendanceSystem.Forms
             Stored = new CheckBox { Text = confirmText, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
             AddControl(Stored);
 
-            var copy = new AppButton("Copy", ButtonKind.Secondary);
+            var copy = new AppButton(L.T("Copy"), ButtonKind.Secondary);
             copy.Click += (s, e) => Clipboard.SetText(CodeBox.Text);
-            ContinueButton = new AppButton("Continue", ButtonKind.Primary) { Enabled = false };
+            ContinueButton = new AppButton(L.T("Continue"), ButtonKind.Primary) { Enabled = false };
             ContinueButton.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
             Stored.CheckedChanged += (s, e) => ContinueButton.Enabled = Stored.Checked;
             AddButtons(ContinueButton, copy);
@@ -412,7 +429,7 @@ namespace StudentAttendanceSystem.Forms
             if (!Stored.Checked && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
-                ShowError($"Confirm that you have stored the {_codeName.ToLowerInvariant()} before you continue.");
+                ShowError(L.F("Confirm that you have stored the {0} before you continue.", _codeName.ToLower(L.Culture)));
             }
             base.OnFormClosing(e);
         }

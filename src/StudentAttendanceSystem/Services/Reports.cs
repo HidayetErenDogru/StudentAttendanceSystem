@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -19,7 +20,7 @@ namespace StudentAttendanceSystem.Services
     /// <summary>How a column's values are written: text, whole number, ratio (0..1) shown as a percentage, or date.</summary>
     public enum ReportColumnKind { Text, Number, Percent, Date }
 
-    public sealed record ReportColumn(string Header, ReportColumnKind Kind, float Width = 1f);
+    public sealed record ReportColumn(string Header, ReportColumnKind Kind, float Width = 1f, bool IsStatus = false);
 
     /// <summary>What to report: kind, inclusive period and an optional course (null: every course the user may see).</summary>
     public sealed record ReportRequest(ReportKind Kind, DateTime From, DateTime To, int? CourseId = null);
@@ -38,7 +39,7 @@ namespace StudentAttendanceSystem.Services
         string? Note = null)
     {
         /// <summary>"Generated 2026-12-11 15:23" (local time).</summary>
-        public string GeneratedText => $"Generated {GeneratedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}";
+        public string GeneratedText => L.F("Generated {0}", GeneratedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>Writes a report in one file format. Implementations must not leave out rows or columns.</summary>
@@ -78,6 +79,17 @@ namespace StudentAttendanceSystem.Services
             double ratio when kind == ReportColumnKind.Percent => (ratio * 100).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%",
             IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
             _ => value.ToString() ?? ""
+        };
+
+        /// <summary>
+        /// A cell as people read it, on screen and in the PDF: percentages and numbers in the format of the
+        /// interface language ("%83,3" in Turkish). Dates stay ISO. CSV files use <see cref="Text"/>, which never changes.
+        /// </summary>
+        public static string Display(object? value, ReportColumnKind kind) => value switch
+        {
+            double ratio when kind == ReportColumnKind.Percent => L.Percent(ratio, "0.0"),
+            int or long or double => ((IFormattable)value).ToString(null, L.Culture),
+            _ => Text(value, kind)
         };
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -32,8 +33,8 @@ namespace StudentAttendanceSystem.Services
         public const int MaxFailedAttempts = 5;
         public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-        public const string InvalidCredentials = "The user name or password is incorrect.";
-        public const string InvalidRecovery = "The user name or recovery code is incorrect.";
+        public static string InvalidCredentials => L.T("The user name or password is incorrect.");
+        public static string InvalidRecovery => L.T("The user name or recovery code is incorrect.");
 
         private static readonly Regex UserNamePattern = new("^[A-Za-z0-9._-]{3,32}$", RegexOptions.CultureInvariant);
 
@@ -80,14 +81,14 @@ namespace StudentAttendanceSystem.Services
             if (!IsSetupRequired())
             {
                 Log(null, AuditAction.FirstAdministratorCreated, AuditOutcome.Failure, "Refused: already set up");
-                return new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+                return new(ServiceResult.Invalid([L.T("The application has already been set up. Please sign in.")]), null);
             }
 
             string name = (userName ?? "").Trim();
             string display = (displayName ?? "").Trim();
             var errors = ValidateUserName(name);
-            if (display.Length == 0) errors.Add("Full name is required.");
-            else if (display.Length > 100) errors.Add("Full name must be at most 100 characters.");
+            if (display.Length == 0) errors.Add(L.T("Full name is required."));
+            else if (display.Length > 100) errors.Add(L.T("Full name must be at most 100 characters."));
             errors.AddRange(ValidateNewPassword(password, confirmPassword, name));
             if (errors.Count > 0) return new(ServiceResult.Invalid(errors), null);
 
@@ -105,7 +106,7 @@ namespace StudentAttendanceSystem.Services
             if (!_users.TryAddFirstUser(admin))
             {
                 Log(null, AuditAction.FirstAdministratorCreated, AuditOutcome.Failure, "Refused: already set up");
-                return new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+                return new(ServiceResult.Invalid([L.T("The application has already been set up. Please sign in.")]), null);
             }
             Log(admin, AuditAction.FirstAdministratorCreated, AuditOutcome.Success, "Role: Admin");
             return new(ServiceResult.Success(), code);
@@ -117,7 +118,7 @@ namespace StudentAttendanceSystem.Services
         {
             string name = (userName ?? "").Trim();
             if (name.Length == 0 || string.IsNullOrEmpty(password))
-                return SignInResult.Failed("Enter your user name and password.");
+                return SignInResult.Failed(L.T("Enter your user name and password."));
 
             var user = UserNamePattern.IsMatch(name) ? _users.FindByUserName(name) : null;
             if (user == null)
@@ -175,18 +176,18 @@ namespace StudentAttendanceSystem.Services
             if (user == null || !user.IsActive)
             {
                 _audit.Record(AuditAction.PasswordChanged, AuditOutcome.Failure, "User", current.UserID, "Account no longer active");
-                return ServiceResult.NotFound("This account no longer exists.");
+                return ServiceResult.NotFound(L.T("This account no longer exists."));
             }
 
             if (_hasher.Verify(currentPassword ?? "", user.PasswordHash) == PasswordVerification.Failed)
             {
                 Log(user, AuditAction.PasswordChanged, AuditOutcome.Failure, "Current password incorrect");
-                return ServiceResult.Invalid(["The current password is incorrect."]);
+                return ServiceResult.Invalid([L.T("The current password is incorrect.")]);
             }
 
             var errors = ValidateNewPassword(newPassword, confirmPassword, user.UserName);
             if (errors.Count == 0 && newPassword == currentPassword)
-                errors.Add("The new password must be different from the current password.");
+                errors.Add(L.T("The new password must be different from the current password."));
             if (errors.Count > 0)
             {
                 Log(user, AuditAction.PasswordChanged, AuditOutcome.Failure, "New password rejected by the password policy");
@@ -207,7 +208,7 @@ namespace StudentAttendanceSystem.Services
             string name = (userName ?? "").Trim();
             string code = RecoveryCode.Normalize(recoveryCode);
             if (name.Length == 0 || code.Length == 0)
-                return new(ServiceResult.Invalid(["Enter your user name and recovery code."]), null);
+                return new(ServiceResult.Invalid([L.T("Enter your user name and recovery code.")]), null);
 
             var user = UserNamePattern.IsMatch(name) ? _users.FindByUserName(name) : null;
             if (user == null || user.RecoveryCodeHash == null)
@@ -251,16 +252,16 @@ namespace StudentAttendanceSystem.Services
         {
             var errors = new List<string>();
             string name = (userName ?? "").Trim();
-            if (name.Length == 0) errors.Add("User name is required.");
+            if (name.Length == 0) errors.Add(L.T("User name is required."));
             else if (!UserNamePattern.IsMatch(name))
-                errors.Add("User name must be 3-32 characters: letters, digits, dot, dash or underscore.");
+                errors.Add(L.T("User name must be 3-32 characters: letters, digits, dot, dash or underscore."));
             return errors;
         }
 
         private static List<string> ValidateNewPassword(string? password, string? confirmPassword, string userName)
         {
             var errors = PasswordPolicy.Validate(password, userName);
-            if (password != confirmPassword) errors.Add("The passwords do not match.");
+            if (password != confirmPassword) errors.Add(L.T("The passwords do not match."));
             return errors;
         }
 
@@ -269,7 +270,7 @@ namespace StudentAttendanceSystem.Services
         {
             if (user.LockoutUntil is not DateTime until || until <= UtcNow) return null;
             int minutes = Math.Max(1, (int)Math.Ceiling((until - UtcNow).TotalMinutes));
-            return $"Too many failed attempts. Try again in {minutes} {(minutes == 1 ? "minute" : "minutes")}.";
+            return L.Plural(minutes, "Too many failed attempts. Try again in {0} minute.", "Too many failed attempts. Try again in {0} minutes.");
         }
 
         /// <summary>Counts a wrong password or code. Returns the lockout message if this attempt locked the account.</summary>

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -81,14 +82,14 @@ namespace StudentAttendanceSystem.Services
             foreach (var entry in _log.ReadAll())
             {
                 string? problem =
-                    entry.AuditID != expectedId ? (entry.AuditID > expectedId ? "an entry is missing before it" : "the numbering is wrong")
-                    : entry.PreviousHash != previous ? "it does not follow the previous entry"
-                    : AuditChain.Hash(entry) != entry.Hash ? "its content was changed"
+                    entry.AuditID != expectedId ? (entry.AuditID > expectedId ? L.T("an entry is missing before it") : L.T("the numbering is wrong"))
+                    : entry.PreviousHash != previous ? L.T("it does not follow the previous entry")
+                    : AuditChain.Hash(entry) != entry.Hash ? L.T("its content was changed")
                     : null;
                 if (problem != null)
                 {
                     result = new AuditIntegrityResult(false, count, entry.AuditID,
-                        $"The audit log was changed outside the application: at entry #{entry.AuditID}, {problem}.");
+                        L.F("The audit log was changed outside the application: at entry #{0}, {1}.", entry.AuditID, problem));
                     break;
                 }
                 count++;
@@ -96,7 +97,7 @@ namespace StudentAttendanceSystem.Services
                 previous = entry.Hash;
             }
             result ??= new AuditIntegrityResult(true, count, null,
-                $"All {count} {(count == 1 ? "entry is" : "entries are")} intact.");
+                L.Plural(count, "All {0} entry is intact.", "All {0} entries are intact."));
 
             // Recorded after the check, so the check's own entry is not part of what it checked.
             _access.Audit.Record(AuditAction.AuditLogVerified, result.IsIntact ? AuditOutcome.Success : AuditOutcome.Failure,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -48,7 +49,7 @@ namespace StudentAttendanceSystem.Services
 
             var before = _courses.GetById(course.CourseID);
             return _courses.Update(course) == 0
-                ? Audited(AuditAction.CourseUpdated, ServiceResult.NotFound("This course no longer exists. The list has been refreshed."), course.CourseID)
+                ? Audited(AuditAction.CourseUpdated, ServiceResult.NotFound(L.T("This course no longer exists. The list has been refreshed.")), course.CourseID)
                 : Audited(AuditAction.CourseUpdated, ServiceResult.Success(), course.CourseID, ChangedFields(before, course));
         }
 
@@ -64,7 +65,7 @@ namespace StudentAttendanceSystem.Services
         {
             _access.Require(Permission.ManageCourses);
             return Audited(AuditAction.CourseDeleted, _courses.Delete(courseId) == 0
-                ? ServiceResult.NotFound("This course no longer exists. The list has been refreshed.")
+                ? ServiceResult.NotFound(L.T("This course no longer exists. The list has been refreshed."))
                 : ServiceResult.Success(), courseId);
         }
 

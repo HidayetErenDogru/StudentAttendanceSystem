@@ -28,6 +28,63 @@ public sealed class FakeDialogs : IUserDialogs
 }
 
 /// <summary>Runs Windows Forms code on a single-threaded apartment (STA) thread, as the UI requires.</summary>
+/// <summary>Layout checks of every page of a main window, in whatever language is in use.</summary>
+public static class UiLayout
+{
+    /// <summary>Buttons and labels are not cut off, card titles fit and nothing covers the tables.</summary>
+    public static void AssertEveryPageFits(MainForm form)
+    {
+        foreach (var key in Enum.GetValues<PageKey>())
+        {
+            Assert.True(form.Navigate(key));
+            form.PerformLayout();
+            Application.DoEvents();
+            var page = form.CurrentPage!;
+            var pageBounds = page.RectangleToScreen(page.ClientRectangle);
+
+            foreach (var button in Sta.All<AppButton>(page).Where(b => b.Visible && b.Parent!.Visible))
+            {
+                Assert.True(button.Width >= button.GetPreferredSize(Size.Empty).Width, $"{key}: \"{button.Text}\" is narrower than its text");
+                var bounds = button.RectangleToScreen(button.ClientRectangle);
+                Assert.True(pageBounds.Contains(bounds), $"{key}: \"{button.Text}\" is outside the page ({bounds} not in {pageBounds})");
+            }
+            foreach (var label in Sta.All<TextLabel>(page).Where(l => l.Visible && l.AutoSize && l.Text.Length > 0))
+                Assert.True(label.Width >= label.GetPreferredSize(new Size(label.MaximumSize.Width, 0)).Width - 1, $"{key}: label \"{label.Text}\" is cut off");
+
+            // No empty band under the page header (the subtitle height is measured at the real width).
+            var subtitle = page.Subtitle.RectangleToScreen(page.Subtitle.ClientRectangle);
+            var firstCard = Sta.All<Card>(page).Where(c => c.Visible).Min(c => c.RectangleToScreen(c.ClientRectangle).Top);
+            Assert.True(firstCard - subtitle.Bottom <= page.LogicalToDeviceUnits(40), $"{key}: gap of {firstCard - subtitle.Bottom}px under the header");
+
+            // Nothing is wider than the layout around a table (a long toolbar must wrap, not widen the page).
+            // At high DPI a one-column layout whose column sizes to its content grew past the page when a
+            // toolbar was long (Turkish "Take Attendance" at 150 %), so that column must fill the width.
+            foreach (var table in Sta.All<TableLayoutPanel>(page).Where(t => t.Visible && t.ColumnCount == 1 && t.Controls.OfType<AppGrid>().Any()))
+            {
+                Assert.True(table.ColumnStyles.Count == 1 && table.ColumnStyles[0].SizeType != SizeType.AutoSize,
+                    $"{key}: the column of the layout around the table sizes to its content");
+                foreach (Control c in table.Controls)
+                    if (c.Visible)
+                        Assert.True(c.Right <= table.ClientSize.Width + 1, $"{key}: {c.GetType().Name} \"{c.Text}\" is {c.Right - table.ClientSize.Width}px wider than its layout");
+            }
+
+            // Card titles are never shortened.
+            foreach (var card in Sta.All<StatCard>(page))
+                Assert.True(card.CaptionFits, $"{key}: card title \"{card.Caption}\" does not fit");
+
+            // The search toolbar never covers the table under it.
+            if (page is StudentsPage or CoursesPage)
+            {
+                var grid = Sta.All<AppGrid>(page).Single();
+                var bar = grid.Parent!.Controls.OfType<FlowLayoutPanel>().Single();
+                Assert.True(bar.Bottom <= grid.Top, $"{key}: the toolbar overlaps the table");
+                foreach (Control c in bar.Controls)
+                    Assert.True(c.Bottom <= bar.ClientSize.Height && c.Right <= bar.ClientSize.Width, $"{key}: \"{c.Text}\" sticks out of the toolbar");
+            }
+        }
+    }
+}
+
 public static class Sta
 {
     public static void Run(Action action)
@@ -123,42 +180,7 @@ public class UiTests : IDisposable
         {
             using var form = Open();
             form.Size = form.MinimumSize;
-            foreach (var key in Enum.GetValues<PageKey>())
-            {
-                Assert.True(form.Navigate(key));
-                form.PerformLayout();
-                Application.DoEvents();
-                var page = form.CurrentPage!;
-                var pageBounds = page.RectangleToScreen(page.ClientRectangle);
-
-                foreach (var button in Sta.All<AppButton>(page).Where(b => b.Visible && b.Parent!.Visible))
-                {
-                    Assert.True(button.Width >= button.GetPreferredSize(Size.Empty).Width, $"{key}: \"{button.Text}\" is narrower than its text");
-                    var bounds = button.RectangleToScreen(button.ClientRectangle);
-                    Assert.True(pageBounds.Contains(bounds), $"{key}: \"{button.Text}\" is outside the page ({bounds} not in {pageBounds})");
-                }
-                foreach (var label in Sta.All<TextLabel>(page).Where(l => l.Visible && l.AutoSize && l.Text.Length > 0))
-                    Assert.True(label.Width >= label.GetPreferredSize(new Size(label.MaximumSize.Width, 0)).Width - 1, $"{key}: label \"{label.Text}\" is cut off");
-
-                // No empty band under the page header (the subtitle height is measured at the real width).
-                var subtitle = page.Subtitle.RectangleToScreen(page.Subtitle.ClientRectangle);
-                var firstCard = Sta.All<Card>(page).Where(c => c.Visible).Min(c => c.RectangleToScreen(c.ClientRectangle).Top);
-                Assert.True(firstCard - subtitle.Bottom <= page.LogicalToDeviceUnits(40), $"{key}: gap of {firstCard - subtitle.Bottom}px under the header");
-
-                // Card titles are never shortened.
-                foreach (var card in Sta.All<StatCard>(page))
-                    Assert.True(card.CaptionFits, $"{key}: card title \"{card.Caption}\" does not fit");
-
-                // The search toolbar never covers the table under it.
-                if (page is StudentsPage or CoursesPage)
-                {
-                    var grid = Sta.All<AppGrid>(page).Single();
-                    var bar = grid.Parent!.Controls.OfType<FlowLayoutPanel>().Single();
-                    Assert.True(bar.Bottom <= grid.Top, $"{key}: the toolbar overlaps the table");
-                    foreach (Control c in bar.Controls)
-                        Assert.True(c.Bottom <= bar.ClientSize.Height && c.Right <= bar.ClientSize.Width, $"{key}: \"{c.Text}\" sticks out of the toolbar");
-                }
-            }
+            UiLayout.AssertEveryPageFits(form);
         });
     }
 
@@ -375,9 +397,9 @@ public class UiTests : IDisposable
             Assert.Equal("9 of 10 students enrolled", page.Count.Text);
             Assert.True(page.IsDirty && page.Unsaved.Visible && page.SaveButton.Enabled);
 
-            page.ShowFilter.SelectedItem = EnrollmentsPage.ShowNotEnrolled;
+            Assert.True(page.ShowFilter.SelectValue(EnrollmentsPage.ShowNotEnrolled));
             Assert.Equal(new[] { "Ayşe Öztürk" }, page.Shown.Select(r => r.FullName));
-            page.ShowFilter.SelectedItem = EnrollmentsPage.ShowAll;
+            Assert.True(page.ShowFilter.SelectValue(EnrollmentsPage.ShowAll));
 
             page.Save();
 
@@ -506,7 +528,7 @@ public class UiTests : IDisposable
             Assert.Equal(30, page.Shown.Count);
             Assert.Equal("30 records in 3 lessons · 27 present · 3 absent · 0 excused", page.Count.Text);
 
-            page.Status.SelectedItem = AttendanceStatus.Absent;
+            Assert.True(page.Status.SelectValue(AttendanceStatus.Absent));
             Assert.Equal(3, page.Shown.Count);
 
             page.UseFrom.Checked = true;

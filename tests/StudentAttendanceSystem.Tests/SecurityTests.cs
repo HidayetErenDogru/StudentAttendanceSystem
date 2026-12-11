@@ -61,7 +61,7 @@ public class SecurityTests
         // User management starts every operation with the administrator check.
         string users = AppSources().Single(f => f.File.EndsWith("UserService.cs", StringComparison.Ordinal)).Code;
         users = users[users.IndexOf("public class UserService", StringComparison.Ordinal)..];
-        int publicMethods = Regex.Matches(users, @"\n        public (?!const|UserService\()[^\n]*\(").Count;
+        int publicMethods = Regex.Matches(users, @"\n        public (?!const|UserService\(|static string \w+ =>)[^\n]*\(").Count;
         Assert.Equal(7, publicMethods);
         Assert.Equal(publicMethods, Regex.Matches(users, @"_access\.Require\(Permission\.ManageUsers\)").Count);
     }

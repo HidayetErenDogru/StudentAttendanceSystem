@@ -4,8 +4,10 @@ using System.Linq;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
+using PdfSharp.Drawing;
 using PdfSharp.Fonts;
 using StudentAttendanceSystem.Services;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Reports
 {
@@ -78,19 +80,22 @@ namespace StudentAttendanceSystem.Reports
             head.Format.Font.Bold = true;
             head.Shading.Color = MigraDoc.DocumentObjectModel.Color.FromRgb(238, 240, 255);
             for (int c = 0; c < table.Columns.Count; c++)
-                head.Cells[c].AddParagraph(table.Columns[c].Header);
+            {
+                var header = head.Cells[c].AddParagraph(table.Columns[c].Header);
+                header.Format.Font.Size = HeaderSize(table.Columns[c].Header, grid.Columns[c].Width.Point);
+            }
 
             foreach (var values in table.Rows)
             {
                 var row = grid.AddRow();
                 for (int c = 0; c < table.Columns.Count; c++)
-                    row.Cells[c].AddParagraph(ReportFormats.Text(values[c], table.Columns[c].Kind));
+                    row.Cells[c].AddParagraph(ReportFormats.Display(values[c], table.Columns[c].Kind));
             }
             if (table.Rows.Count == 0)
             {
                 var row = grid.AddRow();
                 row.Cells[0].MergeRight = table.Columns.Count - 1;
-                row.Cells[0].AddParagraph("No data in this period.");
+                row.Cells[0].AddParagraph(L.T("No data in this period."));
             }
 
             if (table.Note != null)
@@ -103,15 +108,33 @@ namespace StudentAttendanceSystem.Reports
             var footer = section.Footers.Primary.AddParagraph();
             footer.Format.Alignment = ParagraphAlignment.Right;
             footer.Format.Font.Size = 8;
-            footer.AddText("Page ");
+            // "Page {0} of {1}" in the language of the interface, with the page fields in place of {0} and {1}.
+            string[] parts = L.T("Page {0} of {1}").Split(["{0}", "{1}"], StringSplitOptions.None);
+            footer.AddText(parts[0]);
             footer.AddPageField();
-            footer.AddText(" of ");
+            footer.AddText(parts.Length > 1 ? parts[1] : " / ");
             footer.AddNumPagesField();
+            if (parts.Length > 2) footer.AddText(parts[2]);
 
             var renderer = new PdfDocumentRenderer { Document = document };
             renderer.RenderDocument();
             renderer.PdfDocument.Info.Creator = ExcelReportWriter.Author;
             renderer.PdfDocument.Save(output, closeStream: false);
+        }
+
+        /// <summary>
+        /// The font size of a column header: 9 pt, or smaller when its longest word is wider than the column
+        /// (a word is never broken, and Dutch and Turkish have long compound words such as "Afwezigheidsstatus").
+        /// </summary>
+        public static double HeaderSize(string header, double columnPoints)
+        {
+            UseWindowsFonts();     // before any font is measured: the setting can not change once it was read
+            const double size = 9;
+            using var measure = XGraphics.CreateMeasureContext(new XSize(1000, 1000), XGraphicsUnit.Point, XPageDirection.Downwards);
+            var font = new XFont(FontName, size, XFontStyleEx.Bold);
+            double widest = header.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => measure.MeasureString(w, font).Width).DefaultIfEmpty(0).Max();
+            double room = columnPoints - 2 * Unit.FromCentimeter(0.12).Point - 1;
+            return widest <= room ? size : Math.Max(6, Math.Floor(size * room / widest * 10) / 10);
         }
     }
 }

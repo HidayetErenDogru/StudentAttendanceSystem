@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Data
 {
@@ -144,13 +145,13 @@ namespace StudentAttendanceSystem.Data
         private static (BackupInfo Info, byte[]? Key) Open(string path, string? recoveryKey)
         {
             if (!File.Exists(path))
-                throw new BackupException(BackupProblem.NotFound, "The backup file does not exist.");
+                throw new BackupException(BackupProblem.NotFound, L.T("The backup file does not exist."));
 
             var state = DatabaseEncryption.Probe(path);
             if (state == DatabaseFileState.Empty)
-                throw new BackupException(BackupProblem.Damaged, "The file is empty.");
+                throw new BackupException(BackupProblem.Damaged, L.T("The file is empty."));
             if (state == DatabaseFileState.Encrypted && !LooksLikePages(path))
-                throw new BackupException(BackupProblem.Damaged, "The file is not a database backup.");
+                throw new BackupException(BackupProblem.Damaged, L.T("The file is not a database backup."));
             if (state == DatabaseFileState.Plaintext)
                 return Check(path, null, KindOf(path), CreatedUtc(path));
 
@@ -158,9 +159,9 @@ namespace StudentAttendanceSystem.Data
             if (!string.IsNullOrWhiteSpace(recoveryKey))
             {
                 key = DatabaseKey.TryParseRecoveryKey(recoveryKey)
-                      ?? throw new BackupException(BackupProblem.WrongRecoveryKey, "This is not a valid recovery key. Check each group of five characters.");
+                      ?? throw new BackupException(BackupProblem.WrongRecoveryKey, L.T("This is not a valid recovery key. Check each group of five characters."));
                 if (!OpensWith(path, key))
-                    throw new BackupException(BackupProblem.WrongRecoveryKey, "This recovery key does not open the backup.");
+                    throw new BackupException(BackupProblem.WrongRecoveryKey, L.T("This recovery key does not open the backup."));
             }
             else
             {
@@ -194,25 +195,25 @@ namespace StudentAttendanceSystem.Data
                 conn.Open();
                 using (var check = new SqliteCommand("PRAGMA integrity_check;", conn))
                     if (check.ExecuteScalar() as string != "ok")
-                        throw new BackupException(BackupProblem.Damaged, "The backup is damaged: it failed SQLite's integrity check.");
+                        throw new BackupException(BackupProblem.Damaged, L.T("The backup is damaged: it failed SQLite's integrity check."));
 
                 var counts = DatabaseEncryption.RowCounts(conn);
                 if (RequiredTables.Any(t => !counts.ContainsKey(t)))
-                    throw new BackupException(BackupProblem.NotThisApplication, "The file is a database, but not a backup of this application.");
+                    throw new BackupException(BackupProblem.NotThisApplication, L.T("The file is a database, but not a backup of this application."));
 
                 int version;
                 using (var cmd = new SqliteCommand("PRAGMA user_version;", conn))
                     version = (int)cmd.ScalarInt64();
                 if (version > Migrations.All.Count)
                     throw new BackupException(BackupProblem.NewerVersion,
-                        $"The backup was made by a newer version of the application (database version {version}). Update the application first.");
+                        L.F("The backup was made by a newer version of the application (database version {0}). Update the application first.", version));
 
                 var info = new BackupInfo(path, kind, createdUtc, new FileInfo(path).Length, version, key != null, counts);
                 return (info, key);
             }
             catch (SqliteException ex)
             {
-                throw new BackupException(BackupProblem.Damaged, "The file can not be read as a database: " + ex.Message, ex);
+                throw new BackupException(BackupProblem.Damaged, L.F("The file can not be read as a database: {0}", ex.Message), ex);
             }
         }
 
@@ -254,7 +255,7 @@ namespace StudentAttendanceSystem.Data
             var (info, sourceKey) = Open(Path.GetFullPath(path), recoveryKey);
             string dbPath = Database.GetDatabasePath();
             if (string.Equals(info.Path, Path.GetFullPath(dbPath), StringComparison.OrdinalIgnoreCase))
-                throw new BackupException(BackupProblem.NotThisApplication, "The database can not be restored from itself.");
+                throw new BackupException(BackupProblem.NotThisApplication, L.T("The database can not be restored from itself."));
 
             var safety = Create(BackupKind.BeforeRestore, nowUtc);
 

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
@@ -12,19 +13,19 @@ namespace StudentAttendanceSystem.Forms
         private readonly bool _canManageEnrollments;
 
         public CoursesPage(CourseService service, IUserDialogs dialogs, bool readOnly = false, bool canManageEnrollments = true)
-            : base(PageKey.Courses, "Courses", "Add, edit and remove courses, and choose which students take each course.", dialogs,
-                "course",
+            : base(PageKey.Courses, L.T("Courses"), L.T("Add, edit and remove courses, and choose which students take each course."), dialogs,
+                ManagementTexts.Courses(),
                 new[]
                 {
-                    new EditorField<Course>("Course code", false, c => c.CourseCode, "e.g. SPM401"),
-                    new EditorField<Course>("Course name", true, c => c.CourseName),
-                    new EditorField<Course>("Instructor", false, c => c.InstructorName)
+                    new EditorField<Course>(L.T("Course code"), false, c => c.CourseCode, L.F("e.g. {0}", "SPM401")),
+                    new EditorField<Course>(L.T("Course name"), true, c => c.CourseName),
+                    new EditorField<Course>(L.T("Instructor"), false, c => c.InstructorName)
                 },
-                "Search courses", "All instructors")
+                L.T("Search courses"), L.T("All instructors"))
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
 
-            EnrollmentButton = new AppButton("Manage students", ButtonKind.Secondary, Glyphs.Enrollments);
+            EnrollmentButton = new AppButton(L.T("Manage students"), ButtonKind.Secondary, Glyphs.Enrollments);
             EnrollmentButton.Click += (s, e) =>
             {
                 if (Editing != null && CanLeave())
@@ -33,7 +34,7 @@ namespace StudentAttendanceSystem.Forms
             EditorButtons.Controls.Add(EnrollmentButton);
             EnrollmentButton.Visible = false;
             _canManageEnrollments = canManageEnrollments;
-            if (readOnly) MakeReadOnly("The courses assigned to you. Only an administrator can add, change or remove courses.");
+            if (readOnly) MakeReadOnly(L.T("The courses assigned to you. Only an administrator can add, change or remove courses."));
         }
 
         public AppButton EnrollmentButton { get; }
@@ -52,9 +53,9 @@ namespace StudentAttendanceSystem.Forms
 
         protected override void AddColumns(AppGrid grid)
         {
-            grid.AddText("Code", "Code", nameof(Course.CourseCode), fit: true);
-            grid.AddText("CourseName", "Course name", nameof(Course.CourseName), 55, 140);
-            grid.AddText("Instructor", "Instructor", nameof(Course.InstructorName), 45, 110);
+            grid.AddText("Code", L.T("Code"), nameof(Course.CourseCode), fit: true);
+            grid.AddText("CourseName", L.T("Course name"), nameof(Course.CourseName), 55, 140);
+            grid.AddText("Instructor", L.T("Instructor"), nameof(Course.InstructorName), 45, 110);
         }
 
         protected override Course Build(int id, IReadOnlyList<string> v) => new()

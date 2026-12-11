@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
@@ -41,7 +42,7 @@ namespace StudentAttendanceSystem.Forms
         public WeeklyChartKind Kind { get; }
 
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public string EmptyText { get; set; } = "No attendance recorded yet.";
+        public string EmptyText { get; set; } = L.T("No attendance recorded yet.");
 
         public IReadOnlyList<WeeklyAttendance> Weeks => _weeks;
 
@@ -56,19 +57,19 @@ namespace StudentAttendanceSystem.Forms
         public void ApplyTheme(Palette p) => Invalidate();
 
         /// <summary>Short label of a week, e.g. "09 Mar" (English, whatever the Windows language).</summary>
-        public static string WeekLabel(DateTime weekStart) => weekStart.ToString("dd MMM", CultureInfo.InvariantCulture);
+        public static string WeekLabel(DateTime weekStart) => weekStart.ToString("dd MMM", L.Culture);
 
         /// <summary>Text of a week for the tooltip and screen readers.</summary>
         public static string WeekText(WeeklyAttendance w)
         {
-            string range = $"{w.WeekStart.ToString("dd MMM", CultureInfo.InvariantCulture)} – {w.WeekStart.AddDays(6).ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}";
-            if (w.Total == 0) return $"Week of {range}: no lessons recorded";
-            return $"Week of {range}: {DashboardPage.Percent(w.Rate ?? 0)} attendance · {w.Present} present · {w.Absent} absent · {w.Excused} excused";
+            string range = $"{w.WeekStart.ToString("dd MMM", L.Culture)} – {w.WeekStart.AddDays(6).ToString("dd MMM yyyy", L.Culture)}";
+            if (w.Total == 0) return L.F("Week of {0}: no lessons recorded", range);
+            return L.F("Week of {0}: {1} attendance · {2} present · {3} absent · {4} excused", range, DashboardPage.Percent(w.Rate ?? 0), w.Present, w.Absent, w.Excused);
         }
 
         private string Describe()
         {
-            string what = Kind == WeeklyChartKind.AttendanceRate ? "Weekly attendance rate" : "Weekly absences";
+            string what = Kind == WeeklyChartKind.AttendanceRate ? L.T("Weekly attendance rate") : L.T("Weekly absences");
             return _weeks.Count == 0 ? $"{what}: {EmptyText}" : $"{what}. " + string.Join(". ", _weeks.Select(WeekText));
         }
 
@@ -133,8 +134,8 @@ namespace StudentAttendanceSystem.Forms
         private void PaintLegend(Graphics g, Palette p)
         {
             var items = Kind == WeeklyChartKind.AttendanceRate
-                ? new[] { ("Attendance rate", p.Primary) }
-                : new[] { ("Absent", p.Danger), ("Excused", ExcusedColor(p)) };
+                ? new[] { (L.T("Attendance rate"), p.Primary) }
+                : new[] { (L.T("Absent"), p.Danger), (L.T("Excused"), ExcusedColor(p)) };
             int x = PlotArea.X;
             int u = Unit;
             foreach (var (text, color) in items)
@@ -157,7 +158,7 @@ namespace StudentAttendanceSystem.Forms
             {
                 int y = plot.Bottom - plot.Height * i / 4;
                 g.DrawLine(pen, plot.X, y, plot.Right, y);
-                string label = Kind == WeeklyChartKind.AttendanceRate ? $"{25 * i}%" : (max * i / 4).ToString(CultureInfo.InvariantCulture);
+                string label = Kind == WeeklyChartKind.AttendanceRate ? L.Percent(0.25 * i, "0") : (max * i / 4).ToString(CultureInfo.InvariantCulture);
                 var size = TextRenderer.MeasureText(label, Font);
                 TextRenderer.DrawText(g, label, Font, new Point(plot.X - size.Width - Unit / 4, y - size.Height / 2), p.TextMuted);
             }

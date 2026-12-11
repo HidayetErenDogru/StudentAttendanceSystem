@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Data
 {
@@ -26,8 +27,8 @@ namespace StudentAttendanceSystem.Data
     public sealed class DatabaseVersionException : Exception
     {
         public DatabaseVersionException(int fileVersion, int supportedVersion)
-            : base($"This database uses schema version {fileVersion}, but this version of the application " +
-                   $"supports up to version {supportedVersion}. Please use a newer version of the application.")
+            : base(L.F("This database uses schema version {0}, but this version of the application supports up to version {1}. Please use a newer version of the application.",
+                fileVersion, supportedVersion))
         {
             FileVersion = fileVersion;
             SupportedVersion = supportedVersion;

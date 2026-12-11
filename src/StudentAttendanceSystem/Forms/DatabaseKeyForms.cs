@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Windows.Forms;
 
+using StudentAttendanceSystem.Localization;
+
 namespace StudentAttendanceSystem.Forms
 {
     /// <summary>
@@ -11,11 +13,9 @@ namespace StudentAttendanceSystem.Forms
     public sealed class DatabaseRecoveryKeyForm : AccountForm
     {
         public DatabaseRecoveryKeyForm(string recoveryKey, bool firstTime)
-            : base("Database recovery key",
-                   (firstTime ? "The database is now encrypted. " : "") +
-                   "Its key is stored on this computer. If the computer breaks, Windows is reinstalled or the database " +
-                   "is moved to another computer, only this recovery key opens it. Print it or store it in a password " +
-                   "manager, away from this computer. Anyone with the recovery key and a copy of the database can read it.")
+            : base(L.T("Database recovery key"),
+                   (firstTime ? L.T("The database is now encrypted.") + " " : "") +
+                   L.T("Its key is stored on this computer. If the computer breaks, Windows is reinstalled or the database is moved to another computer, only this recovery key opens it. Print it or store it in a password manager, away from this computer. Anyone with the recovery key and a copy of the database can read it."))
         {
             KeyBox = new TextBox
             {
@@ -28,18 +28,18 @@ namespace StudentAttendanceSystem.Forms
                 Width = FieldWidth,
                 Height = 54,
                 Margin = new Padding(0, 0, 0, 12),
-                AccessibleName = "Recovery key"
+                AccessibleName = L.T("Recovery key")
             };
             AddControl(KeyBox);
 
-            Stored = new CheckBox { Text = "I have stored the recovery key in a safe place", AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
+            Stored = new CheckBox { Text = L.T("I have stored the recovery key in a safe place"), AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
             AddControl(Stored);
 
-            var copy = new AppButton("Copy", ButtonKind.Secondary);
+            var copy = new AppButton(L.T("Copy"), ButtonKind.Secondary);
             copy.Click += (s, e) => Clipboard.SetText(recoveryKey);
-            ContinueButton = new AppButton("Continue", ButtonKind.Primary) { Enabled = false };
+            ContinueButton = new AppButton(L.T("Continue"), ButtonKind.Primary) { Enabled = false };
             ContinueButton.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
-            LaterButton = new AppButton(firstTime ? "Remind me later" : "Close", ButtonKind.Secondary);
+            LaterButton = new AppButton(firstTime ? L.T("Remind me later") : L.T("Close"), ButtonKind.Secondary);
             LaterButton.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             Stored.CheckedChanged += (s, e) => ContinueButton.Enabled = Stored.Checked;
             AddButtons(ContinueButton, copy, LaterButton);
@@ -68,17 +68,17 @@ namespace StudentAttendanceSystem.Forms
     public sealed class UnlockDatabaseForm : AccountForm
     {
         private readonly Func<string, bool> _unlock;
-        private readonly string _what;
+        private readonly string _wrongKey;
 
-        public UnlockDatabaseForm(string reason, Func<string, bool> unlock, string title = "Unlock the database", string what = "database")
-            : base(title, reason + " Enter the recovery key that an administrator stored when the database was encrypted.")
+        public UnlockDatabaseForm(string reason, Func<string, bool> unlock, string? title = null, string? wrongKeyMessage = null)
+            : base(title ?? L.T("Unlock the database"), reason + " " + L.T("Enter the recovery key that an administrator stored when the database was encrypted."))
         {
             _unlock = unlock ?? throw new ArgumentNullException(nameof(unlock));
-            _what = what;
-            KeyBox = AddField("Recovery key", Glyphs.Lock, maxLength: 80);
-            UnlockButton = new AppButton("Unlock", ButtonKind.Primary);
+            _wrongKey = wrongKeyMessage ?? L.T("This recovery key does not open the database. Check each group of five characters.");
+            KeyBox = AddField(L.T("Recovery key"), Glyphs.Lock, maxLength: 80);
+            UnlockButton = new AppButton(L.T("Unlock"), ButtonKind.Primary);
             UnlockButton.Click += (s, e) => TryUnlock();
-            var exit = new AppButton("Exit", ButtonKind.Secondary);
+            var exit = new AppButton(L.T("Exit"), ButtonKind.Secondary);
             exit.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             AddButtons(UnlockButton, exit);
             AcceptButton = UnlockButton;
@@ -102,7 +102,7 @@ namespace StudentAttendanceSystem.Forms
             }
             FailedAttempts++;
             KeyBox.Box.SelectAll();
-            ShowError($"This recovery key does not open the {_what}. Check each group of five characters.");
+            ShowError(_wrongKey);
         }
     }
 }

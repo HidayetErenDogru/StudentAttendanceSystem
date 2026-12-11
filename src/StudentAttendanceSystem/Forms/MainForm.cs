@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
@@ -52,7 +53,7 @@ namespace StudentAttendanceSystem.Forms
             SuspendLayout();
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
-            Text = AppTitle;
+            Text = L.T(AppTitle);
             Icon = Logo.LoadIcon() ?? Icon;
             Font = Theme.Body;
             Size = new Size(1320, 840);
@@ -83,6 +84,15 @@ namespace StudentAttendanceSystem.Forms
         public IReadOnlyDictionary<PageKey, Page> Pages => _pages;
         public IReadOnlyDictionary<PageKey, NavButton> NavButtons => _nav;
         public NavButton ThemeButton { get; private set; } = null!;
+
+        /// <summary>Opens the list of interface languages.</summary>
+        public NavButton LanguageButton { get; private set; } = null!;
+
+        /// <summary>
+        /// Set when the window closed to be built again in this language (see <see cref="ChangeLanguage"/>).
+        /// The user stays signed in.
+        /// </summary>
+        public AppLanguage? RequestedLanguage { get; private set; }
 
         /// <summary>The signed-in user this window was opened for.</summary>
         public Models.UserSession User { get; }
@@ -123,7 +133,7 @@ namespace StudentAttendanceSystem.Forms
             if (PresentRecoveryKey(this, _security.RevealRecoveryKey()))
             {
                 _security.ConfirmRecoveryKeyStored();
-                CurrentPage?.Toast.Show(MessageKind.Success, "Thank you. The recovery key is confirmed as stored.");
+                CurrentPage?.Toast.Show(MessageKind.Success, L.T("Thank you. The recovery key is confirmed as stored."));
             }
         }
 
@@ -135,17 +145,17 @@ namespace StudentAttendanceSystem.Forms
 
             var items = new (PageKey Key, string Text, string Glyph)[]
             {
-                (PageKey.Dashboard, "Dashboard", Glyphs.Dashboard),
-                (PageKey.Students, "Students", Glyphs.Students),
-                (PageKey.Courses, "Courses", Glyphs.Courses),
-                (PageKey.Enrollments, "Enrollments", Glyphs.Enrollments),
-                (PageKey.Attendance, "Take Attendance", Glyphs.Attendance),
-                (PageKey.History, "Attendance History", Glyphs.History),
-                (PageKey.Reports, "Reports", Glyphs.Reports),
-                (PageKey.Users, "Users", Glyphs.Users),
-                (PageKey.Notifications, "Notifications", Glyphs.Notifications),
-                (PageKey.AuditLog, "Audit Log", Glyphs.AuditLog),
-                (PageKey.Backup, "Backup", Glyphs.Backup),
+                (PageKey.Dashboard, L.T("Dashboard"), Glyphs.Dashboard),
+                (PageKey.Students, L.T("Students"), Glyphs.Students),
+                (PageKey.Courses, L.T("Courses"), Glyphs.Courses),
+                (PageKey.Enrollments, L.T("Enrollments"), Glyphs.Enrollments),
+                (PageKey.Attendance, L.T("Take Attendance"), Glyphs.Attendance),
+                (PageKey.History, L.T("Attendance History"), Glyphs.History),
+                (PageKey.Reports, L.T("Reports"), Glyphs.Reports),
+                (PageKey.Users, L.T("Users"), Glyphs.Users),
+                (PageKey.Notifications, L.T("Notifications"), Glyphs.Notifications),
+                (PageKey.AuditLog, L.T("Audit Log"), Glyphs.AuditLog),
+                (PageKey.Backup, L.T("Backup"), Glyphs.Backup),
             }.Where(item => _pages.ContainsKey(item.Key)).ToArray();
 
             _menuOrder.AddRange(items.Select(item => item.Key));
@@ -162,12 +172,12 @@ namespace StudentAttendanceSystem.Forms
                 menu.Controls.Add(button);
             }
 
-            var section = new TextLabel("MENU", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(24, 6, 0, 0), Font = Theme.SmallBold };
+            var section = new TextLabel(L.T("MENU"), TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(24, 6, 0, 0), Font = Theme.SmallBold };
             _menuHeading = section;
 
             var brand = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(24, 4, 16, 12) };
-            var brandTitle = new TextLabel("Attendance", TextStyle.Heading) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(40, 0, 0, 0) };
-            var brandSub = new TextLabel("Management System", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 22, Padding = new Padding(40, 0, 0, 0) };
+            var brandTitle = new TextLabel(L.T("Attendance"), TextStyle.Heading) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(40, 0, 0, 0) };
+            var brandSub = new TextLabel(L.T("Management System"), TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 22, Padding = new Padding(40, 0, 0, 0) };
             var logo = new LogoBox { Location = new Point(22, 10), Size = new Size(30, 30) };
             brand.Controls.Add(brandSub);
             brand.Controls.Add(brandTitle);
@@ -179,11 +189,19 @@ namespace StudentAttendanceSystem.Forms
             var themeHost = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8, 0, 8, 0) };
             themeHost.Controls.Add(ThemeButton);
 
+            LanguageButton = new NavButton(L.NativeName(L.Language), Glyphs.Globe) { Dock = DockStyle.Bottom, Height = 44 };
+            LanguageButton.AccessibleName = L.T("Language") + ": " + L.NativeName(L.Language);
+            LanguageButton.Click += (s, e) => ShowLanguageMenu();
+            _tips.SetToolTip(LanguageButton, L.T("Language"));
+            var languageHost = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8, 0, 8, 0) };
+            languageHost.Controls.Add(LanguageButton);
+
             sidebar.Controls.Add(menu);
             sidebar.Controls.Add(section);
             sidebar.Controls.Add(brand);
             sidebar.Controls.Add(BuildAccountPanel());
             sidebar.Controls.Add(themeHost);
+            sidebar.Controls.Add(languageHost);
             UpdateThemeButton();
             return sidebar;
         }
@@ -201,20 +219,20 @@ namespace StudentAttendanceSystem.Forms
             row.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            string role = User.IsAdmin ? "Administrator" : "Instructor";
+            string role = L.T(User.IsAdmin ? "Administrator" : "Instructor");
             var name = new TextLabel(User.DisplayName, TextStyle.Strong) { Dock = DockStyle.Fill, AutoSize = false, AutoEllipsis = true, Margin = new Padding(16, 0, 4, 0), TextAlign = ContentAlignment.BottomLeft };
             var detail = new TextLabel(role, TextStyle.Small) { Dock = DockStyle.Fill, AutoSize = false, AutoEllipsis = true, Margin = new Padding(16, 0, 4, 0), TextAlign = ContentAlignment.MiddleLeft };
             UserLabel = name;
             RoleLabel = detail;
 
-            ChangePasswordButton = new NavButton("Change password", Glyphs.Lock) { IconOnly = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+            ChangePasswordButton = new NavButton(L.T("Change password"), Glyphs.Lock) { IconOnly = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
             ChangePasswordButton.Click += (s, e) => OpenChangePassword();
-            SignOutButton = new NavButton("Sign out", Glyphs.SignOut) { IconOnly = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+            SignOutButton = new NavButton(L.T("Sign out"), Glyphs.SignOut) { IconOnly = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
             SignOutButton.Click += (s, e) => SignOut();
 
             _tips.SetToolTip(name, $"{User.DisplayName} ({User.UserName}) · {role}");
-            _tips.SetToolTip(ChangePasswordButton, "Change password");
-            _tips.SetToolTip(SignOutButton, "Sign out");
+            _tips.SetToolTip(ChangePasswordButton, L.T("Change password"));
+            _tips.SetToolTip(SignOutButton, L.T("Sign out"));
 
             row.Controls.Add(name, 0, 0);
             row.SetColumnSpan(name, 3);
@@ -234,7 +252,7 @@ namespace StudentAttendanceSystem.Forms
         private void OpenChangePassword()
         {
             if (ChangePassword(this, _auth))
-                CurrentPage?.Toast.Show(MessageKind.Success, "Your password was changed.");
+                CurrentPage?.Toast.Show(MessageKind.Success, L.T("Your password was changed."));
         }
 
         /// <summary>Closes the window and returns to the sign-in window (unless the current page keeps unsaved work).</summary>
@@ -316,7 +334,7 @@ namespace StudentAttendanceSystem.Forms
                 if (CurrentPage != null) CurrentPage.Visible = false;
                 CurrentPage = target;
                 foreach (var (k, b) in _nav) b.Selected = k == key;
-                Text = $"{target.Title} - {AppTitle}";
+                Text = $"{target.Title} - {L.T(AppTitle)}";
             }
             target.OnNavigatedTo(argument);
             return true;
@@ -342,7 +360,7 @@ namespace StudentAttendanceSystem.Forms
             var next = Theme.Current.Mode == ThemeMode.Dark ? ThemeMode.Light : ThemeMode.Dark;
             Theme.Set(next);
             if (!_preferences.TrySaveTheme(next))
-                CurrentPage?.Toast.Show(MessageKind.Warning, "The theme was changed, but it could not be saved for the next start.");
+                CurrentPage?.Toast.Show(MessageKind.Warning, L.T("The theme was changed, but it could not be saved for the next start."));
         }
 
         private void Theme_Changed(object? sender, EventArgs e)
@@ -354,10 +372,35 @@ namespace StudentAttendanceSystem.Forms
         private void UpdateThemeButton()
         {
             bool dark = Theme.Current.Mode == ThemeMode.Dark;
-            ThemeButton.Text = dark ? "Light mode" : "Dark mode";
+            ThemeButton.Text = dark ? L.T("Light mode") : L.T("Dark mode");
             ThemeButton.Glyph = dark ? Glyphs.Sun : Glyphs.Moon;
             ThemeButton.AccessibleName = ThemeButton.Text;
             ThemeButton.Invalidate();
+        }
+
+        private void ShowLanguageMenu()
+        {
+            var menu = new ContextMenuStrip { Font = Theme.Body };
+            foreach (var language in L.All)
+            {
+                var item = new ToolStripMenuItem(L.NativeName(language)) { Checked = language == L.Language };
+                item.Click += (s, e) => BeginInvoke(new Action(() => ChangeLanguage(language)));
+                menu.Items.Add(item);
+            }
+            menu.Closed += (s, e) => BeginInvoke(new Action(menu.Dispose));
+            menu.Show(LanguageButton, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
+        }
+
+        /// <summary>
+        /// Closes the window so that it is built again in <paramref name="language"/>; the user stays signed in
+        /// and the same page opens. Nothing happens when the current page keeps unsaved work.
+        /// </summary>
+        public void ChangeLanguage(AppLanguage language)
+        {
+            if (language == L.Language) return;
+            RequestedLanguage = language;
+            Close();
+            if (!IsDisposed && Visible) RequestedLanguage = null;     // the page asked to stay
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

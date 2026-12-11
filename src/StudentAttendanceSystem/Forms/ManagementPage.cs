@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
@@ -24,13 +25,13 @@ namespace StudentAttendanceSystem.Forms
         private readonly TextLabel _requiredNote;
 
         protected ManagementPage(PageKey key, string title, string subtitle, IUserDialogs dialogs,
-            string noun, IEnumerable<EditorField<T>> fields, string searchPlaceholder, string? filterAllText = null)
+            ManagementTexts texts, IEnumerable<EditorField<T>> fields, string searchPlaceholder, string? filterAllText = null)
             : base(key, title, subtitle, dialogs)
         {
-            Noun = noun;
+            Texts = texts;
             _fields = fields.ToList();
 
-            NewButton = new AppButton($"New {noun}", ButtonKind.Primary, Glyphs.Add);
+            NewButton = new AppButton(texts.New, ButtonKind.Primary, Glyphs.Add);
             NewButton.Click += (s, e) => StartNew();
             Actions.Controls.Add(NewButton);
 
@@ -49,7 +50,7 @@ namespace StudentAttendanceSystem.Forms
             }
             toolbarControls.Add(Count);
 
-            Grid = new AppGrid { EmptyText = $"No {noun}s found." };
+            Grid = new AppGrid { EmptyText = texts.NoneFound };
             AddColumns(Grid);
             Grid.SelectionChanged += Grid_SelectionChanged;
 
@@ -93,7 +94,7 @@ namespace StudentAttendanceSystem.Forms
             editor.HorizontalScroll.Visible = false;
             editor.AutoScroll = true;
             editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            DeleteButton = new AppButton("Delete", ButtonKind.DangerGhost, Glyphs.Delete) { Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(8, 0, 0, 0) };
+            DeleteButton = new AppButton(L.T("Delete"), ButtonKind.DangerGhost, Glyphs.Delete) { Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(8, 0, 0, 0) };
             DeleteButton.Click += (s, e) => DeleteSelected();
             var titleRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
             titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -116,13 +117,13 @@ namespace StudentAttendanceSystem.Forms
             }
             editor.Controls.Add(Errors);
 
-            SaveButton = new AppButton("Save", ButtonKind.Primary, Glyphs.Save);
+            SaveButton = new AppButton(L.T("Save"), ButtonKind.Primary, Glyphs.Save);
             SaveButton.Click += (s, e) => SaveEditor();
-            CancelButton = new AppButton("Clear", ButtonKind.Secondary);
+            CancelButton = new AppButton(L.T("Clear"), ButtonKind.Secondary);
             CancelButton.Click += (s, e) => CancelEditing();
             EditorButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
             EditorButtons.Controls.AddRange(new Control[] { SaveButton, CancelButton });
-            _requiredNote = new TextLabel("* Required", TextStyle.Small) { Margin = new Padding(0, 0, 0, 4) };
+            _requiredNote = new TextLabel(L.T("* Required"), TextStyle.Small) { Margin = new Padding(0, 0, 0, 4) };
             editor.Controls.Add(_requiredNote);
 
             // The fields scroll on small windows; the buttons stay visible below them.
@@ -173,7 +174,7 @@ namespace StudentAttendanceSystem.Forms
 
         // ---- what a concrete page provides -----------------------------------------------------
 
-        protected string Noun { get; }
+        protected ManagementTexts Texts { get; }
         protected string? FilterAllText { get; }
 
         protected abstract List<T> LoadAll();
@@ -223,7 +224,7 @@ namespace StudentAttendanceSystem.Forms
             SaveButton.Visible = false;
             CancelButton.Visible = false;
             // The note stays as the last row, so the free space goes below it and not between the fields.
-            _requiredNote.Text = "Read only. Only an administrator can make changes.";
+            _requiredNote.Text = L.T("Read only. Only an administrator can make changes.");
             foreach (var input in Inputs) input.Box.ReadOnly = true;
             ShowInEditor(Editing);
         }
@@ -244,7 +245,7 @@ namespace StudentAttendanceSystem.Forms
 
         public override bool CanLeave()
         {
-            if (!IsDirty || ConfirmDiscard($"this {Noun}"))
+            if (!IsDirty || ConfirmDiscard(Texts.DiscardWhat))
             {
                 ShowInEditor(Editing == null ? null : _all.FirstOrDefault(i => IdOf(i) == IdOf(Editing)));
                 return true;
@@ -257,7 +258,7 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Reads the list again and keeps (or sets) the selection.</summary>
         protected void Reload(int? selectId = null)
         {
-            if (!TryRun($"Could not load the {Noun}s", "The list could not be read from the database.", () => _all = LoadAll()))
+            if (!TryRun(Texts.LoadFailed, L.T("The list could not be read from the database."), () => _all = LoadAll()))
                 return;
 
             if (_filter != null)
@@ -302,11 +303,11 @@ namespace StudentAttendanceSystem.Forms
 
             bool filtered = shown.Count != _all.Count;
             Count.Text = filtered
-                ? $"{shown.Count} of {_all.Count} {Noun}s"
-                : $"{_all.Count} {NotificationText.Plural(_all.Count, Noun, Noun + "s")}";
+                ? ManagementTexts.Format(Texts.CountFiltered, shown.Count, _all.Count)
+                : ManagementTexts.Format(_all.Count == 1 ? Texts.CountOne : Texts.CountMany, _all.Count);
             Grid.EmptyText = _all.Count == 0
-                ? (IsReadOnly ? $"No {Noun}s to show yet." : $"No {Noun}s yet. Use \"New {Noun}\" to add the first one.")
-                : $"No {Noun}s match the search.";
+                ? (IsReadOnly ? Texts.NoneYetReadOnly : Texts.NoneYet)
+                : Texts.NoMatch;
         }
 
         private void Grid_SelectionChanged(object? sender, EventArgs e)
@@ -320,7 +321,7 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Opens an item in the editor (asks first if the editor has unsaved changes).</summary>
         public bool SelectForEditing(T item)
         {
-            if (IsDirty && !ConfirmDiscard($"this {Noun}"))
+            if (IsDirty && !ConfirmDiscard(Texts.DiscardWhat))
             {
                 ApplyFilter();                         // put the selection back
                 return false;
@@ -352,20 +353,20 @@ namespace StudentAttendanceSystem.Forms
 
             if (IsReadOnly)
             {
-                EditorTitle.Text = $"{Capitalized} details";
+                EditorTitle.Text = Texts.DetailsTitle;
                 EditorHint.Text = item == null
-                    ? $"Select a {Noun} in the list to see the details."
-                    : $"{DisplayName(item)}. You can view this {Noun} but not change it.";
+                    ? Texts.SelectHint
+                    : ManagementTexts.Format(Texts.ReadOnlyHint, DisplayName(item));
             }
             else
             {
-                EditorTitle.Text = item == null ? $"New {Noun}" : $"Edit {Noun}";
+                EditorTitle.Text = item == null ? Texts.New : Texts.EditTitle;
                 EditorHint.Text = item == null
-                    ? $"Fill in the details and select \"Add {Noun}\"."
-                    : $"Editing {DisplayName(item)}. Select another row to switch, or \"New {Noun}\" to add one.";
+                    ? Texts.FillHint
+                    : ManagementTexts.Format(Texts.EditingHint, DisplayName(item));
             }
-            SaveButton.Text = item == null ? $"Add {Noun}" : "Save changes";
-            CancelButton.Text = item == null ? "Clear" : "Discard changes";
+            SaveButton.Text = item == null ? Texts.Add : L.T("Save changes");
+            CancelButton.Text = item == null ? L.T("Clear") : L.T("Discard changes");
             DeleteButton.Visible = item != null && !IsReadOnly;
             HideErrors();
             OnEditorChanged(item);
@@ -388,7 +389,7 @@ namespace StudentAttendanceSystem.Forms
         {
             if (IsReadOnly) return;
             if (Editing == null && !IsDirty) { Inputs[0].Box.Focus(); return; }
-            if (IsDirty && !ConfirmDiscard($"this {Noun}")) return;
+            if (IsDirty && !ConfirmDiscard(Texts.DiscardWhat)) return;
             _suppressSelection = true;
             Grid.ClearSelection();
             _suppressSelection = false;
@@ -429,7 +430,7 @@ namespace StudentAttendanceSystem.Forms
             var item = Build(Editing == null ? 0 : IdOf(Editing), CurrentValues());
             bool adding = Editing == null;
             ServiceResult? result = null;
-            if (!TryRun($"The {Noun} could not be saved", "Nothing was saved.", () => result = adding ? AddItem(item) : UpdateItem(item)))
+            if (!TryRun(Texts.SaveFailed, L.T("Nothing was saved."), () => result = adding ? AddItem(item) : UpdateItem(item)))
                 return;
 
             switch (result!.Status)
@@ -442,7 +443,7 @@ namespace StudentAttendanceSystem.Forms
                         _loadedValues = CurrentValues();
                         Reload();
                         ShowInEditor(null);
-                        Notify(MessageKind.Success, $"{Capitalized} {name} was added.");
+                        Notify(MessageKind.Success, ManagementTexts.Format(Texts.Added, name));
                         Inputs[0].Box.Focus();
                     }
                     else
@@ -452,7 +453,7 @@ namespace StudentAttendanceSystem.Forms
                         Reload(id);
                         var saved = _all.FirstOrDefault(i => IdOf(i) == id);
                         ShowInEditor(saved);
-                        Notify(MessageKind.Success, $"Changes to {DisplayName(saved ?? item)} were saved.");
+                        Notify(MessageKind.Success, L.F("Changes to {0} were saved.", DisplayName(saved ?? item)));
                     }
                     break;
 
@@ -463,7 +464,7 @@ namespace StudentAttendanceSystem.Forms
                     break;
 
                 case ResultStatus.NotFound:
-                    Dialogs.Show(MessageKind.Warning, $"{Capitalized} not found", result.Message);
+                    Dialogs.Show(MessageKind.Warning, Texts.NotFound, result.Message);
                     _loadedValues = CurrentValues();
                     ShowInEditor(null);
                     Reload();
@@ -489,29 +490,72 @@ namespace StudentAttendanceSystem.Forms
             var item = Editing;
             int id = IdOf(item);
             int records = 0;
-            if (!TryRun($"The {Noun} could not be deleted", "Nothing was deleted.", () => records = CountAttendance(id)))
+            if (!TryRun(Texts.DeleteFailed, L.T("Nothing was deleted."), () => records = CountAttendance(id)))
                 return;
 
             string details = records > 0
-                ? $"{DisplayName(item)} has {records} attendance {NotificationText.Plural(records, "record", "records")}. " +
-                  $"The {Noun}, these records, the enrollments and the notification history will be permanently deleted."
-                : $"{DisplayName(item)} will be permanently deleted, together with any enrollments.";
-            if (!Dialogs.Confirm($"Delete this {Noun}?", details + " This cannot be undone.", $"Delete {Noun}", destructive: true))
+                ? ManagementTexts.Format(Texts.DeleteWithRecords, DisplayName(item), L.Plural(records, "{0} attendance record", "{0} attendance records"))
+                : ManagementTexts.Format(Texts.DeleteSimple, DisplayName(item));
+            if (!Dialogs.Confirm(Texts.DeleteQuestion, details + " " + L.T("This cannot be undone."), Texts.DeleteButton, destructive: true))
                 return;
 
             ServiceResult? result = null;
-            if (!TryRun($"The {Noun} could not be deleted", "Nothing was deleted.", () => result = DeleteItem(id)))
+            if (!TryRun(Texts.DeleteFailed, L.T("Nothing was deleted."), () => result = DeleteItem(id)))
                 return;
 
             _loadedValues = CurrentValues();
             if (result!.Succeeded)
-                Notify(MessageKind.Success, $"{Capitalized} {DisplayName(item)} was deleted.");
+                Notify(MessageKind.Success, ManagementTexts.Format(Texts.Deleted, DisplayName(item)));
             else
-                Dialogs.Show(MessageKind.Warning, $"{Capitalized} not found", result.Message);
+                Dialogs.Show(MessageKind.Warning, Texts.NotFound, result.Message);
             ShowInEditor(null);
             Reload();
         }
 
-        private string Capitalized => char.ToUpperInvariant(Noun[0]) + Noun[1..];
+    }
+}
+
+namespace StudentAttendanceSystem.Forms
+{
+    /// <summary>
+    /// The sentences of a management page, written out for each kind of record: "New student" and
+    /// "New course" become different sentences in Turkish and Dutch, so they are not built from a noun.
+    /// Formats use {0}, {1} as noted.
+    /// </summary>
+    public sealed record ManagementTexts(
+        string New, string NoneFound, string DiscardWhat, string LoadFailed,
+        string CountFiltered /* {0} of {1} */, string CountOne, string CountMany /* {0} */,
+        string NoneYetReadOnly, string NoneYet, string NoMatch,
+        string DetailsTitle, string SelectHint, string ReadOnlyHint /* {0} name */,
+        string EditTitle, string FillHint, string EditingHint /* {0} name */, string Add,
+        string SaveFailed, string Added /* {0} name */, string NotFound, string DeleteFailed,
+        string DeleteWithRecords /* {0} name, {1} "n records" */, string DeleteSimple /* {0} name */,
+        string DeleteQuestion, string DeleteButton, string Deleted /* {0} name */)
+    {
+        public static ManagementTexts Students() => new(
+            L.T("New student"), L.T("No students found."), L.T("this student"), L.T("Could not load the students"),
+            L.T("{0} of {1} students"), L.T("{0} student"), L.T("{0} students"),
+            L.T("No students to show yet."), L.T("No students yet. Use \"New student\" to add the first one."), L.T("No students match the search."),
+            L.T("Student details"), L.T("Select a student in the list to see the details."), L.T("{0}. You can view this student but not change it."),
+            L.T("Edit student"), L.T("Fill in the details and select \"Add student\"."), L.T("Editing {0}. Select another row to switch, or \"New student\" to add one."),
+            L.T("Add student"), L.T("The student could not be saved"), L.T("Student {0} was added."), L.T("Student not found"),
+            L.T("The student could not be deleted"),
+            L.T("{0} has {1}. The student, these records, the enrollments and the notification history will be permanently deleted."),
+            L.T("{0} will be permanently deleted, together with any enrollments."),
+            L.T("Delete this student?"), L.T("Delete student"), L.T("Student {0} was deleted."));
+
+        public static ManagementTexts Courses() => new(
+            L.T("New course"), L.T("No courses found."), L.T("this course"), L.T("Could not load the courses"),
+            L.T("{0} of {1} courses"), L.T("{0} course"), L.T("{0} courses"),
+            L.T("No courses to show yet."), L.T("No courses yet. Use \"New course\" to add the first one."), L.T("No courses match the search."),
+            L.T("Course details"), L.T("Select a course in the list to see the details."), L.T("{0}. You can view this course but not change it."),
+            L.T("Edit course"), L.T("Fill in the details and select \"Add course\"."), L.T("Editing {0}. Select another row to switch, or \"New course\" to add one."),
+            L.T("Add course"), L.T("The course could not be saved"), L.T("Course {0} was added."), L.T("Course not found"),
+            L.T("The course could not be deleted"),
+            L.T("{0} has {1}. The course, these records, the enrollments and the notification history will be permanently deleted."),
+            L.T("{0} will be permanently deleted, together with any enrollments."),
+            L.T("Delete this course?"), L.T("Delete course"), L.T("Course {0} was deleted."));
+
+        public static string Format(string format, params object?[] args) => string.Format(L.Culture, format, args);
     }
 }

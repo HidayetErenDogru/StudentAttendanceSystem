@@ -1,4 +1,6 @@
-﻿using System;
+﻿using StudentAttendanceSystem.Localization;
+
+using System;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -36,12 +38,12 @@ namespace StudentAttendanceSystem.Services
         public bool Permanent { get; }
     }
 
-    /// <summary>The texts that are sent (English, culture independent).</summary>
+    /// <summary>The texts that are sent, in the language of the interface when they are created.</summary>
     public static class NotificationMessages
     {
         /// <summary>Only facts from the database: course, day and number of absent students.</summary>
         public static string InstructorAlertText(InstructorAlert alert) =>
-            $"Instructor alert: {alert.AbsentCount} {(alert.AbsentCount == 1 ? "student was" : "students were")} absent " +
-            $"from {alert.CourseName} on {alert.Date.ToString("ddd, dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}.";
+            L.F(alert.AbsentCount == 1 ? "Instructor alert: {0} student was absent from {1} on {2}." : "Instructor alert: {0} students were absent from {1} on {2}.",
+                alert.AbsentCount, alert.CourseName, L.Date(alert.Date));
     }
 }

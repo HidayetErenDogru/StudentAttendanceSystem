@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Data
 {
@@ -27,10 +28,9 @@ namespace StudentAttendanceSystem.Data
 
         private static string MessageFor(KeyProblem problem) => problem switch
         {
-            KeyProblem.Missing => "The database is encrypted, but its key file (attendance.db.key) is missing.",
-            KeyProblem.Unreadable => "The database key can not be read on this computer. This happens when the " +
-                                     "database was moved from another computer or Windows was reinstalled.",
-            _ => "The stored key does not open this database. The database file may have been replaced."
+            KeyProblem.Missing => L.T("The database is encrypted, but its key file (attendance.db.key) is missing."),
+            KeyProblem.Unreadable => L.T("The database key can not be read on this computer. This happens when the database was moved from another computer or Windows was reinstalled."),
+            _ => L.T("The stored key does not open this database. The database file may have been replaced.")
         };
     }
 

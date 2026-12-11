@@ -292,6 +292,7 @@ namespace StudentAttendanceSystem.Forms
         public const string History = "";
         public const string Sun = "";
         public const string Moon = "";
+        public const string Globe = "\uE774";
         public const string Search = "";
         public const string Add = "";
         public const string Save = "";

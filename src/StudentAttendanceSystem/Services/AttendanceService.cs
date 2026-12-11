@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -73,7 +74,7 @@ namespace StudentAttendanceSystem.Services
                 var allowed = _enrollments.GetEnrolledStudentIds(sheet.Course.CourseID);
                 allowed.UnionWith(_attendance.GetStatusesByCourseAndDate(sheet.Course.CourseID, sheet.Date).Keys);
                 if (sheet.Entries.Any(e => !allowed.Contains(e.StudentID)))
-                    throw new AccessDeniedException("The sheet contains students who do not take this course.");
+                    throw new AccessDeniedException(L.T("The sheet contains students who do not take this course."));
             }
 
             var records = sheet.Entries.Select(e => new AttendanceRecord
@@ -95,7 +96,7 @@ namespace StudentAttendanceSystem.Services
             if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
             {
                 var candidate = new InstructorAlert(sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes));
-                string instructor = string.IsNullOrWhiteSpace(sheet.Course.InstructorName) ? "Course instructor" : sheet.Course.InstructorName!;
+                string instructor = string.IsNullOrWhiteSpace(sheet.Course.InstructorName) ? L.T("Course instructor") : sheet.Course.InstructorName!;
                 long? id = _outbox.EnqueueOnce(new NewOutboxMessage(NotificationKind.InstructorAlert, courseId, sheet.Course.CourseName,
                     sheet.Date, null, instructor, instructor, null, NotificationMessages.InstructorAlertText(candidate), candidate.AbsentCount), now);
                 if (id is long alertId)

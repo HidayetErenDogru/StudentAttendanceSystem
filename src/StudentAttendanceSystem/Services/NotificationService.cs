@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -58,7 +59,7 @@ namespace StudentAttendanceSystem.Services
             if (!_outbox.Retry(outboxId, Now()))
             {
                 _access.Audit.Record(AuditAction.NotificationRetried, AuditOutcome.Failure, "Notification", null, $"#{outboxId}: not failed or cancelled");
-                return ServiceResult.NotFound("Only failed or cancelled messages can be retried. The list may be out of date: refresh it.");
+                return ServiceResult.NotFound(L.T("Only failed or cancelled messages can be retried. The list may be out of date: refresh it."));
             }
             _access.Audit.Record(AuditAction.NotificationRetried, AuditOutcome.Success, "Notification", null, $"#{outboxId}");
             return ServiceResult.Success();
@@ -71,7 +72,7 @@ namespace StudentAttendanceSystem.Services
             if (!_outbox.Cancel(outboxId))
             {
                 _access.Audit.Record(AuditAction.NotificationCancelled, AuditOutcome.Failure, "Notification", null, $"#{outboxId}: not pending or failed");
-                return ServiceResult.NotFound("Only pending or failed messages can be cancelled. The list may be out of date: refresh it.");
+                return ServiceResult.NotFound(L.T("Only pending or failed messages can be cancelled. The list may be out of date: refresh it."));
             }
             _access.Audit.Record(AuditAction.NotificationCancelled, AuditOutcome.Success, "Notification", null, $"#{outboxId}");
             return ServiceResult.Success();

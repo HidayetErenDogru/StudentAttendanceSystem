@@ -1,4 +1,6 @@
-﻿namespace StudentAttendanceSystem.Services
+﻿using StudentAttendanceSystem.Localization;
+
+namespace StudentAttendanceSystem.Services
 {
     /// <summary>
     /// Absence rule of the course: a student may be absent <see cref="MaxAllowedAbsences"/> times;
@@ -16,15 +18,15 @@
         public static string BuildStudentMessage(int absenceCount)
         {
             if (IsFailed(absenceCount))
-                return "You have exceeded the absence limit and have failed the course.";
+                return L.T("You have exceeded the absence limit and have failed the course.");
 
             int remaining = RemainingAbsences(absenceCount);
             if (remaining == 0)
-                return "WARNING: You have no absences left. One more absence means you fail the course.";
+                return L.T("WARNING: You have no absences left. One more absence means you fail the course.");
 
             return remaining == 1
-                ? "You have 1 absence left in this course."
-                : $"You have {remaining} absences left in this course.";
+                ? L.T("You have 1 absence left in this course.")
+                : L.F("You have {0} absences left in this course.", remaining);
         }
     }
 }

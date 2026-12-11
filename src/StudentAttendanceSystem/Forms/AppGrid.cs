@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Windows.Forms;
 
+using StudentAttendanceSystem.Localization;
+
 namespace StudentAttendanceSystem.Forms
 {
     /// <summary>
@@ -36,7 +38,7 @@ namespace StudentAttendanceSystem.Forms
 
         /// <summary>Shown in the middle of the table when it has no rows.</summary>
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public string EmptyText { get; set; } = "Nothing to show.";
+        public string EmptyText { get; set; } = L.T("Nothing to show.");
 
         /// <summary>Name of the column whose values are drawn as coloured status badges.</summary>
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -211,6 +213,7 @@ namespace StudentAttendanceSystem.Forms
         {
             if (status.Length == 0) return;
             var (back, fore) = StatusColors.Badge(status, Theme.Current);
+            status = StatusColors.Display(status);
             var font = Theme.SmallBold;
             var size = TextRenderer.MeasureText(status, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             int h = font.Height;
@@ -223,7 +226,7 @@ namespace StudentAttendanceSystem.Forms
         private void PaintRate(Graphics g, Rectangle cell, double? rate)
         {
             var p = Theme.Current;
-            string text = rate is double r ? (r * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%" : "No lessons yet";
+            string text = rate is double r ? L.Percent(r, "0") : L.T("No lessons yet");
             var font = Theme.Small;
             int textWidth = TextRenderer.MeasureText("100%", font).Width + 4;
             if (rate is double value)

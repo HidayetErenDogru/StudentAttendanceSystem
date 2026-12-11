@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
@@ -26,12 +27,12 @@ namespace StudentAttendanceSystem.Forms
         private DateTime _lastDate;
 
         public AttendancePage(CourseService courses, AttendanceService attendance, IUserDialogs dialogs)
-            : base(PageKey.Attendance, "Take Attendance", "Choose a course and a date, mark each student, then save.", dialogs)
+            : base(PageKey.Attendance, L.T("Take Attendance"), L.T("Choose a course and a date, mark each student, then save."), dialogs)
         {
             _courses = courses ?? throw new ArgumentNullException(nameof(courses));
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
 
-            Course = new AppComboBox { Width = 300, Margin = new Padding(0, 0, 16, 8), AccessibleName = "Course" };
+            Course = new AppComboBox { Width = 300, Margin = new Padding(0, 0, 16, 8), AccessibleName = L.T("Course") };
             Course.SelectedIndexChanged += Course_SelectedIndexChanged;
             Date = new DateTimePicker
             {
@@ -40,55 +41,57 @@ namespace StudentAttendanceSystem.Forms
                 Width = 150,
                 Font = Theme.Body,
                 Margin = new Padding(0, 4, 16, 8),
-                AccessibleName = "Date"
+                AccessibleName = L.T("Date")
             };
             Date.Value = DateTime.Today;
             _lastDate = Date.Value.Date;
             Date.ValueChanged += Date_ValueChanged;
             Date.DropDown += (s, e) => _dateDropDownOpen = true;
             Date.CloseUp += (s, e) => { _dateDropDownOpen = false; Date_ValueChanged(s, e); };
-            var today = new AppButton("Today", ButtonKind.Ghost, Glyphs.Calendar);
+            var today = new AppButton(L.T("Today"), ButtonKind.Ghost, Glyphs.Calendar);
             today.Click += (s, e) => Date.Value = DateTime.Today;
 
             Info = new TextLabel("", TextStyle.Muted, wrap: true) { Margin = new Padding(0, 0, 0, 8) };
 
-            Search = new InputBox("Find a student", Glyphs.Search) { Width = 240, Margin = new Padding(0, 0, 12, 8) };
+            Search = new InputBox(L.T("Find a student"), Glyphs.Search) { Width = 240, Margin = new Padding(0, 0, 12, 8) };
             Search.Box.TextChanged += (s, e) => ApplyFilter();
-            var markPresent = new AppButton("Present", ButtonKind.Secondary) { AccessibleDescription = "Mark the selected students present (P)" };
+            var markPresent = new AppButton(L.T("Present"), ButtonKind.Secondary) { AccessibleDescription = L.T("Mark the selected students present (P)") };
             markPresent.Click += (s, e) => MarkSelected(AttendanceStatus.Present);
-            var markAbsent = new AppButton("Absent", ButtonKind.Secondary) { AccessibleDescription = "Mark the selected students absent (A)" };
+            var markAbsent = new AppButton(L.T("Absent"), ButtonKind.Secondary) { AccessibleDescription = L.T("Mark the selected students absent (A)") };
             markAbsent.Click += (s, e) => MarkSelected(AttendanceStatus.Absent);
-            var markExcused = new AppButton("Excused", ButtonKind.Secondary) { AccessibleDescription = "Mark the selected students excused (E)" };
+            var markExcused = new AppButton(L.T("Excused"), ButtonKind.Secondary) { AccessibleDescription = L.T("Mark the selected students excused (E)") };
             markExcused.Click += (s, e) => MarkSelected(AttendanceStatus.Excused);
-            var allPresent = new AppButton("Everyone present", ButtonKind.Ghost);
+            var allPresent = new AppButton(L.T("Everyone present"), ButtonKind.Ghost);
             allPresent.Click += (s, e) => MarkAllPresent();
             MarkButtons = new[] { markPresent, markAbsent, markExcused, allPresent };
             Counts = new TextLabel("", TextStyle.Strong) { Margin = new Padding(8, 9, 0, 8) };
 
-            Grid = new AppGrid { MultiSelect = true, StatusColumn = "Status", EmptyText = "Choose a course to load its students." };
-            Grid.AddText("Number", "Number", nameof(AttendanceEntry.StudentNumber), fit: true);
-            Grid.AddText("FullName", "Full name", nameof(AttendanceEntry.FullName), 60, 140);
-            Grid.AddText("Status", "Status", nameof(AttendanceEntry.Status), 40, 110);
+            Grid = new AppGrid { MultiSelect = true, StatusColumn = "Status", EmptyText = L.T("Choose a course to load its students.") };
+            Grid.AddText("Number", L.T("Number"), nameof(AttendanceEntry.StudentNumber), fit: true);
+            Grid.AddText("FullName", L.T("Full name"), nameof(AttendanceEntry.FullName), 60, 140);
+            Grid.AddText("Status", L.T("Status"), nameof(AttendanceEntry.Status), 40, 110);
             Grid.CellClick += Grid_CellClick;
             Grid.KeyDown += Grid_KeyDown;
 
-            var hint = new TextLabel("Tip: click a status to change it, or select rows and press P, A or E.", TextStyle.Small) { Margin = new Padding(0, 8, 0, 0) };
+            var hint = new TextLabel(L.T("Tip: click a status to change it, or select rows and press P, A or E."), TextStyle.Small) { Margin = new Padding(0, 8, 0, 0) };
 
             var content = new TableLayoutPanel { ColumnCount = 1, RowCount = 5 };
+
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));     // the toolbars wrap instead of widening the page
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            content.Controls.Add(Toolbar(InlineLabel("Course"), Course, InlineLabel("Date"), Date, today), 0, 0);
+            content.Controls.Add(Toolbar(InlineLabel(L.T("Course")), Course, InlineLabel(L.T("Date")), Date, today), 0, 0);
             content.Controls.Add(Info, 0, 1);
             content.Controls.Add(Toolbar(Search, markPresent, markAbsent, markExcused, allPresent, Counts), 0, 2);
             content.Controls.Add(Grid, 0, 3);
             content.Controls.Add(hint, 0, 4);
 
-            SaveButton = new AppButton("Save attendance", ButtonKind.Primary, Glyphs.Save);
+            SaveButton = new AppButton(L.T("Save attendance"), ButtonKind.Primary, Glyphs.Save);
             SaveButton.Click += (s, e) => Save();
-            Unsaved = new TextLabel("Unsaved changes", TextStyle.Strong) { Colour = p => p.Warning, Margin = new Padding(0, 9, 12, 0), Visible = false };
+            Unsaved = new TextLabel(L.T("Unsaved changes"), TextStyle.Strong) { Colour = p => p.Warning, Margin = new Padding(0, 9, 12, 0), Visible = false };
             Actions.Controls.AddRange(new Control[] { Unsaved, SaveButton });
 
             Body.Controls.Add(CardWith(null, content));
@@ -116,7 +119,7 @@ namespace StudentAttendanceSystem.Forms
         {
             int? wanted = argument as int? ?? _lastCourseId;
             List<Course> courses = new();
-            if (!TryRun("Could not load the courses", "The course list could not be read from the database.", () => courses = _courses.GetAll()))
+            if (!TryRun(L.T("Could not load the courses"), L.T("The course list could not be read from the database."), () => courses = _courses.GetAll()))
                 return;
 
             _suppress = true;
@@ -129,7 +132,7 @@ namespace StudentAttendanceSystem.Forms
             if (courses.Count == 0)
             {
                 ClearSheet();
-                Grid.EmptyText = "There are no courses yet. Add a course on the Courses page first.";
+                Grid.EmptyText = L.T("There are no courses yet. Add a course on the Courses page first.");
                 Info.Text = "";
                 return;
             }
@@ -139,7 +142,7 @@ namespace StudentAttendanceSystem.Forms
         public override bool CanLeave()
         {
             if (!_isDirty) return true;
-            if (!ConfirmDiscard("this attendance sheet")) return false;
+            if (!ConfirmDiscard(L.T("this attendance sheet"))) return false;
             _isDirty = false;
             UpdateState();
             return true;
@@ -153,7 +156,7 @@ namespace StudentAttendanceSystem.Forms
             var selected = (Course.SelectedItem as Course)?.CourseID;
             if (selected == _lastCourseId && _sheet != null) return;
 
-            if (_isDirty && !ConfirmDiscard("this attendance sheet"))
+            if (_isDirty && !ConfirmDiscard(L.T("this attendance sheet")))
             {
                 _suppress = true;
                 Course.SelectedIndex = (Course.DataSource as List<Course>)?.FindIndex(c => c.CourseID == _lastCourseId) ?? -1;
@@ -168,7 +171,7 @@ namespace StudentAttendanceSystem.Forms
             // While the calendar is open, wait for CloseUp so we ask only once.
             if (_suppress || _dateDropDownOpen || Date.Value.Date == _lastDate) return;
 
-            if (_isDirty && !ConfirmDiscard("this attendance sheet"))
+            if (_isDirty && !ConfirmDiscard(L.T("this attendance sheet")))
             {
                 _suppress = true;
                 Date.Value = _lastDate;
@@ -188,7 +191,7 @@ namespace StudentAttendanceSystem.Forms
             }
 
             AttendanceSheet? sheet = null;
-            if (!TryRun("Could not load the attendance sheet", "The students of this course could not be read.", () => sheet = _attendance.LoadSheet(course, Date.Value.Date)))
+            if (!TryRun(L.T("Could not load the attendance sheet"), L.T("The students of this course could not be read."), () => sheet = _attendance.LoadSheet(course, Date.Value.Date)))
             {
                 ClearSheet();
                 return;
@@ -200,15 +203,15 @@ namespace StudentAttendanceSystem.Forms
             _isDirty = false;
 
             Info.Text = sheet.Entries.Count == 0
-                ? "No students are enrolled in this course. Choose its students on the Enrollments page."
+                ? L.T("No students are enrolled in this course. Choose its students on the Enrollments page.")
                 : sheet.SavedRecordCount > 0
-                    ? $"Attendance for this lesson was already saved ({sheet.SavedRecordCount} {NotificationText.Plural(sheet.SavedRecordCount, "record", "records")}). Saving again updates it."
-                    : "New lesson: every student starts as Present. Mark the absent and excused students, then save.";
+                    ? L.F("Attendance for this lesson was already saved ({0}). Saving again updates it.", L.Plural(sheet.SavedRecordCount, "{0} record", "{0} records"))
+                    : L.T("New lesson: every student starts as Present. Mark the absent and excused students, then save.");
             Info.Colour = sheet.Entries.Count == 0 ? p => p.Warning : null;
             Info.ApplyTheme(Theme.Current);
             Grid.EmptyText = sheet.Entries.Count == 0
-                ? "No students are enrolled in this course."
-                : "No students match the search.";
+                ? L.T("No students are enrolled in this course.")
+                : L.T("No students match the search.");
             ApplyFilter();
         }
 
@@ -217,7 +220,7 @@ namespace StudentAttendanceSystem.Forms
             _sheet = null;
             _isDirty = false;
             Grid.DataSource = null;
-            Grid.EmptyText = "Choose a course to load its students.";
+            Grid.EmptyText = L.T("Choose a course to load its students.");
             UpdateState();
         }
 
@@ -290,7 +293,7 @@ namespace StudentAttendanceSystem.Forms
             var entries = SelectedEntries();
             if (entries.Count == 0)
             {
-                Notify(MessageKind.Info, "Select one or more students in the list first.");
+                Notify(MessageKind.Info, L.T("Select one or more students in the list first."));
                 return;
             }
             SetStatus(entries, status);
@@ -326,19 +329,19 @@ namespace StudentAttendanceSystem.Forms
             Grid.EndEdit();
 
             AttendanceSaveResult? result = null;
-            if (!TryRun("Attendance could not be saved", "No attendance was saved for this lesson. Please try again.",
+            if (!TryRun(L.T("Attendance could not be saved"), L.T("No attendance was saved for this lesson. Please try again."),
                     () => result = _attendance.Save(sheet)))
                 return;
 
             _isDirty = false;
             var statuses = sheet.Entries.Select(e => e.Status ?? AttendanceStatus.Present).ToList();
-            string lesson = $"{sheet.Course.CourseName} on {NotificationText.Date(sheet.Date)}";
-            Info.Text = $"Attendance for this lesson is saved ({sheet.Entries.Count} {NotificationText.Plural(sheet.Entries.Count, "record", "records")}). Saving again updates it.";
+            string lesson = L.F("{0} on {1}", sheet.Course.CourseName, NotificationText.Date(sheet.Date));
+            Info.Text = L.F("Attendance for this lesson is saved ({0}). Saving again updates it.", L.Plural(sheet.Entries.Count, "{0} record", "{0} records"));
             Info.Colour = null;
             Info.ApplyTheme(Theme.Current);
             UpdateState();
 
-            Notify(MessageKind.Success, $"Attendance saved for {lesson}. {NotificationText.Headline(result!)}");
+            Notify(MessageKind.Success, L.F("Attendance saved for {0}.", lesson) + " " + NotificationText.Headline(result!));
             if (result!.HasNotifications)
             {
                 Dialogs.ShowSaveSummary(new SaveSummary(sheet.Course.CourseName, sheet.Date,

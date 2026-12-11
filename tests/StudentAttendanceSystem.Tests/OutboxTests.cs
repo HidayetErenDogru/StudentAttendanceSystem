@@ -437,7 +437,7 @@ public class OutboxTests : IDisposable
             Assert.Equal(3, page.Shown.Count);
             Assert.Equal("1 waiting · 1 sent · 1 failed · 0 cancelled", page.SummaryLabel.Text);
 
-            page.StatusFilter.SelectedItem = OutboxStatus.Failed;
+            Assert.True(page.StatusFilter.SelectValue(OutboxStatus.Failed));
             var failed = Assert.Single(page.Shown);
             Assert.Equal("Invalid phone number", failed.Error);
 
@@ -447,7 +447,7 @@ public class OutboxTests : IDisposable
             page.RetrySelected.PerformClick();
             Assert.Empty(page.Shown);                                   // retried and sent: no longer failed
 
-            page.StatusFilter.SelectedItem = OutboxStatus.Pending;
+            Assert.True(page.StatusFilter.SelectValue(OutboxStatus.Pending));
             page.Grid.CurrentCell = page.Grid.Rows[0].Cells[0];
             _dialogs.Answer = true;
             page.CancelSelected.PerformClick();

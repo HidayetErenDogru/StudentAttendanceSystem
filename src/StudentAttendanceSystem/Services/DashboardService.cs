@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -26,9 +27,9 @@ namespace StudentAttendanceSystem.Services
     {
         public string RiskText => Risk switch
         {
-            AbsenceRisk.Failed => "Failed (absence limit exceeded)",
-            AbsenceRisk.LastWarning => "Last warning: no absences left",
-            _ => "1 absence left"
+            AbsenceRisk.Failed => L.T("Failed (absence limit exceeded)"),
+            AbsenceRisk.LastWarning => L.T("Last warning: no absences left"),
+            _ => L.T("1 absence left")
         };
     }
 

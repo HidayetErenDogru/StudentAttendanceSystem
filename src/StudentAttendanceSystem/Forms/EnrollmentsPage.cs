@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
@@ -38,17 +39,17 @@ namespace StudentAttendanceSystem.Forms
         private bool _suppress;
 
         public EnrollmentsPage(EnrollmentService service, CourseService courses, IUserDialogs dialogs)
-            : base(PageKey.Enrollments, "Enrollments", "Choose the students who take each course. Only they appear on its attendance sheet.", dialogs)
+            : base(PageKey.Enrollments, L.T("Enrollments"), L.T("Choose the students who take each course. Only they appear on its attendance sheet."), dialogs)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
             _courses = courses ?? throw new ArgumentNullException(nameof(courses));
 
-            Course = new AppComboBox { Width = 300, Margin = new Padding(0, 0, 16, 8), AccessibleName = "Course" };
+            Course = new AppComboBox { Width = 300, Margin = new Padding(0, 0, 16, 8), AccessibleName = L.T("Course") };
             Course.SelectedIndexChanged += Course_SelectedIndexChanged;
-            Search = new InputBox("Search students", Glyphs.Search) { Width = 260, Margin = new Padding(0, 0, 12, 8) };
+            Search = new InputBox(L.T("Search students"), Glyphs.Search) { Width = 260, Margin = new Padding(0, 0, 12, 8) };
             Search.Box.TextChanged += (s, e) => ApplyFilter();
-            ShowFilter = new AppComboBox { Width = 180, Margin = new Padding(0, 0, 12, 8), AccessibleName = "Show" };
-            ShowFilter.Items.AddRange(new object[] { ShowAll, ShowEnrolled, ShowNotEnrolled });
+            ShowFilter = new AppComboBox { Width = 180, Margin = new Padding(0, 0, 12, 8), AccessibleName = L.T("Show") };
+            ShowFilter.Items.AddRange(new object[] { new Choice(ShowAll, L.T(ShowAll)), new Choice(ShowEnrolled, L.T(ShowEnrolled)), new Choice(ShowNotEnrolled, L.T(ShowNotEnrolled)) });
             ShowFilter.SelectedIndex = 0;
             ShowFilter.SelectedIndexChanged += (s, e) => ApplyFilter();
 
@@ -56,15 +57,15 @@ namespace StudentAttendanceSystem.Forms
             var check = new DataGridViewCheckBoxColumn
             {
                 Name = "Enrolled",
-                HeaderText = "Enrolled",
+                HeaderText = L.T("Enrolled"),
                 DataPropertyName = nameof(EnrollmentRow.Enrolled),
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
             Grid.Columns.Add(check);
-            Grid.AddText("Number", "Number", nameof(EnrollmentRow.StudentNumber), fit: true).ReadOnly = true;
-            Grid.AddText("FullName", "Full name", nameof(EnrollmentRow.FullName), 38, 140).ReadOnly = true;
-            Grid.AddText("Department", "Department", nameof(EnrollmentRow.Department), 30, 110).ReadOnly = true;
+            Grid.AddText("Number", L.T("Number"), nameof(EnrollmentRow.StudentNumber), fit: true).ReadOnly = true;
+            Grid.AddText("FullName", L.T("Full name"), nameof(EnrollmentRow.FullName), 38, 140).ReadOnly = true;
+            Grid.AddText("Department", L.T("Department"), nameof(EnrollmentRow.Department), 30, 110).ReadOnly = true;
             Grid.MultiSelect = true;
             Grid.CurrentCellDirtyStateChanged += (s, e) =>
             {
@@ -74,25 +75,27 @@ namespace StudentAttendanceSystem.Forms
             Grid.KeyDown += Grid_KeyDown;
             Grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0 && e.ColumnIndex > 0) Toggle(new[] { e.RowIndex }); };
 
-            var selectShown = new AppButton("Enroll all shown", ButtonKind.Secondary);
+            var selectShown = new AppButton(L.T("Enroll all shown"), ButtonKind.Secondary);
             selectShown.Click += (s, e) => SetShown(true);
-            var clearShown = new AppButton("Remove all shown", ButtonKind.Secondary);
+            var clearShown = new AppButton(L.T("Remove all shown"), ButtonKind.Secondary);
             clearShown.Click += (s, e) => SetShown(false);
             Count = new TextLabel("", TextStyle.Muted) { Margin = new Padding(8, 9, 0, 8) };
 
             var content = new TableLayoutPanel { ColumnCount = 1, RowCount = 3 };
+
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));     // the toolbars wrap instead of widening the page
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            content.Controls.Add(Toolbar(InlineLabel("Course"), Course, Search, ShowFilter), 0, 0);
+            content.Controls.Add(Toolbar(InlineLabel(L.T("Course")), Course, Search, ShowFilter), 0, 0);
             content.Controls.Add(Toolbar(selectShown, clearShown, Count), 0, 1);
             content.Controls.Add(Grid, 0, 2);
 
-            SaveButton = new AppButton("Save enrollments", ButtonKind.Primary, Glyphs.Save);
+            SaveButton = new AppButton(L.T("Save enrollments"), ButtonKind.Primary, Glyphs.Save);
             SaveButton.Click += (s, e) => Save();
-            DiscardButton = new AppButton("Discard changes", ButtonKind.Secondary);
+            DiscardButton = new AppButton(L.T("Discard changes"), ButtonKind.Secondary);
             DiscardButton.Click += (s, e) => LoadCourse();
-            Unsaved = new TextLabel("Unsaved changes", TextStyle.Strong) { Colour = p => p.Warning, Margin = new Padding(0, 9, 12, 0), Visible = false };
+            Unsaved = new TextLabel(L.T("Unsaved changes"), TextStyle.Strong) { Colour = p => p.Warning, Margin = new Padding(0, 9, 12, 0), Visible = false };
             Actions.Controls.AddRange(new Control[] { Unsaved, DiscardButton, SaveButton });
 
             Body.Controls.Add(CardWith(null, content));
@@ -116,7 +119,7 @@ namespace StudentAttendanceSystem.Forms
         {
             int? wanted = argument as int? ?? _courseId;
             List<Course> courses = new();
-            if (!TryRun("Could not load the courses", "The course list could not be read from the database.", () => courses = _courses.GetAll()))
+            if (!TryRun(L.T("Could not load the courses"), L.T("The course list could not be read from the database."), () => courses = _courses.GetAll()))
                 return;
 
             _suppress = true;
@@ -131,7 +134,7 @@ namespace StudentAttendanceSystem.Forms
         public override bool CanLeave()
         {
             if (!IsDirty) return true;
-            if (!ConfirmDiscard("the enrollments")) return false;
+            if (!ConfirmDiscard(L.T("the enrollments"))) return false;
             LoadCourse();
             return true;
         }
@@ -141,7 +144,7 @@ namespace StudentAttendanceSystem.Forms
             if (_suppress) return;
             var selected = (Course.SelectedItem as Course)?.CourseID;
             if (selected == _courseId) return;
-            if (IsDirty && !ConfirmDiscard("the enrollments"))
+            if (IsDirty && !ConfirmDiscard(L.T("the enrollments")))
             {
                 _suppress = true;
                 int back = (Course.DataSource as List<Course>)?.FindIndex(c => c.CourseID == _courseId) ?? -1;
@@ -160,7 +163,7 @@ namespace StudentAttendanceSystem.Forms
             _loaded = new();
             if (_courseId is int id)
             {
-                TryRun("Could not load the enrollments", "The student list could not be read from the database.", () =>
+                TryRun(L.T("Could not load the enrollments"), L.T("The student list could not be read from the database."), () =>
                 {
                     _rows = _service.GetOptions(id).Select(o => new EnrollmentRow(o.Student, o.Enrolled)).ToList();
                     _loaded = _rows.Where(r => r.Enrolled).Select(r => r.Student.StudentID).ToHashSet();
@@ -171,7 +174,7 @@ namespace StudentAttendanceSystem.Forms
 
         private void ApplyFilter()
         {
-            string show = ShowFilter.SelectedItem as string ?? ShowAll;
+            string show = ShowFilter.Selected as string ?? ShowAll;
             var shown = _rows
                 .Where(r => show == ShowAll || (show == ShowEnrolled) == r.Enrolled)
                 .Where(r => ListFilter.Matches(Search.Value, r.StudentNumber, r.FullName, r.Department))
@@ -179,17 +182,17 @@ namespace StudentAttendanceSystem.Forms
             Grid.DataSource = shown;
             Grid.ClearSelection();
             Grid.EmptyText = _courseId == null
-                ? "There are no courses yet. Add a course on the Courses page first."
+                ? L.T("There are no courses yet. Add a course on the Courses page first.")
                 : _rows.Count == 0
-                    ? "There are no students yet. Add students on the Students page first."
-                    : "No students match the search.";
+                    ? L.T("There are no students yet. Add students on the Students page first.")
+                    : L.T("No students match the search.");
             UpdateState();
         }
 
         private void UpdateState()
         {
             int enrolled = _rows.Count(r => r.Enrolled);
-            Count.Text = _courseId == null ? "" : $"{enrolled} of {_rows.Count} {NotificationText.Plural(_rows.Count, "student", "students")} enrolled";
+            Count.Text = _courseId == null ? "" : L.F("{0} of {1} enrolled", enrolled, L.Plural(_rows.Count, "{0} student", "{0} students"));
             bool dirty = IsDirty;
             Unsaved.Visible = dirty;
             SaveButton.Enabled = dirty;
@@ -227,12 +230,12 @@ namespace StudentAttendanceSystem.Forms
             if (_courseId is not int id) return;
             Grid.EndEdit();
             var ids = _rows.Where(r => r.Enrolled).Select(r => r.Student.StudentID).ToList();
-            if (!TryRun("Enrollments could not be saved", "The enrollment list was not changed.", () => _service.Save(id, ids)))
+            if (!TryRun(L.T("Enrollments could not be saved"), L.T("The enrollment list was not changed."), () => _service.Save(id, ids)))
                 return;
 
-            string course = (Course.SelectedItem as Course)?.CourseName ?? "the course";
+            string course = (Course.SelectedItem as Course)?.CourseName ?? L.T("the course");
             LoadCourse();
-            Notify(MessageKind.Success, $"Enrollments saved: {ids.Count} {NotificationText.Plural(ids.Count, "student takes", "students take")} {course}.");
+            Notify(MessageKind.Success, L.F("Enrollments saved: {0}", L.F(ids.Count == 1 ? "{0} student takes {1}." : "{0} students take {1}.", ids.Count, course)));
         }
     }
 }

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
@@ -11,20 +12,20 @@ namespace StudentAttendanceSystem.Forms
         private readonly StudentService _service;
 
         public StudentsPage(StudentService service, IUserDialogs dialogs, bool readOnly = false)
-            : base(PageKey.Students, "Students", "Add, edit and remove students. Search by number, name, department or phone.", dialogs,
-                "student",
+            : base(PageKey.Students, L.T("Students"), L.T("Add, edit and remove students. Search by number, name, department or phone."), dialogs,
+                ManagementTexts.Students(),
                 new[]
                 {
-                    new EditorField<Student>("Student number", true, s => s.StudentNumber, "e.g. 20250101"),
-                    new EditorField<Student>("Full name", true, s => s.FullName),
-                    new EditorField<Student>("Department", false, s => s.Department),
-                    new EditorField<Student>("Class level", false, s => s.ClassLevel, "e.g. 4"),
-                    new EditorField<Student>("Phone number", false, s => s.PhoneNumber, "Used for SMS (simulated)")
+                    new EditorField<Student>(L.T("Student number"), true, s => s.StudentNumber, L.F("e.g. {0}", "20250101")),
+                    new EditorField<Student>(L.T("Full name"), true, s => s.FullName),
+                    new EditorField<Student>(L.T("Department"), false, s => s.Department),
+                    new EditorField<Student>(L.T("Class level"), false, s => s.ClassLevel, L.F("e.g. {0}", "4")),
+                    new EditorField<Student>(L.T("Phone number"), false, s => s.PhoneNumber, L.T("Used for SMS (simulated)"))
                 },
-                "Search students", "All departments")
+                L.T("Search students"), L.T("All departments"))
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
-            if (readOnly) MakeReadOnly("Students of your courses. Only an administrator can add, change or remove students.");
+            if (readOnly) MakeReadOnly(L.T("Students of your courses. Only an administrator can add, change or remove students."));
         }
 
         protected override List<Student> LoadAll() => _service.GetAll();
@@ -35,11 +36,11 @@ namespace StudentAttendanceSystem.Forms
 
         protected override void AddColumns(AppGrid grid)
         {
-            grid.AddText("Number", "Number", nameof(Student.StudentNumber), fit: true);
-            grid.AddText("FullName", "Full name", nameof(Student.FullName), 55, 120);
-            grid.AddText("Department", "Department", nameof(Student.Department), 45, 100);
-            grid.AddText("ClassLevel", "Class", nameof(Student.ClassLevel), fit: true, align: System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter);
-            grid.AddText("Phone", "Phone", nameof(Student.PhoneNumber), fit: true);
+            grid.AddText("Number", L.T("Number"), nameof(Student.StudentNumber), fit: true);
+            grid.AddText("FullName", L.T("Full name"), nameof(Student.FullName), 55, 120);
+            grid.AddText("Department", L.T("Department"), nameof(Student.Department), 45, 100);
+            grid.AddText("ClassLevel", L.T("Class"), nameof(Student.ClassLevel), fit: true, align: System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter);
+            grid.AddText("Phone", L.T("Phone"), nameof(Student.PhoneNumber), fit: true);
         }
 
         protected override Student Build(int id, IReadOnlyList<string> v) => new()

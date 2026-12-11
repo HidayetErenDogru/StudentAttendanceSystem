@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -65,7 +66,7 @@ namespace StudentAttendanceSystem.Services
     /// <summary>Thrown when the signed-in user is not allowed to do something. Nothing was read or changed.</summary>
     public sealed class AccessDeniedException : UnauthorizedAccessException
     {
-        public const string DefaultMessage = "You do not have permission to do this.";
+        public static string DefaultMessage => L.T("You do not have permission to do this.");
 
         public AccessDeniedException(string? message = null) : base(message ?? DefaultMessage)
         {
@@ -115,13 +116,13 @@ namespace StudentAttendanceSystem.Services
         {
             var session = _session.User;
             if (session == null)
-                throw Deny(record, null, "Not signed in", permission, courseId, "Sign in to continue.");
+                throw Deny(record, null, "Not signed in", permission, courseId, L.T("Sign in to continue."));
 
             var account = _users.GetById(session.UserID);
             if (account == null || !account.IsActive
                 || !string.Equals(account.UserName, session.UserName, StringComparison.OrdinalIgnoreCase))
                 throw Deny(record, session, account == null ? "Account no longer exists" : !account.IsActive ? "Account inactive" : "Session does not match the account",
-                    permission, courseId, "Your account is no longer active. Sign in again or contact an administrator.");
+                    permission, courseId, L.T("Your account is no longer active. Sign in again or contact an administrator."));
 
             var user = new UserSession(account.UserID, account.UserName, account.DisplayName, account.Role);
             if (permission is Permission p && !RolePermissions.Has(user.Role, p))
@@ -132,7 +133,7 @@ namespace StudentAttendanceSystem.Services
                 var course = _courses.GetById(id);
                 if (course == null || course.InstructorUserID != user.UserID)
                     throw Deny(record, user, course == null ? "Course does not exist" : "Course not assigned to the user",
-                        permission, courseId, "This course is not assigned to you.");
+                        permission, courseId, L.T("This course is not assigned to you."));
             }
             return user;
         }

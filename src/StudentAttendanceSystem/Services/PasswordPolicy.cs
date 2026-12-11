@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -36,20 +37,20 @@ namespace StudentAttendanceSystem.Services
             password ??= "";
 
             if (password.Length < MinimumLength)
-                errors.Add($"The password must be at least {MinimumLength} characters long.");
+                errors.Add(L.F("The password must be at least {0} characters long.", MinimumLength));
             if (password.Length > MaximumLength)
-                errors.Add($"The password must be at most {MaximumLength} characters long.");
+                errors.Add(L.F("The password must be at most {0} characters long.", MaximumLength));
             if (password.Length > 0 && password.Trim().Length != password.Length)
-                errors.Add("The password must not start or end with a space.");
+                errors.Add(L.T("The password must not start or end with a space."));
             if (password.Distinct().Count() < MinimumDistinctCharacters)
-                errors.Add($"The password must contain at least {MinimumDistinctCharacters} different characters.");
+                errors.Add(L.F("The password must contain at least {0} different characters.", MinimumDistinctCharacters));
 
             string lower = password.ToLowerInvariant();
             string name = (userName ?? "").Trim().ToLowerInvariant();
             if (name.Length >= 3 && lower.Contains(name, StringComparison.Ordinal))
-                errors.Add("The password must not contain the user name.");
+                errors.Add(L.T("The password must not contain the user name."));
             if (WeakParts.Any(part => lower.Contains(part, StringComparison.Ordinal)))
-                errors.Add("The password contains a common word or sequence that is easy to guess.");
+                errors.Add(L.T("The password contains a common word or sequence that is easy to guess."));
 
             return errors;
         }

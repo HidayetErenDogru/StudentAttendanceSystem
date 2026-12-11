@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Windows.Forms;
 
+using StudentAttendanceSystem.Localization;
+
 namespace StudentAttendanceSystem.Forms
 {
     public enum PageKey
@@ -121,15 +123,15 @@ namespace StudentAttendanceSystem.Forms
             }
             catch (Exception ex)
             {
-                Dialogs.Show(MessageKind.Error, failureTitle, $"{consequence}\n\nDetails: {ex.Message}");
+                Dialogs.Show(MessageKind.Error, failureTitle, consequence + "\n\n" + L.F("Details: {0}", ex.Message));
                 return false;
             }
         }
 
         protected bool ConfirmDiscard(string what) =>
-            Dialogs.Confirm("Discard unsaved changes?",
-                $"You have unsaved changes to {what}. If you continue, they will be lost.",
-                "Discard changes", destructive: true);
+            Dialogs.Confirm(L.T("Discard unsaved changes?"),
+                L.F("You have unsaved changes to {0}. If you continue, they will be lost.", what),
+                L.T("Discard changes"), destructive: true);
 
         // ---- layout helpers shared by the pages ------------------------------------------------
 

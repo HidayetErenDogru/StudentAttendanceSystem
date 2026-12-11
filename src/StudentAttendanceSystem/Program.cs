@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 using StudentAttendanceSystem.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Repositories;
 using StudentAttendanceSystem.Reports;
 using StudentAttendanceSystem.Services;
@@ -24,6 +25,7 @@ namespace StudentAttendanceSystem
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
 
             var preferences = new JsonPreferencesRepository(PreferencesPath());
+            L.Use(new PreferencesService(preferences).GetLanguage(L.SystemLanguage()));
             Theme.Set(new PreferencesService(preferences).GetTheme(Theme.SystemTheme()));
 
             if (!OpenDatabase(out var report, out bool unlockedWithRecoveryKey))
@@ -39,7 +41,7 @@ namespace StudentAttendanceSystem
                 var main = CreateMainForm(new ThemedDialogs(), preferences, auth);
                 main.AskToStoreRecoveryKey = true;
                 return main;
-            }));
+            }, preferences: new PreferencesService(preferences)));
         }
 
         /// <summary>
@@ -79,8 +81,8 @@ namespace StudentAttendanceSystem
                 catch (Exception ex)
                 {
                     MessageBox.Show(
-                        "The database could not be opened, so the application will close.\n\n" + ex.Message,
-                        MainForm.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        L.T("The database could not be opened, so the application will close.") + "\n\n" + ex.Message,
+                        L.T(MainForm.AppTitle), MessageBoxButtons.OK, MessageBoxIcon.Error);
                     report = null!;
                     return false;
                 }
@@ -142,10 +144,10 @@ namespace StudentAttendanceSystem
 
         private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
-            string message = (e.ExceptionObject as Exception)?.Message ?? "Unknown error.";
+            string message = (e.ExceptionObject as Exception)?.Message ?? L.T("Unknown error.");
             MessageBox.Show(
-                "A fatal error occurred and the application must close.\n\n" + message,
-                "Fatal Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                L.T("A fatal error occurred and the application must close.") + "\n\n" + message,
+                L.T("Fatal Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

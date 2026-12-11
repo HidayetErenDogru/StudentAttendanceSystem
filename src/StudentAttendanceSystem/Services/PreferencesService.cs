@@ -13,6 +13,7 @@ namespace StudentAttendanceSystem.Services
     public class PreferencesService
     {
         private const string ThemeKey = "Theme";
+        private const string LanguageKey = "Language";
         private readonly IPreferencesRepository _preferences;
 
         public PreferencesService(IPreferencesRepository preferences)
@@ -27,6 +28,24 @@ namespace StudentAttendanceSystem.Services
                 : fallback;
 
         /// <summary>Saves the theme. Failing to save a preference must never stop the application.</summary>
+        public Localization.AppLanguage GetLanguage(Localization.AppLanguage fallback) =>
+            Enum.TryParse<Localization.AppLanguage>(_preferences.Get(LanguageKey), ignoreCase: true, out var language) && Enum.IsDefined(language)
+                ? language
+                : fallback;
+
+        public bool TrySaveLanguage(Localization.AppLanguage language)
+        {
+            try
+            {
+                _preferences.Set(LanguageKey, language.ToString());
+                return true;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         public bool TrySaveTheme(ThemeMode mode)
         {
             try

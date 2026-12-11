@@ -156,7 +156,7 @@ public class AuditLogPageTests : IDisposable
             var page = form.Page<AuditLogPage>();
 
             int all = page.Shown.Count;
-            page.Outcome.SelectedItem = AuditOutcome.Failure;
+            Assert.True(page.Outcome.SelectValue(AuditOutcome.Failure));
             var failure = Assert.Single(page.Shown);
             Assert.Equal("Wrong password", failure.Details);
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -33,7 +34,11 @@ namespace StudentAttendanceSystem.Services
 
         public IReadOnlyList<ReportFormat> Formats => _writers.Select(w => w.Format).ToList();
 
-        public static string Title(ReportKind kind) => kind switch
+        /// <summary>The title in the language of the interface.</summary>
+        public static string Title(ReportKind kind) => L.T(EnglishTitle(kind));
+
+        /// <summary>The title in English, for the audit log.</summary>
+        private static string EnglishTitle(ReportKind kind) => kind switch
         {
             ReportKind.StudentSummary => "Student attendance summary",
             ReportKind.CourseSummary => "Course attendance summary",
@@ -45,9 +50,9 @@ namespace StudentAttendanceSystem.Services
         {
             var errors = new List<string>();
             if (request.From.Date > request.To.Date)
-                errors.Add("The start date must not be after the end date.");
+                errors.Add(L.T("The start date must not be after the end date."));
             else if (request.To.Date > request.From.Date.AddYears(MaxYears))
-                errors.Add($"A report can cover at most {MaxYears} years.");
+                errors.Add(L.F("A report can cover at most {0} years.", MaxYears));
             return errors;
         }
 
@@ -102,8 +107,7 @@ namespace StudentAttendanceSystem.Services
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _access.Audit.Record(AuditAction.ReportExported, AuditOutcome.Failure, "Report", request.CourseId, what + ": file not written");
-                return ServiceResult.Invalid(["The file could not be written. If it is open in another program, close it and try again, " +
-                                              "or choose another folder."]);
+                return ServiceResult.Invalid([L.T("The file could not be written. If it is open in another program, close it and try again, or choose another folder.")]);
             }
             finally
             {
@@ -118,39 +122,39 @@ namespace StudentAttendanceSystem.Services
         public string SuggestedFileName(ReportRequest request, ReportFormat format)
         {
             string extension = _writers.FirstOrDefault(w => w.Format == format)?.Extension ?? "";
-            string name = Title(request.Kind).ToLowerInvariant().Replace(' ', '-');
+            string name = Title(request.Kind).ToLower(L.Culture).Replace(' ', '-');
             return string.Create(CultureInfo.InvariantCulture, $"{name}_{request.From:yyyy-MM-dd}_{request.To:yyyy-MM-dd}{extension}");
         }
 
         private static string Describe(ReportRequest request, ReportFormat format, int rows) =>
             string.Create(CultureInfo.InvariantCulture,
-                $"{Title(request.Kind)}, {ReportFormats.Name(format)}, {rows} rows, {request.From:yyyy-MM-dd} to {request.To:yyyy-MM-dd}, " +
+                $"{EnglishTitle(request.Kind)}, {ReportFormats.Name(format)}, {rows} rows, {request.From:yyyy-MM-dd} to {request.To:yyyy-MM-dd}, " +
                 $"{(request.CourseId is int id ? $"course #{id}" : "all courses")}");
 
         private static List<string> Subtitle(ReportRequest request, int? scope, string? courseName) =>
         [
-            string.Create(CultureInfo.InvariantCulture, $"Period: {request.From:yyyy-MM-dd} to {request.To:yyyy-MM-dd}"),
-            "Course: " + (courseName ?? (scope == null ? "All courses" : "All of your courses"))
+            L.F("Period: {0} to {1}", request.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            L.F("Course: {0}", courseName ?? (scope == null ? L.T("All courses") : L.T("All of your courses")))
         ];
 
         private static string Course(string code, string name) => string.IsNullOrEmpty(code) ? name : $"{code} {name}";
 
         public static string AbsenceStatus(int totalAbsences) => DashboardService.RiskFor(totalAbsences) switch
         {
-            AbsenceRisk.Failed => "Failed",
-            AbsenceRisk.LastWarning => "No absences left",
-            AbsenceRisk.OneLeft => "1 absence left",
-            _ => "OK"
+            AbsenceRisk.Failed => L.T("Failed", "course result"),
+            AbsenceRisk.LastWarning => L.T("No absences left"),
+            AbsenceRisk.OneLeft => L.T("1 absence left"),
+            _ => L.T("OK")
         };
 
         private static ReportTable StudentSummary(List<ReportStudentRow> rows, IReadOnlyList<string> subtitle, DateTime now)
         {
             ReportColumn[] columns =
             [
-                new("Course", ReportColumnKind.Text, 2.2f), new("Student number", ReportColumnKind.Text, 1.2f), new("Full name", ReportColumnKind.Text, 2f),
-                new("Present", ReportColumnKind.Number, 0.8f), new("Absent", ReportColumnKind.Number, 0.8f), new("Excused", ReportColumnKind.Number, 0.8f),
-                new("Attendance rate", ReportColumnKind.Percent, 1f), new("Absences (all lessons)", ReportColumnKind.Number, 1.1f),
-                new("Absences left", ReportColumnKind.Number, 0.9f), new("Absence status", ReportColumnKind.Text, 1.3f)
+                new(L.T("Course"), ReportColumnKind.Text, 2.2f), new(L.T("Student number"), ReportColumnKind.Text, 1.2f), new(L.T("Full name"), ReportColumnKind.Text, 2f),
+                new(L.T("Present"), ReportColumnKind.Number, 0.8f), new(L.T("Absent"), ReportColumnKind.Number, 0.8f), new(L.T("Excused"), ReportColumnKind.Number, 0.8f),
+                new(L.T("Attendance rate"), ReportColumnKind.Percent, 1f), new(L.T("Absences (all lessons)"), ReportColumnKind.Number, 1.1f),
+                new(L.T("Absences left"), ReportColumnKind.Number, 0.9f), new(L.T("Absence status"), ReportColumnKind.Text, 1.3f)
             ];
             var data = rows.Select(r => (IReadOnlyList<object?>)new object?[]
             {
@@ -161,8 +165,8 @@ namespace StudentAttendanceSystem.Services
             return new ReportTable(ReportKind.StudentSummary, Title(ReportKind.StudentSummary),
                 subtitle,
                 now, columns, data,
-                $"Present, absent and excused count the lessons of the period. Absences (all lessons) count every saved lesson of the course; " +
-                $"more than {AbsencePolicy.MaxAllowedAbsences} absences fail the course. Excused absences do not count.");
+                L.F("Present, absent and excused count the lessons of the period. Absences (all lessons) count every saved lesson of the course; more than {0} absences fail the course. Excused absences do not count.",
+                    AbsencePolicy.MaxAllowedAbsences));
         }
 
         private static ReportTable CourseSummary(List<ReportCourseRow> rows, List<ReportStudentRow> students, IReadOnlyList<string> subtitle, DateTime now)
@@ -170,10 +174,10 @@ namespace StudentAttendanceSystem.Services
             var failed = students.Where(s => AbsencePolicy.IsFailed(s.TotalAbsences)).GroupBy(s => s.CourseID).ToDictionary(g => g.Key, g => g.Count());
             ReportColumn[] columns =
             [
-                new("Course code", ReportColumnKind.Text, 1f), new("Course", ReportColumnKind.Text, 2.2f), new("Instructor", ReportColumnKind.Text, 1.6f),
-                new("Students", ReportColumnKind.Number, 0.8f), new("Lessons", ReportColumnKind.Number, 0.8f), new("Present", ReportColumnKind.Number, 0.8f),
-                new("Absent", ReportColumnKind.Number, 0.8f), new("Excused", ReportColumnKind.Number, 0.8f),
-                new("Attendance rate", ReportColumnKind.Percent, 1f), new("Students failed", ReportColumnKind.Number, 1f)
+                new(L.T("Course code"), ReportColumnKind.Text, 1f), new(L.T("Course"), ReportColumnKind.Text, 2.2f), new(L.T("Instructor"), ReportColumnKind.Text, 1.6f),
+                new(L.T("Students"), ReportColumnKind.Number, 0.8f), new(L.T("Lessons"), ReportColumnKind.Number, 0.8f), new(L.T("Present"), ReportColumnKind.Number, 0.8f),
+                new(L.T("Absent"), ReportColumnKind.Number, 0.8f), new(L.T("Excused"), ReportColumnKind.Number, 0.8f),
+                new(L.T("Attendance rate"), ReportColumnKind.Percent, 1f), new(L.T("Students failed"), ReportColumnKind.Number, 1f)
             ];
             var data = rows.Select(r => (IReadOnlyList<object?>)new object?[]
             {
@@ -183,19 +187,19 @@ namespace StudentAttendanceSystem.Services
             return new ReportTable(ReportKind.CourseSummary, Title(ReportKind.CourseSummary),
                 subtitle,
                 now, columns, data,
-                $"Lessons and statuses count the period. Students failed counts every saved lesson (more than {AbsencePolicy.MaxAllowedAbsences} absences).");
+                L.F("Lessons and statuses count the period. Students failed counts every saved lesson (more than {0} absences).", AbsencePolicy.MaxAllowedAbsences));
         }
 
         private static ReportTable Records(List<ReportRecordRow> rows, IReadOnlyList<string> subtitle, DateTime now)
         {
             ReportColumn[] columns =
             [
-                new("Date", ReportColumnKind.Date, 1f), new("Course", ReportColumnKind.Text, 2.4f), new("Student number", ReportColumnKind.Text, 1.2f),
-                new("Full name", ReportColumnKind.Text, 2.2f), new("Status", ReportColumnKind.Text, 1f)
+                new(L.T("Date"), ReportColumnKind.Date, 1f), new(L.T("Course"), ReportColumnKind.Text, 2.4f), new(L.T("Student number"), ReportColumnKind.Text, 1.2f),
+                new(L.T("Full name"), ReportColumnKind.Text, 2.2f), new(L.T("Status"), ReportColumnKind.Text, 1f, IsStatus: true)
             ];
             var data = rows.Select(r => (IReadOnlyList<object?>)new object?[]
             {
-                r.Date, Course(r.CourseCode, r.CourseName), r.StudentNumber, r.FullName, r.Status
+                r.Date, Course(r.CourseCode, r.CourseName), r.StudentNumber, r.FullName, L.T(r.Status)
             }).ToList();
             return new ReportTable(ReportKind.AttendanceRecords, Title(ReportKind.AttendanceRecords),
                 subtitle,

@@ -4,6 +4,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Services;
 
@@ -46,32 +47,32 @@ namespace StudentAttendanceSystem.Forms
         public ReportTable? Current { get; private set; }
 
         public ReportsPage(ReportService reports, CourseService courses, IUserDialogs dialogs)
-            : base(PageKey.Reports, "Reports", "Attendance summaries and records for a period. Export them for Excel, as PDF or as CSV.", dialogs)
+            : base(PageKey.Reports, L.T("Reports"), L.T("Attendance summaries and records for a period. Export them for Excel, as PDF or as CSV."), dialogs)
         {
             _reports = reports ?? throw new ArgumentNullException(nameof(reports));
             _courses = courses ?? throw new ArgumentNullException(nameof(courses));
 
-            Kind = new AppComboBox { Width = 260, Margin = new Padding(0, 0, 16, 8), AccessibleName = "Report" };
+            Kind = new AppComboBox { Width = 260, Margin = new Padding(0, 0, 16, 8), AccessibleName = L.T("Report") };
             foreach (var kind in Enum.GetValues<ReportKind>()) Kind.Items.Add(new ReportChoice(kind));
             Kind.SelectedIndex = 0;
-            Course = new AppComboBox { Width = 300, Margin = new Padding(0, 0, 16, 8), AccessibleName = "Course" };
-            From = DatePicker(DateTime.Today.AddMonths(-3), "From");
-            To = DatePicker(DateTime.Today, "To");
+            Course = new AppComboBox { Width = 300, Margin = new Padding(0, 0, 16, 8), AccessibleName = L.T("Course") };
+            From = DatePicker(DateTime.Today.AddMonths(-3), L.T("From"));
+            To = DatePicker(DateTime.Today, L.T("To"));
 
-            Export = new AppButton("Export", ButtonKind.Primary, Glyphs.Save);
+            Export = new AppButton(L.T("Export"), ButtonKind.Primary, Glyphs.Save);
             Export.Click += (s, e) =>
             {
                 string? path = ChooseExportPath(FindForm() ?? (IWin32Window)this, SuggestedName(ReportFormat.Excel));
                 if (path != null) ExportTo(path);
             };
-            var refresh = new AppButton("Refresh", ButtonKind.Secondary, Glyphs.Refresh);
+            var refresh = new AppButton(L.T("Refresh"), ButtonKind.Secondary, Glyphs.Refresh);
             refresh.Click += (s, e) => OnNavigatedTo(null);
             Actions.Controls.Add(Export);
             Actions.Controls.Add(refresh);
 
             Count = new TextLabel("", TextStyle.Strong) { Margin = new Padding(0, 0, 0, 8) };
             NoteLabel = new TextLabel("", TextStyle.Muted) { Margin = new Padding(0, 8, 0, 0), AutoSize = true };
-            Grid = new AppGrid { EmptyText = "No data in this period." };
+            Grid = new AppGrid { EmptyText = L.T("No data in this period.") };
 
             var content = new TableLayoutPanel { ColumnCount = 1, RowCount = 5 };
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -80,8 +81,8 @@ namespace StudentAttendanceSystem.Forms
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            content.Controls.Add(Toolbar(Pair("Report", Kind), Pair("Course", Course)), 0, 0);
-            content.Controls.Add(Toolbar(Pair("From", From), Pair("To", To)), 0, 1);
+            content.Controls.Add(Toolbar(Pair(L.T("Report"), Kind), Pair(L.T("Course"), Course)), 0, 0);
+            content.Controls.Add(Toolbar(Pair(L.T("From"), From), Pair(L.T("To"), To)), 0, 1);
             content.Controls.Add(Count, 0, 2);
             content.Controls.Add(Grid, 0, 3);
             content.Controls.Add(NoteLabel, 0, 4);
@@ -121,11 +122,11 @@ namespace StudentAttendanceSystem.Forms
         {
             int? wanted = (Course.SelectedItem as ReportCourseChoice)?.CourseID;
             List<Course> courses = new();
-            if (!TryRun("Could not load the courses", "The course list could not be read from the database.", () => courses = _courses.GetAll()))
+            if (!TryRun(L.T("Could not load the courses"), L.T("The course list could not be read from the database."), () => courses = _courses.GetAll()))
                 return;
             _suppress = true;
             Course.Items.Clear();
-            Course.Items.Add(new ReportCourseChoice(null, AllCourses));
+            Course.Items.Add(new ReportCourseChoice(null, L.T(AllCourses)));
             foreach (var c in courses)
                 Course.Items.Add(new ReportCourseChoice(c.CourseID, string.IsNullOrEmpty(c.CourseCode) ? c.CourseName : $"{c.CourseCode} {c.CourseName}"));
             int index = Course.Items.Cast<ReportCourseChoice>().ToList().FindIndex(c => c.CourseID == wanted);
@@ -146,13 +147,13 @@ namespace StudentAttendanceSystem.Forms
                 return;
             }
             ReportTable? table = null;
-            if (!TryRun("Could not create the report", "The report could not be read from the database.", () => table = _reports.Build(Request)) || table == null)
+            if (!TryRun(L.T("Could not create the report"), L.T("The report could not be read from the database."), () => table = _reports.Build(Request)) || table == null)
             {
-                Show(null, "The report could not be created.");
+                Show(null, L.T("The report could not be created."));
                 return;
             }
             Current = table;
-            Show(table, $"{table.Rows.Count} {NotificationText.Plural(table.Rows.Count, "row", "rows")} · {string.Join(" · ", table.Subtitle)}");
+            Show(table, L.Plural(table.Rows.Count, "{0} row", "{0} rows") + " · " + string.Join(" · ", table.Subtitle));
         }
 
         private void Show(ReportTable? table, string summary)
@@ -177,8 +178,8 @@ namespace StudentAttendanceSystem.Forms
                     right ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.MiddleLeft, fit: right || column.Kind == ReportColumnKind.Date);
             }
             foreach (var row in table.Rows)
-                data.Rows.Add(table.Columns.Select((col, i) => (object)ReportFormats.Text(row[i], col.Kind)).ToArray());
-            int status = table.Columns.ToList().FindIndex(c => c.Header == "Status");
+                data.Rows.Add(table.Columns.Select((col, i) => (object)ReportFormats.Display(row[i], col.Kind)).ToArray());
+            int status = table.Columns.ToList().FindIndex(c => c.IsStatus);
             Grid.StatusColumn = status >= 0 ? "C" + status : null;
             Grid.DataSource = data;
         }
@@ -190,16 +191,16 @@ namespace StudentAttendanceSystem.Forms
         {
             if (ReportFormats.FromPath(path) is not ReportFormat format)
             {
-                Dialogs.Show(MessageKind.Warning, "Not exported", "Choose a file that ends in .xlsx, .pdf or .csv.");
+                Dialogs.Show(MessageKind.Warning, L.T("Not exported"), L.T("Choose a file that ends in .xlsx, .pdf or .csv."));
                 return;
             }
             ServiceResult? result = null;
-            if (!TryRun("Could not export the report", "No file was written.", () => result = _reports.Export(Request, format, path)) || result == null)
+            if (!TryRun(L.T("Could not export the report"), L.T("No file was written."), () => result = _reports.Export(Request, format, path)) || result == null)
                 return;
             if (result.Succeeded)
-                Notify(MessageKind.Success, $"Report saved as {Path.GetFileName(path)}.");
+                Notify(MessageKind.Success, L.F("Report saved as {0}.", Path.GetFileName(path)));
             else
-                Dialogs.Show(MessageKind.Warning, "Not exported", result.Message);
+                Dialogs.Show(MessageKind.Warning, L.T("Not exported"), result.Message);
         }
 
         // ---- replaceable in tests ----------------------------------------------------------------
@@ -210,9 +211,9 @@ namespace StudentAttendanceSystem.Forms
         {
             using var dialog = new SaveFileDialog
             {
-                Title = "Export the report",
+                Title = L.T("Export the report"),
                 FileName = Path.GetFileNameWithoutExtension(name),
-                Filter = "Excel workbook (*.xlsx)|*.xlsx|PDF document (*.pdf)|*.pdf|CSV file (*.csv)|*.csv",
+                Filter = L.T("Excel workbook (*.xlsx)|*.xlsx|PDF document (*.pdf)|*.pdf|CSV file (*.csv)|*.csv"),
                 FilterIndex = 1,
                 AddExtension = true,
                 OverwritePrompt = true

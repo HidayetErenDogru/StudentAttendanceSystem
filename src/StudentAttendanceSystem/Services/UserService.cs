@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Services
 {
@@ -25,7 +26,7 @@ namespace StudentAttendanceSystem.Services
         public override string ToString()
         {
             string name = string.IsNullOrEmpty(Course.CourseCode) ? Course.CourseName : $"{Course.CourseCode} - {Course.CourseName}";
-            return OtherInstructor == null ? name : $"{name} (now: {OtherInstructor})";
+            return OtherInstructor == null ? name : L.F("{0} (now: {1})", name, OtherInstructor);
         }
     }
 
@@ -35,8 +36,16 @@ namespace StudentAttendanceSystem.Services
     /// </summary>
     public class UserService
     {
-        public const string LastAdministratorMessage =
-            "At least one active administrator is required. Make another account an active administrator first.";
+        public static string LastAdministratorMessage => L.T(
+            "At least one active administrator is required. Make another account an active administrator first.");
+
+        /// <summary>The refusals that protect the signed-in user's own account (English keys; compared translated).</summary>
+        private static readonly string[] OwnAccountMessages =
+        [
+            "You can not change your own role or deactivate your own account. Ask another administrator.",
+            "Use \"Change password\" to change your own password.",
+            "You can not delete your own account."
+        ];
 
         private readonly IUserRepository _users;
         private readonly ICourseRepository _courses;
@@ -154,8 +163,7 @@ namespace StudentAttendanceSystem.Services
         {
             string? reason = result.Succeeded ? null
                 : result.Errors.Contains(LastAdministratorMessage) ? "Refused: last active administrator"
-                : result.Errors.Any(e => e.Contains("your own", StringComparison.OrdinalIgnoreCase)
-                                      || e.Contains("Change password", StringComparison.Ordinal)) ? "Refused: own account"
+                : result.Errors.Any(e => OwnAccountMessages.Any(m => e == L.T(m))) ? "Refused: own account"
                 : AuditTrail.ReasonOf(result);
             _access.Audit.Record(action, AuditTrail.OutcomeOf(result), "User", userId > 0 ? userId : null,
                 reason == null ? details : details == null ? reason : $"{reason}. {details}");
@@ -174,7 +182,7 @@ namespace StudentAttendanceSystem.Services
             string display = (displayName ?? "").Trim();
             var errors = AuthService.ValidateUserName(name);
             errors.AddRange(ValidateDisplayName(display));
-            if (!Enum.IsDefined(role)) errors.Add("Choose a valid role.");
+            if (!Enum.IsDefined(role)) errors.Add(L.T("Choose a valid role."));
             if (errors.Count > 0) return new(ServiceResult.Invalid(errors), null);
 
             string temporary = NewTemporaryPassword(name);
@@ -194,7 +202,7 @@ namespace StudentAttendanceSystem.Services
             }
             catch (DuplicateUserNameException)
             {
-                return new(ServiceResult.Duplicate($"The user name {name} is already in use."), null);
+                return new(ServiceResult.Duplicate(L.F("The user name {0} is already in use.", name)), null);
             }
             return new(ServiceResult.Success(), temporary, account.UserID);
         }
@@ -205,7 +213,7 @@ namespace StudentAttendanceSystem.Services
             var current = _access.Require(Permission.ManageUsers);
             string display = (displayName ?? "").Trim();
             var errors = ValidateDisplayName(display);
-            if (!Enum.IsDefined(role)) errors.Add("Choose a valid role.");
+            if (!Enum.IsDefined(role)) errors.Add(L.T("Choose a valid role."));
             if (errors.Count > 0) return ServiceResult.Invalid(errors);
 
             var target = _users.GetById(userId);
@@ -213,7 +221,7 @@ namespace StudentAttendanceSystem.Services
 
             bool losesAdmin = target.Role == UserRole.Admin && target.IsActive && (role != UserRole.Admin || !isActive);
             if (userId == current.UserID && (role != target.Role || !isActive))
-                return ServiceResult.Invalid(["You can not change your own role or deactivate your own account. Ask another administrator."]);
+                return ServiceResult.Invalid([L.T("You can not change your own role or deactivate your own account. Ask another administrator.")]);
             if (losesAdmin && _users.CountActiveAdministrators() <= 1)
                 return ServiceResult.Invalid([LastAdministratorMessage]);
 
@@ -243,7 +251,7 @@ namespace StudentAttendanceSystem.Services
         {
             var current = _access.Require(Permission.ManageUsers);
             if (userId == current.UserID)
-                return new(ServiceResult.Invalid(["Use \"Change password\" to change your own password."]), null);
+                return new(ServiceResult.Invalid([L.T("Use \"Change password\" to change your own password.")]), null);
             var target = _users.GetById(userId);
             if (target == null) return new(NotFound(), null);
 
@@ -257,7 +265,7 @@ namespace StudentAttendanceSystem.Services
         {
             var current = _access.Require(Permission.ManageUsers);
             if (userId == current.UserID)
-                return ServiceResult.Invalid(["You can not delete your own account."]);
+                return ServiceResult.Invalid([L.T("You can not delete your own account.")]);
             var target = _users.GetById(userId);
             if (target == null) return NotFound();
             if (target.Role == UserRole.Admin && target.IsActive && _users.CountActiveAdministrators() <= 1)
@@ -293,12 +301,12 @@ namespace StudentAttendanceSystem.Services
             var target = _users.GetById(userId);
             if (target == null) return NotFound();
             if (target.Role != UserRole.Instructor)
-                return ServiceResult.Invalid(["Courses can only be assigned to instructors. Administrators see every course."]);
+                return ServiceResult.Invalid([L.T("Courses can only be assigned to instructors. Administrators see every course.")]);
 
             var existing = _courses.GetAll().Select(c => c.CourseID).ToHashSet();
             var ids = courseIds.ToList();
             if (ids.Any(id => !existing.Contains(id)))
-                return ServiceResult.NotFound("A course in the list no longer exists. The list has been refreshed.");
+                return ServiceResult.NotFound(L.T("A course in the list no longer exists. The list has been refreshed."));
 
             _courses.AssignToInstructor(userId, ids, target.DisplayName);
             return ServiceResult.Success();
@@ -317,12 +325,12 @@ namespace StudentAttendanceSystem.Services
         private static List<string> ValidateDisplayName(string display)
         {
             var errors = new List<string>();
-            if (display.Length == 0) errors.Add("Full name is required.");
-            else if (display.Length > 100) errors.Add("Full name must be at most 100 characters.");
+            if (display.Length == 0) errors.Add(L.T("Full name is required."));
+            else if (display.Length > 100) errors.Add(L.T("Full name must be at most 100 characters."));
             return errors;
         }
 
         private static ServiceResult NotFound() =>
-            ServiceResult.NotFound("This account no longer exists. The list has been refreshed.");
+            ServiceResult.NotFound(L.T("This account no longer exists. The list has been refreshed."));
     }
 }

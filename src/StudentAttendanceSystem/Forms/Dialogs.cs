@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
@@ -29,14 +30,14 @@ namespace StudentAttendanceSystem.Forms
     {
         public void Show(MessageKind kind, string title, string message)
         {
-            using var dialog = new MessageDialog(kind, title, message, "OK", null);
+            using var dialog = new MessageDialog(kind, title, message, L.T("OK"), null);
             dialog.ShowDialog(Form.ActiveForm);
         }
 
         public bool Confirm(string title, string message, string confirmText, bool destructive = false)
         {
             using var dialog = new MessageDialog(destructive ? MessageKind.Warning : MessageKind.Info, title, message,
-                confirmText, "Cancel", destructive);
+                confirmText, L.T("Cancel"), destructive);
             return dialog.ShowDialog(Form.ActiveForm) == DialogResult.OK;
         }
 
@@ -145,7 +146,7 @@ namespace StudentAttendanceSystem.Forms
         public SaveSummaryDialog(SaveSummary summary)
         {
             var result = summary.Result;
-            Text = "Attendance Saved";
+            Text = L.T("Attendance Saved");
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
             Size = new Size(760, 560);
@@ -160,10 +161,10 @@ namespace StudentAttendanceSystem.Forms
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            root.Controls.Add(new TextLabel("Attendance saved", TextStyle.Title) { Margin = new Padding(0, 0, 0, 2) });
+            root.Controls.Add(new TextLabel(L.T("Attendance saved"), TextStyle.Title) { Margin = new Padding(0, 0, 0, 2) });
             root.Controls.Add(new TextLabel(
-                $"{summary.CourseName} · {NotificationText.Date(summary.Date)} · {result.SavedRecords} {NotificationText.Plural(result.SavedRecords, "record", "records")} · " +
-                $"{summary.Present} present, {summary.Absent} absent, {summary.Excused} excused",
+                $"{summary.CourseName} · {NotificationText.Date(summary.Date)} · {L.Plural(result.SavedRecords, "{0} record", "{0} records")} · " +
+                L.F("{0} present, {1} absent, {2} excused", summary.Present, summary.Absent, summary.Excused),
                 TextStyle.Muted, wrap: true) { Margin = new Padding(0, 0, 0, 12) });
 
             Headline = new TextLabel(NotificationText.Headline(result), TextStyle.Strong, wrap: true) { Margin = new Padding(0, 0, 0, 8) };
@@ -171,7 +172,7 @@ namespace StudentAttendanceSystem.Forms
 
             var alertText = result.InstructorAlert is InstructorAlert alert
                 ? NotificationText.InstructorAlert(alert)
-                : "No instructor alert for this lesson.";
+                : L.T("No instructor alert for this lesson.");
             AlertLine = new TextLabel(alertText, TextStyle.Body, wrap: true)
             {
                 Margin = new Padding(0, 0, 0, 12),
@@ -180,11 +181,11 @@ namespace StudentAttendanceSystem.Forms
             root.Controls.Add(AlertLine);
 
             var card = new Card { Dock = DockStyle.Fill, Padding = new Padding(12) };
-            Grid = new AppGrid { EmptyText = "No SMS messages were needed for this save." };
-            Grid.AddText("Number", "Number", nameof(StudentAbsenceNotice.StudentNumber), fit: true);
-            Grid.AddText("Name", "Full name", nameof(StudentAbsenceNotice.FullName), fit: true);
-            Grid.AddText("Absences", "Absences", nameof(StudentAbsenceNotice.Absences), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
-            var message = Grid.AddText("Message", "Simulated SMS", nameof(StudentAbsenceNotice.Message), 100, 180);
+            Grid = new AppGrid { EmptyText = L.T("No SMS messages were needed for this save.") };
+            Grid.AddText("Number", L.T("Number"), nameof(StudentAbsenceNotice.StudentNumber), fit: true);
+            Grid.AddText("Name", L.T("Full name"), nameof(StudentAbsenceNotice.FullName), fit: true);
+            Grid.AddText("Absences", L.T("Absences"), nameof(StudentAbsenceNotice.Absences), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            var message = Grid.AddText("Message", L.T("Simulated SMS"), nameof(StudentAbsenceNotice.Message), 100, 180);
             message.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             Grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
             Grid.DataSource = result.Notices.ToList();
@@ -194,9 +195,9 @@ namespace StudentAttendanceSystem.Forms
             var footer = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 12, 0, 0) };
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            footer.Controls.Add(new TextLabel("SMS sending is simulated: no real messages were sent.", TextStyle.Small)
+            footer.Controls.Add(new TextLabel(L.T("SMS sending is simulated: no real messages were sent."), TextStyle.Small)
             { Anchor = AnchorStyles.Left, Margin = new Padding(0) }, 0, 0);
-            var close = new AppButton("Close", ButtonKind.Primary) { DialogResult = DialogResult.OK, Margin = new Padding(0), Anchor = AnchorStyles.Right };
+            var close = new AppButton(L.T("Close"), ButtonKind.Primary) { DialogResult = DialogResult.OK, Margin = new Padding(0), Anchor = AnchorStyles.Right };
             footer.Controls.Add(close, 1, 0);
             root.Controls.Add(footer);
 

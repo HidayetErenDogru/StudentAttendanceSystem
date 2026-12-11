@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using StudentAttendanceSystem.Localization;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem.Forms
@@ -12,24 +13,24 @@ namespace StudentAttendanceSystem.Forms
         private readonly DashboardService _service;
 
         public DashboardPage(DashboardService service, IUserDialogs dialogs)
-            : base(PageKey.Dashboard, "Dashboard", "Overview of students, courses and attendance.", dialogs)
+            : base(PageKey.Dashboard, L.T("Dashboard"), L.T("Overview of students, courses and attendance."), dialogs)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
 
-            var refresh = new AppButton("Refresh", ButtonKind.Secondary, Glyphs.Refresh);
+            var refresh = new AppButton(L.T("Refresh"), ButtonKind.Secondary, Glyphs.Refresh);
             refresh.Click += (s, e) => LoadSummary();
-            var take = new AppButton("Take attendance", ButtonKind.Primary, Glyphs.Attendance);
+            var take = new AppButton(L.T("Take attendance"), ButtonKind.Primary, Glyphs.Attendance);
             take.Click += (s, e) => RequestNavigation(PageKey.Attendance);
             Actions.Controls.AddRange(new Control[] { refresh, take });
 
-            Students = new StatCard("STUDENTS", Glyphs.Students, p => p.Primary);
-            Courses = new StatCard("COURSES", Glyphs.Courses, p => p.Info);
-            Rate = new StatCard("ATTENDANCE RATE", Glyphs.Attendance, p => p.Success);
-            Absences = new StatCard("ABSENCES", Glyphs.Calendar, p => p.Danger);
-            AtRisk = new StatCard("AT RISK", Glyphs.Warning, p => p.Warning, compact: true);
-            Failed = new StatCard("FAILED", Glyphs.Error, p => p.Danger, compact: true);
-            Sms = new StatCard("SMS SIMULATED", Glyphs.Message, p => p.Info, compact: true);
-            Alerts = new StatCard("ALERTS", Glyphs.Alert, p => p.Warning, compact: true);
+            Students = new StatCard(Caption(L.T("Students")), Glyphs.Students, p => p.Primary);
+            Courses = new StatCard(Caption(L.T("Courses")), Glyphs.Courses, p => p.Info);
+            Rate = new StatCard(Caption(L.T("Attendance rate")), Glyphs.Attendance, p => p.Success);
+            Absences = new StatCard(Caption(L.T("Absences")), Glyphs.Calendar, p => p.Danger);
+            AtRisk = new StatCard(Caption(L.T("At risk")), Glyphs.Warning, p => p.Warning, compact: true);
+            Failed = new StatCard(Caption(L.T("Failed", "course result")), Glyphs.Error, p => p.Danger, compact: true);
+            Sms = new StatCard(Caption(L.T("SMS simulated")), Glyphs.Message, p => p.Info, compact: true);
+            Alerts = new StatCard(Caption(L.T("Alerts")), Glyphs.Alert, p => p.Warning, compact: true);
 
             var cards = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, RowCount = 2, Margin = new Padding(0) };
             for (int i = 0; i < 4; i++) cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
@@ -40,19 +41,19 @@ namespace StudentAttendanceSystem.Forms
                 all[i].Margin = new Padding(i % 4 == 0 ? 0 : 6, 0, i % 4 == 3 ? 0 : 6, 12);
                 cards.Controls.Add(all[i], i % 4, i / 4);
             }
-            CourseGrid = new AppGrid { RateColumn = "Rate", EmptyText = "No courses yet. Add courses on the Courses page." };
-            CourseGrid.AddText("Code", "Code", nameof(CourseOverview.CourseCode), fit: true);
-            CourseGrid.AddText("Course", "Course", nameof(CourseOverview.CourseName), 55, 120);
-            CourseGrid.AddText("Students", "Students", nameof(CourseOverview.EnrolledStudents), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
-            CourseGrid.AddText("Lessons", "Lessons", nameof(CourseOverview.Lessons), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
-            CourseGrid.AddText("Rate", "Attendance", nameof(CourseOverview.AttendanceRate), 45, 140);
-            CourseGrid.AddText("AtRisk", "At risk", nameof(CourseOverview.StudentsAtRisk), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            CourseGrid = new AppGrid { RateColumn = "Rate", EmptyText = L.T("No courses yet. Add courses on the Courses page.") };
+            CourseGrid.AddText("Code", L.T("Code"), nameof(CourseOverview.CourseCode), fit: true);
+            CourseGrid.AddText("Course", L.T("Course"), nameof(CourseOverview.CourseName), 55, 120);
+            CourseGrid.AddText("Students", L.T("Students"), nameof(CourseOverview.EnrolledStudents), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            CourseGrid.AddText("Lessons", L.T("Lessons"), nameof(CourseOverview.Lessons), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            CourseGrid.AddText("Rate", L.T("Attendance"), nameof(CourseOverview.AttendanceRate), 45, 140);
+            CourseGrid.AddText("AtRisk", L.T("At risk"), nameof(CourseOverview.StudentsAtRisk), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
 
-            RiskGrid = new AppGrid { EmptyText = "No student is close to the absence limit." };
-            RiskGrid.AddText("Student", "Student", nameof(StudentAtRisk.FullName), 40, 100);
-            RiskGrid.AddText("Course", "Course", nameof(StudentAtRisk.CourseName), 35, 90);
-            RiskGrid.AddText("Absences", "Absences", nameof(StudentAtRisk.Absences), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
-            RiskGrid.AddText("Risk", "Status", nameof(StudentAtRisk.RiskText), fit: true);
+            RiskGrid = new AppGrid { EmptyText = L.T("No student is close to the absence limit.") };
+            RiskGrid.AddText("Student", L.T("Student"), nameof(StudentAtRisk.FullName), 40, 100);
+            RiskGrid.AddText("Course", L.T("Course"), nameof(StudentAtRisk.CourseName), 35, 90);
+            RiskGrid.AddText("Absences", L.T("Absences"), nameof(StudentAtRisk.Absences), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            RiskGrid.AddText("Risk", L.T("Status"), nameof(StudentAtRisk.RiskText), fit: true);
             RiskGrid.CellFormatting += (s, e) =>
             {
                 if (e.RowIndex < 0 || e.CellStyle == null || RiskGrid.Columns[e.ColumnIndex].Name != "Risk") return;
@@ -65,12 +66,12 @@ namespace StudentAttendanceSystem.Forms
                 }
             };
 
-            LessonGrid = new AppGrid { EmptyText = "No attendance has been saved yet." };
-            var date = LessonGrid.AddText("Date", "Date", nameof(RecentLesson.Date), fit: true);
-            LessonGrid.AddText("Course", "Course", nameof(RecentLesson.CourseName), 100, 100);
-            LessonGrid.AddText("Present", "Present", nameof(RecentLesson.Present), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
-            LessonGrid.AddText("Absent", "Absent", nameof(RecentLesson.Absent), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
-            LessonGrid.AddText("Excused", "Excused", nameof(RecentLesson.Excused), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            LessonGrid = new AppGrid { EmptyText = L.T("No attendance has been saved yet.") };
+            var date = LessonGrid.AddText("Date", L.T("Date"), nameof(RecentLesson.Date), fit: true);
+            LessonGrid.AddText("Course", L.T("Course"), nameof(RecentLesson.CourseName), 100, 100);
+            LessonGrid.AddText("Present", L.T("Present"), nameof(RecentLesson.Present), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            LessonGrid.AddText("Absent", L.T("Absent"), nameof(RecentLesson.Absent), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            LessonGrid.AddText("Excused", L.T("Excused"), nameof(RecentLesson.Excused), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
             LessonGrid.CellFormatting += (s, e) =>
             {
                 if (e.ColumnIndex == date.Index && e.Value is DateTime d)
@@ -96,16 +97,16 @@ namespace StudentAttendanceSystem.Forms
             var charts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
             charts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             charts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            var attendanceSection = Section("Weekly attendance", $"Share of records marked Present, last {DashboardService.WeekCount} weeks.", AttendanceChart);
+            var attendanceSection = Section(L.T("Weekly attendance"), L.F("Share of records marked Present, last {0} weeks.", DashboardService.WeekCount), AttendanceChart);
             attendanceSection.Margin = new Padding(0, 4, 6, 12);
-            var absenceSection = Section("Weekly absences", $"Absences per week, last {DashboardService.WeekCount} weeks. Excused absences do not count.", AbsenceChart);
+            var absenceSection = Section(L.T("Weekly absences"), L.F("Absences per week, last {0} weeks. Excused absences do not count.", DashboardService.WeekCount), AbsenceChart);
             absenceSection.Margin = new Padding(6, 4, 0, 12);
             charts.Controls.Add(attendanceSection, 0, 0);
             charts.Controls.Add(absenceSection, 1, 0);
             stack.Controls.Add(charts);
-            stack.Controls.Add(Section("Courses", "Attendance rate and students close to the absence limit, per course.", CourseGrid));
-            stack.Controls.Add(Section("Students needing attention", $"Students with 1 or no absences left in a course, or past the limit of {AbsencePolicy.MaxAllowedAbsences}.", RiskGrid));
-            stack.Controls.Add(Section("Recent lessons", "The last lessons with saved attendance.", LessonGrid));
+            stack.Controls.Add(Section(L.T("Courses"), L.T("Attendance rate and students close to the absence limit, per course."), CourseGrid));
+            stack.Controls.Add(Section(L.T("Students needing attention"), L.F("Students with 1 or no absences left in a course, or past the limit of {0}.", AbsencePolicy.MaxAllowedAbsences), RiskGrid));
+            stack.Controls.Add(Section(L.T("Recent lessons"), L.T("The last lessons with saved attendance."), LessonGrid));
             PageScroll.Controls.Add(stack);
             Body.Controls.Add(PageScroll);
         }
@@ -113,6 +114,9 @@ namespace StudentAttendanceSystem.Forms
         public ScrollPanel PageScroll { get; }
 
         /// <summary>A card with a heading, a short explanation and a table that is as tall as its rows.</summary>
+        /// <summary>A card caption in the capitals of the language ("ÖĞRENCİLER", not "ÖĞRENCILER").</summary>
+        private static string Caption(string text) => text.ToUpper(L.Culture);
+
         private static Card Section(string heading, string description, Control content)
         {
             var card = new Card { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 12), AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
@@ -151,20 +155,20 @@ namespace StudentAttendanceSystem.Forms
         public void LoadSummary()
         {
             DashboardSummary? summary = null;
-            if (!TryRun("Could not load the dashboard", "The statistics could not be read from the database.", () => summary = _service.GetSummary()))
+            if (!TryRun(L.T("Could not load the dashboard"), L.T("The statistics could not be read from the database."), () => summary = _service.GetSummary()))
                 return;
             Summary = summary!;
             var t = summary!.Totals;
 
-            Students.SetValue(t.Students.ToString(), $"{t.Enrollments} {NotificationText.Plural(t.Enrollments, "enrollment", "enrollments")} in {t.Courses} {NotificationText.Plural(t.Courses, "course", "courses")}");
-            Courses.SetValue(t.Courses.ToString(), $"{t.Lessons} {NotificationText.Plural(t.Lessons, "lesson", "lessons")} recorded");
+            Students.SetValue(t.Students.ToString(), L.F("{0} in {1}", L.Plural(t.Enrollments, "{0} enrollment", "{0} enrollments"), L.Plural(t.Courses, "{0} course", "{0} courses")));
+            Courses.SetValue(t.Courses.ToString(), L.Plural(t.Lessons, "{0} lesson recorded", "{0} lessons recorded"));
             Rate.SetValue(summary.AttendanceRate is double r ? Percent(r) : "–",
-                summary.Records == 0 ? "No attendance recorded yet" : $"{t.Present} present of {summary.Records} records");
-            Absences.SetValue(t.Absent.ToString(), $"{t.Excused} excused {NotificationText.Plural(t.Excused, "absence", "absences")} not counted");
-            AtRisk.SetValue(summary.StudentsAtRisk.ToString(), $"1 or no absences left in a course (limit {AbsencePolicy.MaxAllowedAbsences})");
-            Failed.SetValue(summary.StudentsFailed.ToString(), $"More than {AbsencePolicy.MaxAllowedAbsences} absences in a course");
-            Sms.SetValue(t.StudentNotifications.ToString(), "Absence messages to students (simulated, no real SMS is sent)");
-            Alerts.SetValue(t.InstructorAlerts.ToString(), $"Instructor alerts: lessons with {AbsenceNotificationPlanner.InstructorAlertThreshold} or more absences");
+                summary.Records == 0 ? L.T("No attendance recorded yet") : L.F("{0} present of {1} records", t.Present, summary.Records));
+            Absences.SetValue(t.Absent.ToString(), L.Plural(t.Excused, "{0} excused absence not counted", "{0} excused absences not counted"));
+            AtRisk.SetValue(summary.StudentsAtRisk.ToString(), L.F("1 or no absences left in a course (limit {0})", AbsencePolicy.MaxAllowedAbsences));
+            Failed.SetValue(summary.StudentsFailed.ToString(), L.F("More than {0} absences in a course", AbsencePolicy.MaxAllowedAbsences));
+            Sms.SetValue(t.StudentNotifications.ToString(), L.T("Absence messages to students (simulated, no real SMS is sent)"));
+            Alerts.SetValue(t.InstructorAlerts.ToString(), L.F("Instructor alerts: lessons with {0} or more absences", AbsenceNotificationPlanner.InstructorAlertThreshold));
 
             CourseGrid.DataSource = summary.Courses.ToList();
             RiskGrid.DataSource = summary.AtRisk.ToList();
@@ -174,6 +178,6 @@ namespace StudentAttendanceSystem.Forms
             foreach (var g in new[] { CourseGrid, RiskGrid, LessonGrid }) g.ClearSelection();
         }
 
-        public static string Percent(double rate) => (rate * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+        public static string Percent(double rate) => L.Percent(rate);
     }
 }
