@@ -157,6 +157,9 @@ successful ones.
 - Personal data of students and users: names, phone numbers and departments. Updates list the
   *names* of the changed fields ("Changed: full name, phone number"), never their values.
   Records are identified by their database ID.
+- Error messages of failed backups and restores: they can contain a full path with the Windows
+  user name, or text in the interface language. Only the kind of error is stored
+  ("Failed: UnauthorizedAccessException", "BackupException (Damaged)").
 
 Automated tests sign in, change and recover passwords and edit students with known values,
 then scan every stored entry for those values and for password hashes.

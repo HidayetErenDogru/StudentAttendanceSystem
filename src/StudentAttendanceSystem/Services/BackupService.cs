@@ -56,7 +56,7 @@ namespace StudentAttendanceSystem.Services
             }
             catch (Exception ex) when (!IsFatal(ex))
             {
-                _access.Audit.Record(AuditAction.BackupCreated, AuditOutcome.Failure, "Database", null, "Failed: " + ex.Message);
+                _access.Audit.Record(AuditAction.BackupCreated, AuditOutcome.Failure, "Database", null, "Failed: " + AuditReason(ex));
                 throw;
             }
         }
@@ -79,7 +79,7 @@ namespace StudentAttendanceSystem.Services
             catch (Exception ex) when (!IsFatal(ex))
             {
                 _access.Audit.Record(AuditAction.BackupRestored, AuditOutcome.Failure, "Database", null,
-                    $"{Path.GetFileName(path)}: {ex.Message}");
+                    $"{Path.GetFileName(path)}: {AuditReason(ex)}");
                 throw;
             }
 
@@ -106,10 +106,18 @@ namespace StudentAttendanceSystem.Services
             }
             catch (Exception ex) when (!IsFatal(ex))
             {
-                audit.RecordFor(null, null, AuditAction.BackupCreated, AuditOutcome.Failure, "Database", null, "Automatic backup failed: " + ex.Message);
+                audit.RecordFor(null, null, AuditAction.BackupCreated, AuditOutcome.Failure, "Database", null, "Automatic backup failed: " + AuditReason(ex));
                 return new AutomaticBackupResult(null, ex.Message);
             }
         }
+
+        /// <summary>
+        /// What the audit log keeps of an error: its kind, never its message. A message may hold a full
+        /// path, with the Windows user name in it, or text in the interface language, and the audit log
+        /// is kept for years and stays English.
+        /// </summary>
+        internal static string AuditReason(Exception ex) =>
+            ex is BackupException backup ? $"{nameof(BackupException)} ({backup.Problem})" : ex.GetType().Name;
 
         /// <summary>Errors that are recorded: everything except running out of memory and the like. Access refusals are recorded by the Authorizer.</summary>
         private static bool IsFatal(Exception ex) => ex is OutOfMemoryException or StackOverflowException or AccessDeniedException;

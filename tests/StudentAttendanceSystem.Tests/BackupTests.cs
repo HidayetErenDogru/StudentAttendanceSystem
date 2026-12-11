@@ -111,6 +111,36 @@ public class BackupTests : IDisposable
         finally { Directory.Delete(folderInTheWay, recursive: true); }
     }
 
+    // ---- failures in the audit log (regression, audit D11) -------------------------------------------
+
+    private const string PrivateFolder = @"C:\Users\some.person\Documents\Backups";
+
+    /// <summary>
+    /// The audit log kept the error message of a failed backup or restore. Such a message can hold a
+    /// full path with the Windows user name, or text in the interface language; only the kind of
+    /// error is kept now.
+    /// </summary>
+    [Fact]
+    public void Failed_backups_and_restores_record_the_kind_of_error_but_not_its_message()
+    {
+        var denied = new UnauthorizedAccessException($"Access to the path '{PrivateFolder}' is denied.");
+        var service = new BackupService(new FailingBackups(denied), TestAccess.DatabaseAdmin());
+        Assert.Throws<UnauthorizedAccessException>(() => service.CreateBackup(Path.Combine(PrivateFolder, "copy.backup")));
+        BackupService.RunAutomaticBackup(new FailingBackups(new IOException($"Could not find a part of the path '{PrivateFolder}'.")), TestAccess.DatabaseAdmin().Audit);
+
+        string junk = NewPath("junk");
+        File.WriteAllText(junk, "not a database");
+        Localization.L.Use(Localization.AppLanguage.Turkish);
+        try { Assert.Throws<BackupException>(() => Admin().Restore(junk)); }
+        finally { Localization.L.Use(Localization.AppLanguage.English); }
+
+        var created = Entries(AuditAction.BackupCreated).Select(e => e.Details).ToList();
+        Assert.Equal(["Failed: UnauthorizedAccessException", "Automatic backup failed: IOException"], created);
+        var restore = Assert.Single(Entries(AuditAction.BackupRestored));
+        Assert.Equal($"{Path.GetFileName(junk)}: BackupException (Damaged)", restore.Details);
+        Assert.DoesNotContain(new AuditLogRepository().ReadAll(), e => (e.Details ?? "").Contains("some.person", StringComparison.Ordinal));
+    }
+
     // ---- restoring -------------------------------------------------------------------------------
 
     [Fact]
@@ -330,13 +360,15 @@ public class BackupTests : IDisposable
         Assert.Equal(AuditOutcome.Failure, entry.Outcome);
     }
 
-    private sealed class FailingBackups : IBackupRepository
+    /// <summary>A backup repository whose every call fails ("disk full" unless another error is given).</summary>
+    private sealed class FailingBackups(Exception? error = null) : IBackupRepository
     {
-        public BackupListing List() => throw new IOException("disk full");
-        public BackupInfo Inspect(string path, string? recoveryKey) => throw new IOException("disk full");
-        public BackupInfo Create(BackupKind kind, DateTime nowUtc, string? destination) => throw new IOException("disk full");
-        public BackupInfo? CreateAutomaticIfDue(DateTime nowUtc, TimeSpan interval, int keep) => throw new IOException("disk full");
-        public RestoreReport Restore(string path, DateTime nowUtc, string? recoveryKey) => throw new IOException("disk full");
+        private Exception Error => error ?? new IOException("disk full");
+        public BackupListing List() => throw Error;
+        public BackupInfo Inspect(string path, string? recoveryKey) => throw Error;
+        public BackupInfo Create(BackupKind kind, DateTime nowUtc, string? destination) => throw Error;
+        public BackupInfo? CreateAutomaticIfDue(DateTime nowUtc, TimeSpan interval, int keep) => throw Error;
+        public RestoreReport Restore(string path, DateTime nowUtc, string? recoveryKey) => throw Error;
     }
 
     // ---- access ----------------------------------------------------------------------------------
