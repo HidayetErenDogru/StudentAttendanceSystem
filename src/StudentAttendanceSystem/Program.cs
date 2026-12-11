@@ -157,8 +157,15 @@ namespace StudentAttendanceSystem
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)
         {
-            new ThemedDialogs().Show(MessageKind.Error, "Unexpected error",
-                "Something went wrong and your last action may not have been completed.\n\nDetails: " + e.Exception.Message);
+            var (title, message) = UnexpectedErrorText(e.Exception);
+            new ThemedDialogs().Show(MessageKind.Error, title, message);
+        }
+
+        /// <summary>The error window shown when an action fails unexpectedly, in the current language; the details stay English.</summary>
+        internal static (string Title, string Message) UnexpectedErrorText(Exception error)
+        {
+            return (L.T("Unexpected error"),
+                L.T("Something went wrong and your last action may not have been completed.") + "\n\n" + L.F("Details: {0}", error.Message));
         }
 
         private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)

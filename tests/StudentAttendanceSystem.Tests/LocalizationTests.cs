@@ -215,6 +215,58 @@ public class LocalizationTests : IDisposable
         Assert.Equal(AppLanguage.Turkish, new PreferencesService(new JsonPreferencesRepository(_prefs)).GetLanguage(AppLanguage.English));
     }
 
+    /// <summary>
+    /// Regression (audit D2): the window for an unexpected error, and the logo's name for screen
+    /// readers, were written in English without L.T, so they stayed English in Turkish and Dutch,
+    /// and the catalog checks above only see texts that are passed to L.T. This scan finds texts
+    /// in the interface code that look like a sentence and are not passed to L.T, L.F or L.Plural.
+    /// </summary>
+    [Fact]
+    public void Interface_code_shows_no_sentence_that_bypasses_the_catalogs()
+    {
+        string folder = ProjectFolder();
+        var files = Directory.GetFiles(Path.Combine(folder, "Forms"), "*.cs").Append(Path.Combine(folder, "Program.cs"));
+        var literal = new Regex("(?<![$@])" + Literal);
+        var sentence = new Regex(@"^[A-Z][a-z']*[ ,.:][^""]*[a-z]");
+        var translated = new Regex(@"\bL\.(T|F|Plural)\(\s*$|\bL\.Plural\([^;]*,\s*$");
+        var notShown = new Regex(@"new \w*Exception\(\s*$|\bthrow\b|\bconst string\b");
+
+        var found = new List<string>();
+        foreach (string file in files)
+        {
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (Regex.IsMatch(lines[i], @"^\s*(//|\*|\[)")) continue;
+                foreach (Match m in literal.Matches(lines[i]))
+                {
+                    string text = m.Groups[1].Value;
+                    if (!sentence.IsMatch(text) || text.StartsWith("Segoe ", StringComparison.Ordinal)) continue;   // font names
+                    string before = lines[i][..m.Index];
+                    if (before.Trim().Length == 0 && i > 0) before = lines[i - 1];     // the literal starts a new line
+                    if (translated.IsMatch(before) || notShown.IsMatch(before)) continue;
+                    found.Add($"{Path.GetFileName(file)}:{i + 1}: \"{text}\"");
+                }
+            }
+        }
+
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public void The_window_for_an_unexpected_error_is_translated_and_keeps_the_details()
+    {
+        var error = new InvalidOperationException("Technical detail");
+        Assert.Equal(("Unexpected error", "Something went wrong and your last action may not have been completed.\n\nDetails: Technical detail"),
+            Program.UnexpectedErrorText(error));
+
+        L.Use(AppLanguage.Turkish);
+        var (title, message) = Program.UnexpectedErrorText(error);
+        Assert.Equal("Beklenmeyen hata", title);
+        Assert.Equal("Bir sorun oluştu; son işleminiz tamamlanmamış olabilir.\n\nAyrıntılar: Technical detail", message);
+        Assert.Equal("Öğrenci Yoklama Yönetim Sistemi logosu", new LogoBox().AccessibleName);
+    }
+
     // ---- stored values stay English ----------------------------------------------------------------
 
     [Fact]

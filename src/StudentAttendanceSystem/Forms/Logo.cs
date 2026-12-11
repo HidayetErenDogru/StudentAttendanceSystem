@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using StudentAttendanceSystem.Localization;
 
 namespace StudentAttendanceSystem.Forms
 {
@@ -137,7 +138,7 @@ namespace StudentAttendanceSystem.Forms
                      | System.Windows.Forms.ControlStyles.ResizeRedraw | System.Windows.Forms.ControlStyles.UserPaint
                      | System.Windows.Forms.ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
-            AccessibleName = "Student Attendance Management System logo";
+            AccessibleName = L.T("Student Attendance Management System logo");
             AccessibleRole = System.Windows.Forms.AccessibleRole.Graphic;
         }
 
