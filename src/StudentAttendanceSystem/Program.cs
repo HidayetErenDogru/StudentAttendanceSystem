@@ -31,6 +31,7 @@ namespace StudentAttendanceSystem
             // Sign-in comes first: the main window only opens for a signed-in user.
             var auth = CreateAuthService(new PasswordHasher());
             DatabaseSecurityService.RecordStartup(auth.Audit, report.EncryptedExistingDatabase, report.EncryptedBackups, unlockedWithRecoveryKey);
+            BackupService.RunAutomaticBackup(new BackupRepository(), auth.Audit);
             Application.Run(new AppShell(auth, () =>
             {
                 var main = CreateMainForm(new ThemedDialogs(), preferences, auth);
@@ -112,8 +113,9 @@ namespace StudentAttendanceSystem
             var userService = new UserService(userRepository, courseRepository, auth.Hasher, access);
             var auditLogService = new AuditLogService(new AuditLogRepository(), access);
             var securityService = new DatabaseSecurityService(new DatabaseKeyRepository(), access);
+            var backupService = new BackupService(new BackupRepository(), access);
 
-            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, dialogs);
+            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, backupService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 

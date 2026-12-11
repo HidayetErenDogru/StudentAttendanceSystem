@@ -89,6 +89,7 @@ public class ArchitectureTests
     [InlineData(typeof(AuditTrail))]
     [InlineData(typeof(AuditLogService))]
     [InlineData(typeof(DatabaseSecurityService))]
+    [InlineData(typeof(BackupService))]
     [InlineData(typeof(AuthService))]
     [InlineData(typeof(Authorizer))]
     [InlineData(typeof(PageFactory))]
@@ -109,6 +110,7 @@ public class ArchitectureTests
     [InlineData(typeof(AuditTrail))]
     [InlineData(typeof(AuditLogService))]
     [InlineData(typeof(DatabaseSecurityService))]
+    [InlineData(typeof(BackupService))]
     [InlineData(typeof(AuthService))]
     [InlineData(typeof(Authorizer))]
     public void Services_depend_on_repository_interfaces_not_implementations(Type service)

@@ -92,14 +92,15 @@ public class UiTests : IDisposable
     // ---- main window and navigation ---------------------------------------------------------
 
     [Fact]
-    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_eight_pages()
+    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_nine_pages()
     {
         Sta.Run(() =>
         {
             using var form = Open();
 
-            Assert.Equal(8, form.NavButtons.Count);
+            Assert.Equal(9, form.NavButtons.Count);
             Assert.Contains(PageKey.Users, form.NavButtons.Keys);
+            Assert.Contains(PageKey.Backup, form.NavButtons.Keys);
             Assert.IsType<DashboardPage>(form.CurrentPage);
             Assert.True(form.NavButtons[PageKey.Dashboard].Selected);
             Assert.Equal("Dashboard - Student Attendance Management System", form.Text);

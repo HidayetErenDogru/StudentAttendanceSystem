@@ -36,7 +36,9 @@ namespace StudentAttendanceSystem.Models
         DatabaseEncrypted,
         DatabaseUnlockedWithRecoveryKey,
         RecoveryKeyViewed,
-        RecoveryKeyConfirmed
+        RecoveryKeyConfirmed,
+        BackupCreated,
+        BackupRestored
     }
 
     /// <summary>How it ended.</summary>

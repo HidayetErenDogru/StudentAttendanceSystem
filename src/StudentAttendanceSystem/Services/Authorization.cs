@@ -31,7 +31,9 @@ namespace StudentAttendanceSystem.Services
         /// <summary>Read the audit log and check its integrity.</summary>
         ViewAuditLog,
         /// <summary>See the database recovery key and confirm that it is stored safely.</summary>
-        ManageDatabaseSecurity
+        ManageDatabaseSecurity,
+        /// <summary>Back up the database and restore a backup.</summary>
+        ManageBackups
     }
 
     /// <summary>The fixed role-to-permission map. Administrators can do everything.</summary>

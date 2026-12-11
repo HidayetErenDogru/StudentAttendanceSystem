@@ -1,0 +1,295 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Services;
+
+namespace StudentAttendanceSystem.Forms
+{
+    /// <summary>A row of the backups grid.</summary>
+    public sealed record BackupRow(string Path, string Created, string Kind, string Version, string Students, string Courses, string Attendance, string Size, string File);
+
+    /// <summary>
+    /// Backing up and restoring the database, and the recovery key (administrators only).
+    /// Restoring replaces all data, so the user is signed out afterwards.
+    /// </summary>
+    public sealed class BackupPage : Page
+    {
+        private readonly BackupService _backups;
+        private readonly DatabaseSecurityService _security;
+        private readonly AppButton _refresh;
+
+        public AppGrid Grid { get; }
+        public TextLabel FolderLabel { get; }
+        public TextLabel UnusableLabel { get; }
+        public AppButton BackupNow { get; }
+        public AppButton BackupTo { get; }
+        public AppButton RestoreFromFile { get; }
+        public AppButton RestoreSelected { get; }
+        public AppButton RecoveryKeyButton { get; }
+
+        public IReadOnlyList<BackupRow> Shown => (Grid.DataSource as List<BackupRow>) ?? new List<BackupRow>();
+
+        /// <summary>Raised after a successful restore: the main window signs the user out.</summary>
+        public event EventHandler? Restored;
+
+        public BackupPage(BackupService backups, DatabaseSecurityService security, IUserDialogs dialogs)
+            : base(PageKey.Backup, "Backup and Restore",
+                   "Copies of the whole database, encrypted like the database. Restoring replaces all data and signs you out.", dialogs)
+        {
+            _backups = backups ?? throw new ArgumentNullException(nameof(backups));
+            _security = security ?? throw new ArgumentNullException(nameof(security));
+
+            BackupNow = new AppButton("Back up now", ButtonKind.Primary, Glyphs.Save);
+            BackupNow.Click += (s, e) => CreateBackup(null);
+            BackupTo = new AppButton("Back up to…", ButtonKind.Secondary);
+            BackupTo.Click += (s, e) =>
+            {
+                string? target = ChooseDestination(FindForm() ?? (IWin32Window)this, DefaultName());
+                if (target != null) CreateBackup(target);
+            };
+            RecoveryKeyButton = new AppButton("Recovery key", ButtonKind.Secondary, Glyphs.Key);
+            RecoveryKeyButton.Click += (s, e) => ShowRecoveryKey();
+            _refresh = new AppButton("Refresh", ButtonKind.Ghost, Glyphs.Refresh);
+            _refresh.Click += (s, e) => OnNavigatedTo(null);
+            Actions.Controls.Add(BackupNow);
+            Actions.Controls.Add(RecoveryKeyButton);
+
+            FolderLabel = new TextLabel("", TextStyle.Muted) { Margin = new Padding(0, 0, 0, 8), AutoSize = true };
+            UnusableLabel = new TextLabel("", TextStyle.Body) { Colour = p => p.Danger, Visible = false, Margin = new Padding(0, 0, 0, 8), AutoSize = true };
+
+            Grid = new AppGrid { EmptyText = "No backups yet. Use \"Back up now\"." };
+            Grid.AddText("Created", "Created (UTC)", nameof(BackupRow.Created), fit: true);
+            Grid.AddText("Kind", "Kind", nameof(BackupRow.Kind), fit: true);
+            Grid.AddText("Version", "Version", nameof(BackupRow.Version), fit: true, align: DataGridViewContentAlignment.MiddleRight);
+            Grid.AddText("Students", "Students", nameof(BackupRow.Students), fit: true, align: DataGridViewContentAlignment.MiddleRight);
+            Grid.AddText("Courses", "Courses", nameof(BackupRow.Courses), fit: true, align: DataGridViewContentAlignment.MiddleRight);
+            Grid.AddText("Attendance", "Attendance", nameof(BackupRow.Attendance), fit: true, align: DataGridViewContentAlignment.MiddleRight);
+            Grid.AddText("Size", "Size", nameof(BackupRow.Size), fit: true, align: DataGridViewContentAlignment.MiddleRight);
+            Grid.AddText("File", "File", nameof(BackupRow.File), 100, 160);
+            Grid.SelectionChanged += (s, e) => RestoreSelected!.Enabled = SelectedRow() != null;
+            Grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) RestoreSelectedBackup(); };
+
+            RestoreSelected = new AppButton("Restore selected…", ButtonKind.Danger) { Enabled = false };
+            RestoreSelected.Click += (s, e) => RestoreSelectedBackup();
+            RestoreFromFile = new AppButton("Restore from file…", ButtonKind.Secondary);
+            RestoreFromFile.Click += (s, e) =>
+            {
+                string? file = ChooseBackupFile(FindForm() ?? (IWin32Window)this);
+                if (file != null) Restore(file);
+            };
+
+            var content = new TableLayoutPanel { ColumnCount = 1, RowCount = 4 };
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            // Long paths wrap inside the card instead of widening it.
+            content.Resize += (s, e) =>
+            {
+                var max = new System.Drawing.Size(Math.Max(Scale(200), content.ClientSize.Width - Scale(8)), 0);
+                FolderLabel.MaximumSize = max;
+                UnusableLabel.MaximumSize = max;
+            };
+            content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            content.Controls.Add(FolderLabel, 0, 0);
+            content.Controls.Add(Toolbar(RestoreSelected, RestoreFromFile, BackupTo, _refresh), 0, 1);
+            content.Controls.Add(UnusableLabel, 0, 2);
+            content.Controls.Add(Grid, 0, 3);
+            Body.Controls.Add(CardWith(null, content));
+        }
+
+        // ---- replaceable in tests ----------------------------------------------------------------
+
+        /// <summary>Asks where to save a backup; null when cancelled.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, string, string?> ChooseDestination { get; set; } = (owner, name) =>
+        {
+            using var dialog = new SaveFileDialog
+            {
+                Title = "Save the backup",
+                FileName = name,
+                Filter = "Attendance backups (*.backup)|*.backup",
+                DefaultExt = "backup",
+                OverwritePrompt = true
+            };
+            return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;
+        };
+
+        /// <summary>Asks for a backup file to restore; null when cancelled.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, string?> ChooseBackupFile { get; set; } = owner =>
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Title = "Restore a backup",
+                Filter = "Attendance backups (*.backup)|*.backup|All files (*.*)|*.*",
+                CheckFileExists = true
+            };
+            return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;
+        };
+
+        /// <summary>
+        /// Asks for the recovery key of a backup made with another database's key. The callback
+        /// checks a typed key; returns true when one was accepted.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, Func<string, bool>, bool> AskRecoveryKey { get; set; } = (owner, check) =>
+        {
+            using var form = new UnlockDatabaseForm(
+                "This backup was encrypted with the key of another database (another computer or installation).", check,
+                title: "Unlock the backup", what: "backup");
+            return form.ShowDialog(owner) == DialogResult.OK;
+        };
+
+        /// <summary>Shows the recovery key; returns true when the administrator confirmed storing it.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, string, bool> PresentRecoveryKey { get; set; } = (owner, key) =>
+        {
+            using var form = new DatabaseRecoveryKeyForm(key, firstTime: false);
+            return form.ShowDialog(owner) == DialogResult.OK;
+        };
+
+        // ---- loading -----------------------------------------------------------------------------
+
+        public override void OnNavigatedTo(object? argument)
+        {
+            BackupListing? listing = null;
+            if (!TryRun("Could not read the backups", "The backup folder could not be read.", () => listing = _backups.List()) || listing == null)
+                return;
+
+            FolderLabel.Text = $"Backup folder: {listing.Folder}\n" +
+                               $"An automatic backup is made at start-up once a day; the newest {BackupService.AutomaticBackupsKept} are kept. " +
+                               "Copy backups to another drive regularly: a backup on the same disk does not survive a disk failure.";
+            UnusableLabel.Text = listing.Unusable.Count == 0 ? "" :
+                $"{listing.Unusable.Count} file(s) in the folder can not be restored: " +
+                string.Join("; ", listing.Unusable.Select(u => $"{u.FileName} ({Describe(u.Problem)})"));
+            UnusableLabel.Visible = listing.Unusable.Count > 0;
+            Grid.DataSource = listing.Backups.Select(ToRow).ToList();
+            RestoreSelected.Enabled = SelectedRow() != null;
+        }
+
+        private static BackupRow ToRow(BackupInfo b) => new(
+            b.Path,
+            b.CreatedUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            b.Kind switch { BackupKind.Automatic => "Automatic", BackupKind.BeforeRestore => "Before restore", _ => "Manual" },
+            b.SchemaVersion.ToString(CultureInfo.InvariantCulture),
+            b.Rows("Students").ToString("N0", CultureInfo.InvariantCulture),
+            b.Rows("Courses").ToString("N0", CultureInfo.InvariantCulture),
+            b.Rows("Attendance").ToString("N0", CultureInfo.InvariantCulture),
+            FormatSize(b.SizeBytes),
+            b.FileName);
+
+        private static string FormatSize(long bytes) =>
+            bytes >= 1024 * 1024 ? (bytes / 1024d / 1024d).ToString("0.0", CultureInfo.InvariantCulture) + " MB"
+                                 : Math.Max(1, bytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
+
+        private static string Describe(BackupProblem problem) => problem switch
+        {
+            BackupProblem.NeedsRecoveryKey => "another database's key",
+            BackupProblem.NewerVersion => "newer version",
+            BackupProblem.NotThisApplication => "not a backup of this application",
+            _ => "damaged"
+        };
+
+        private BackupRow? SelectedRow() => Grid.CurrentRow?.DataBoundItem as BackupRow;
+
+        private static string DefaultName() =>
+            "attendance-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".backup";
+
+        // ---- actions -----------------------------------------------------------------------------
+
+        public void CreateBackup(string? destination)
+        {
+            BackupInfo? info = null;
+            if (!TryRun("Backup failed", "No backup was made. The database is unchanged.", () => info = _backups.CreateBackup(destination)) || info == null)
+                return;
+            OnNavigatedTo(null);
+            Notify(MessageKind.Success, $"Backup saved: {info.FileName}");
+        }
+
+        public void RestoreSelectedBackup()
+        {
+            if (SelectedRow() is BackupRow row) Restore(row.Path);
+        }
+
+        /// <summary>Checks the backup, asks for its recovery key if needed, asks for confirmation and restores it.</summary>
+        public void Restore(string path)
+        {
+            var owner = FindForm() ?? (IWin32Window)this;
+            string? recoveryKey = null;
+            BackupInfo info;
+            try
+            {
+                info = _backups.Inspect(path);
+            }
+            catch (BackupException ex) when (ex.Problem == BackupProblem.NeedsRecoveryKey)
+            {
+                BackupInfo? unlocked = null;
+                bool accepted = AskRecoveryKey(owner, typed =>
+                {
+                    try
+                    {
+                        unlocked = _backups.Inspect(path, typed);
+                        recoveryKey = typed;
+                        return true;
+                    }
+                    catch (BackupException wrong) when (wrong.Problem == BackupProblem.WrongRecoveryKey)
+                    {
+                        return false;
+                    }
+                });
+                if (!accepted || unlocked == null) return;
+                info = unlocked;
+            }
+            catch (BackupException ex)
+            {
+                Dialogs.Show(MessageKind.Error, "This backup can not be restored", ex.Message);
+                return;
+            }
+
+            string details = string.Create(CultureInfo.InvariantCulture,
+                $"Backup of {info.CreatedUtc:yyyy-MM-dd HH:mm} UTC ({info.FileName}): {info.Rows("Students")} students, " +
+                $"{info.Rows("Courses")} courses, {info.Rows("Attendance")} attendance records, {info.Rows("Users")} user accounts.\n\n" +
+                $"All current data is replaced by the backup, including user accounts and the audit log. Changes made after the " +
+                $"backup are lost. The current database is backed up first, so this can be undone by restoring that backup.\n\n" +
+                $"You will be signed out and must sign in with an account of the backup.");
+            if (!Dialogs.Confirm("Restore this backup?", details, "Restore and sign out", destructive: true))
+                return;
+
+            RestoreReport? report = null;
+            try
+            {
+                report = _backups.Restore(path, recoveryKey);
+            }
+            catch (BackupException ex)
+            {
+                Dialogs.Show(MessageKind.Error, "This backup can not be restored", ex.Message + "\n\nThe database is unchanged.");
+                return;
+            }
+            catch (Exception ex)
+            {
+                Dialogs.Show(MessageKind.Error, "Restore failed", "The backup could not be restored. The database is unchanged; " +
+                    "if it is not, restore the \"Before restore\" backup.\n\nDetails: " + ex.Message);
+                return;
+            }
+
+            Dialogs.Show(MessageKind.Success, "Backup restored",
+                $"The database now holds the data of {report.Restored.FileName}. The previous database was saved as " +
+                $"{report.SafetyBackup.FileName}.\n\nSign in again.");
+            Restored?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void ShowRecoveryKey()
+        {
+            string? key = null;
+            if (!TryRun("Could not show the recovery key", "The database key could not be read.", () => key = _security.RevealRecoveryKey()) || key == null)
+                return;
+            if (PresentRecoveryKey(FindForm() ?? (IWin32Window)this, key))
+                TryRun("Could not save the confirmation", "The key file could not be updated.", _security.ConfirmRecoveryKeyStored);
+        }
+    }
+}

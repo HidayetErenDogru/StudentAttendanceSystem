@@ -49,6 +49,7 @@ namespace StudentAttendanceSystem.Forms
             {
                 page.Visible = false;
                 page.NavigationRequested += (s, request) => Navigate(request.Page, request.Argument);
+                if (page is BackupPage backup) backup.Restored += (s, e) => SignOut();
                 _pages[page.Key] = page;
                 _content.Controls.Add(page);
             }
@@ -126,6 +127,7 @@ namespace StudentAttendanceSystem.Forms
                 (PageKey.History, "Attendance History", Glyphs.History),
                 (PageKey.Users, "Users", Glyphs.Users),
                 (PageKey.AuditLog, "Audit Log", Glyphs.AuditLog),
+                (PageKey.Backup, "Backup", Glyphs.Backup),
             }.Where(item => _pages.ContainsKey(item.Key)).ToArray();
 
             var menu = new Panel { Dock = DockStyle.Top, Height = items.Length * 44 + 8, Padding = new Padding(8, 0, 8, 0) };
@@ -247,7 +249,7 @@ namespace StudentAttendanceSystem.Forms
         }
 
         /// <summary>
-        /// Menu items are 44 (logical) pixels high, or down to 36 when the window is too low for
+        /// Menu items are 44 (logical) pixels high, or down to 32 when the window is too low for
         /// all of them: the account panel with sign-out at the bottom must never be covered.
         /// </summary>
         private void FitMenu()
@@ -255,7 +257,7 @@ namespace StudentAttendanceSystem.Forms
             if (_menu == null || _sidebar == null || _nav.Count == 0 || !IsHandleCreated) return;
             int others = _sidebar.Controls.Cast<Control>().Where(c => c != _menu && c.Visible).Sum(c => c.Height);
             int free = _sidebar.ClientSize.Height - _sidebar.Padding.Vertical - others - LogicalToDeviceUnits(8);
-            int item = Math.Clamp(free / _nav.Count, LogicalToDeviceUnits(36), LogicalToDeviceUnits(44));
+            int item = Math.Clamp(free / _nav.Count, LogicalToDeviceUnits(32), LogicalToDeviceUnits(44));
             foreach (var button in _nav.Values) button.Height = item;
             _menu.Height = item * _nav.Count + LogicalToDeviceUnits(8);
         }

@@ -127,18 +127,18 @@ public class AuditLogPageTests : IDisposable
     }
 
     [Fact]
-    public void Eight_menu_items_never_cover_the_account_panel_with_sign_out()
+    public void Nine_menu_items_never_cover_the_account_panel_with_sign_out()
     {
         Sta.Run(() =>
         {
             using var form = Open(TestAuth.SignedInAdmin());
-            Assert.Equal(8, form.NavButtons.Count);
+            Assert.Equal(9, form.NavButtons.Count);
             foreach (var size in new[] { form.MinimumSize, new Size(form.MinimumSize.Width, form.MinimumSize.Height + 60), new Size(1400, 1000) })
             {
                 form.Size = size;
                 Application.DoEvents();
                 Assert.True(form.AccountPanelVisible, $"Account panel covered at {size}");
-                Assert.InRange(form.MenuItemHeight, form.LogicalToDeviceUnits(36), form.LogicalToDeviceUnits(44));
+                Assert.InRange(form.MenuItemHeight, form.LogicalToDeviceUnits(32), form.LogicalToDeviceUnits(44));
                 Assert.True(form.SignOutButton.Visible);
             }
         });

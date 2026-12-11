@@ -68,11 +68,13 @@ namespace StudentAttendanceSystem.Forms
     public sealed class UnlockDatabaseForm : AccountForm
     {
         private readonly Func<string, bool> _unlock;
+        private readonly string _what;
 
-        public UnlockDatabaseForm(string reason, Func<string, bool> unlock)
-            : base("Unlock the database", reason + " Enter the recovery key that an administrator stored when the database was encrypted.")
+        public UnlockDatabaseForm(string reason, Func<string, bool> unlock, string title = "Unlock the database", string what = "database")
+            : base(title, reason + " Enter the recovery key that an administrator stored when the database was encrypted.")
         {
             _unlock = unlock ?? throw new ArgumentNullException(nameof(unlock));
+            _what = what;
             KeyBox = AddField("Recovery key", Glyphs.Lock, maxLength: 80);
             UnlockButton = new AppButton("Unlock", ButtonKind.Primary);
             UnlockButton.Click += (s, e) => TryUnlock();
@@ -100,7 +102,7 @@ namespace StudentAttendanceSystem.Forms
             }
             FailedAttempts++;
             KeyBox.Box.SelectAll();
-            ShowError("This recovery key does not open the database. Check each group of five characters.");
+            ShowError($"This recovery key does not open the {_what}. Check each group of five characters.");
         }
     }
 }

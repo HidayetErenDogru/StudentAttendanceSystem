@@ -173,22 +173,26 @@ public class DatabaseSecurityTests : IDisposable
     }
 
     [Fact]
-    public void Audit_log_page_offers_the_recovery_key_to_administrators_only()
+    public void Backup_page_offers_the_recovery_key_and_instructors_have_no_backup_page()
     {
         Sta.Run(() =>
         {
-            using var adminPage = new AuditLogPage(new AuditLogService(new AuditLogRepository(), TestAccess.DatabaseAdmin()), _dialogs,
-                Service(TestAccess.DatabaseAdmin()));
-            Assert.NotNull(adminPage.RecoveryKeyButton);
-            string? shown = null;
-            adminPage.PresentRecoveryKey = (owner, key) => { shown = key; return true; };
-            adminPage.RecoveryKeyButton!.PerformClick();
-            Assert.Equal(Database.GetRecoveryKey(), shown);
-            Assert.True(Database.IsRecoveryKeyConfirmed());
+            using (var admin = Open(TestAuth.SignedInAdmin()))
+            {
+                var page = admin.Page<BackupPage>();
+                string? shown = null;
+                page.PresentRecoveryKey = (owner, key) => { shown = key; return true; };
+                page.ShowRecoveryKey();
+                Assert.Equal(Database.GetRecoveryKey(), shown);
+                Assert.True(Database.IsRecoveryKeyConfirmed());
+            }
 
-            using var plainPage = new AuditLogPage(new AuditLogService(new AuditLogRepository(), TestAccess.DatabaseAdmin()), _dialogs,
-                Service(Instructor()));
-            Assert.Null(plainPage.RecoveryKeyButton);
+            string password = TestAuth.NewPassword();
+            TestAuth.AddUser("key.teacher3", password);
+            var auth = TestAuth.CreateService();
+            Assert.True(auth.SignIn("key.teacher3", password).Succeeded);
+            using var teacher = Open(auth);
+            Assert.False(teacher.Pages.ContainsKey(PageKey.Backup));
         });
     }
 

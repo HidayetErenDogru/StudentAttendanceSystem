@@ -150,7 +150,7 @@ namespace StudentAttendanceSystem.Data
             return count;
         }
 
-        private static Dictionary<string, long> RowCounts(SqliteConnection conn)
+        internal static Dictionary<string, long> RowCounts(SqliteConnection conn)
         {
             var tables = new List<string>();
             using (var list = new SqliteCommand("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';", conn))

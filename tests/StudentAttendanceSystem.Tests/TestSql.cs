@@ -23,12 +23,15 @@ public static class TestSql
         GC.WaitForPendingFinalizers();
         string folder = System.IO.Path.GetDirectoryName(path) ?? ".";
         string name = System.IO.Path.GetFileName(path);
-        foreach (string file in new[] { path, Database.KeyFilePath(path), path + ".encrypting", path + "-journal" }
+        foreach (string file in new[] { path, Database.KeyFilePath(path), path + ".encrypting", path + ".restoring", path + ".restoring-plain", path + "-journal" }
                      .Concat(Directory.GetFiles(folder, name + ".*.bak")))
         {
             try { if (File.Exists(file)) File.Delete(file); }
             catch (IOException) { /* best effort */ }
             catch (UnauthorizedAccessException) { /* best effort */ }
         }
+        try { if (Directory.Exists(path + ".backups")) Directory.Delete(path + ".backups", recursive: true); }
+        catch (IOException) { /* best effort */ }
+        catch (UnauthorizedAccessException) { /* best effort */ }
     }
 }

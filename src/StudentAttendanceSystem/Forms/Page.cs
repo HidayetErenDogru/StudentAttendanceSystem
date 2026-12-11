@@ -13,7 +13,8 @@ namespace StudentAttendanceSystem.Forms
         Attendance,
         History,
         Users,
-        AuditLog
+        AuditLog,
+        Backup
     }
 
     /// <summary>A page asks the main window to show another page (optionally with an argument, e.g. a course ID).</summary>

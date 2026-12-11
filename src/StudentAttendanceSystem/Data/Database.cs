@@ -48,6 +48,15 @@ namespace StudentAttendanceSystem.Data
             return Path.Combine(dataFolder, DbFileName);
         }
 
+        /// <summary>
+        /// Where backups are kept: <c>Data\Backups</c> for the application's database, and
+        /// <c>{database}.backups</c> for a database elsewhere (tests), so each keeps its own.
+        /// </summary>
+        public static string GetBackupFolder() =>
+            string.IsNullOrWhiteSpace(_databasePathOverride)
+                ? Path.Combine(Path.GetDirectoryName(GetDatabasePath()) ?? ".", "Backups")
+                : _databasePathOverride + ".backups";
+
         /// <summary>The key file of a database: <c>attendance.db.key</c> next to <c>attendance.db</c>.</summary>
         public static string KeyFilePath(string databasePath) => databasePath + ".key";
 
@@ -67,6 +76,9 @@ namespace StudentAttendanceSystem.Data
         {
             return new SqliteConnection(GetConnectionString());
         }
+
+        /// <summary>The key of the current database, for copying it (backups).</summary>
+        internal static byte[] CurrentKeyForBackups() => CurrentKey();
 
         /// <summary>The key of the current database: read from the key file the first time.</summary>
         /// <exception cref="DatabaseLockedException">The key file is missing or can not be read here.</exception>
