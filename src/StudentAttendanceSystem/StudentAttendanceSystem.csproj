@@ -13,11 +13,19 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+
+    <!-- Windows icon of the .exe; generated from Forms/Logo.cs. -->
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Lets the tests build the real composition root (Program.CreateMainForm). -->
     <InternalsVisibleTo Include="StudentAttendanceSystem.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same icon for the window title bar and the taskbar. -->
+    <EmbeddedResource Include="Resources\app.ico" LogicalName="StudentAttendanceSystem.app.ico" />
   </ItemGroup>
 
   <ItemGroup>
