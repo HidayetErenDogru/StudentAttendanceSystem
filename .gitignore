@@ -39,6 +39,12 @@ coverage*.info
 *.db-wal
 *.db-shm
 *.db.*.bak
+# Backups and files the application writes before renaming them into place
+*.backup
+*.writing
+*.restoring
+*.encrypting
+*.key.tmp
 *.sqlite
 *.sqlite3
 

@@ -120,4 +120,40 @@ public class SecurityTests
             }
         });
     }
+
+    /// <summary>
+    /// Regression (audit D8): backups and the files written before a rename (".writing",
+    /// ".restoring", ".encrypting", "attendance.db.key.tmp") were not excluded from Git, although
+    /// the README says database files and backups are.
+    /// </summary>
+    [Theory]
+    [InlineData("attendance.db")]
+    [InlineData("attendance.db-wal")]
+    [InlineData("attendance.db.key")]
+    [InlineData("attendance.db.key.tmp")]
+    [InlineData("attendance.db.v7-20260101-120000.bak")]
+    [InlineData("attendance.db.restoring")]
+    [InlineData("attendance.db.encrypting")]
+    [InlineData("attendance-20260101-120000.backup")]
+    [InlineData("attendance-20260101-120000.backup.writing")]
+    [InlineData("course-summary.xlsx.writing")]
+    [InlineData("preferences.json")]
+    [InlineData("preferences.json.tmp")]
+    public void Git_ignores_every_file_with_data_that_the_application_writes(string fileName)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "StudentAttendanceSystem.sln")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+
+        // File name patterns only (no folders, no negation), as used for these files.
+        var patterns = File.ReadAllLines(Path.Combine(dir!.FullName, ".gitignore"))
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith('#') && !l.EndsWith('/') && !l.StartsWith('!'))
+            .ToList();
+        static Regex Glob(string pattern) =>
+            new("^" + Regex.Replace(Regex.Escape(pattern), @"\\\*|\\\[([^\]]+)\]", m => m.Value == @"\*" ? "[^/]*" : "[" + m.Groups[1].Value + "]") + "$");
+
+        Assert.Contains(patterns, p => Glob(p).IsMatch(fileName));
+    }
 }
