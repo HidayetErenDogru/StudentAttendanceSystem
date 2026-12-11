@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using System.Text.RegularExpressions;
 using StudentAttendanceSystem.Data;
 using Xunit;
@@ -22,9 +22,9 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     private static List<string> Schema(string path)
     {
         var items = new List<string>();
-        using var conn = new SQLiteConnection($"Data Source={path};Version=3;");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
         conn.Open();
-        using var cmd = new SQLiteCommand(
+        using var cmd = new SqliteCommand(
             "SELECT type || ' ' || name || ': ' || sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name;", conn);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -39,9 +39,9 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     {
         Assert.Equal(Migrations.All.Count, LegacyDatabase.Scalar(path, "PRAGMA user_version;"));
         Assert.Equal(0, LegacyDatabase.Scalar(path, "SELECT COUNT(*) FROM pragma_foreign_key_check;"));
-        using var conn = new SQLiteConnection($"Data Source={path};Version=3;");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
         conn.Open();
-        using var cmd = new SQLiteCommand("PRAGMA integrity_check;", conn);
+        using var cmd = new SqliteCommand("PRAGMA integrity_check;", conn);
         Assert.Equal("ok", cmd.ExecuteScalar());
     }
 
@@ -92,7 +92,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         using var legacy = new LegacyDatabase(LegacyData);
         legacy.Execute($"CREATE TABLE {blockingTable} (Unrelated TEXT);");
 
-        Assert.Throws<SQLiteException>(() => Database.InitializeDatabase(seedDemoData: false));
+        Assert.Throws<SqliteException>(() => Database.InitializeDatabase(seedDemoData: false));
 
         Assert.Equal(expectedVersion, legacy.Scalar("PRAGMA user_version;"));
         Assert.Equal(2, legacy.Scalar("SELECT COUNT(*) FROM Attendance;"));                       // v1 cleanup was committed
@@ -143,7 +143,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         finally
         {
             Database.UseDatabasePath(null);
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             GC.Collect();
             GC.WaitForPendingFinalizers();
             File.Delete(path);
@@ -168,6 +168,6 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         TestData.AddStudent("1");
         TestData.AddCourse("C1");
 
-        Assert.Throws<SQLiteException>(() => db.Execute(sql));
+        Assert.Throws<SqliteException>(() => db.Execute(sql));
     }
 }

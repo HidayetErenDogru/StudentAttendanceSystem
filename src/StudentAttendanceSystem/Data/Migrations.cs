@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.Linq;
 
 namespace StudentAttendanceSystem.Data
@@ -26,7 +26,7 @@ namespace StudentAttendanceSystem.Data
         /// courses are deleted. Triggers refuse every UPDATE and DELETE, so entries can only be
         /// added; each entry is chained to the previous one by a SHA-256 hash (see AuditChain).
         /// </summary>
-        private static string? V6_AddAuditLog(SQLiteConnection conn, SQLiteTransaction tx)
+        private static string? V6_AddAuditLog(SqliteConnection conn, SqliteTransaction tx)
         {
             Execute(conn, tx, @"
 CREATE TABLE AuditLog (
@@ -59,9 +59,9 @@ BEGIN SELECT RAISE(ABORT, 'AUDIT_LOG_IS_APPEND_ONLY'); END;");
         }
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
-        public static int Execute(SQLiteConnection conn, SQLiteTransaction tx, string sql)
+        public static int Execute(SqliteConnection conn, SqliteTransaction tx, string sql)
         {
-            using var cmd = new SQLiteCommand(sql, conn, tx);
+            using var cmd = new SqliteCommand(sql, conn, tx);
             return cmd.ExecuteNonQuery();
         }
 
@@ -70,7 +70,7 @@ BEGIN SELECT RAISE(ABORT, 'AUDIT_LOG_IS_APPEND_ONLY'); END;");
         /// student or course. They can not be shown anywhere and block nothing but correctness;
         /// they are removed (the file was backed up first) and the number is reported.
         /// </summary>
-        private static string? V1_CleanUpOrphansAndIndex(SQLiteConnection conn, SQLiteTransaction tx)
+        private static string? V1_CleanUpOrphansAndIndex(SqliteConnection conn, SqliteTransaction tx)
         {
             const string orphanFilter = @"
 WHERE StudentID NOT IN (SELECT StudentID FROM Students)
@@ -78,7 +78,7 @@ WHERE StudentID NOT IN (SELECT StudentID FROM Students)
 
             // List the rows first, so the report says exactly which records were removed.
             var orphans = new List<string>();
-            using (var list = new SQLiteCommand(
+            using (var list = new SqliteCommand(
                 "SELECT AttendanceID, StudentID, CourseID, AttendanceDate, Status FROM Attendance" + orphanFilter + " ORDER BY AttendanceID;",
                 conn, tx))
             using (var reader = list.ExecuteReader())
@@ -110,7 +110,7 @@ WHERE StudentID NOT IN (SELECT StudentID FROM Students)
         /// every course, so existing data keeps exactly that: all current students are enrolled in
         /// all current courses. Enrollments can then be edited per course.
         /// </summary>
-        private static string? V2_AddEnrollments(SQLiteConnection conn, SQLiteTransaction tx)
+        private static string? V2_AddEnrollments(SqliteConnection conn, SqliteTransaction tx)
         {
             Execute(conn, tx, @"
 CREATE TABLE Enrollments (
@@ -132,7 +132,7 @@ SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;");
         /// Absent -> Present -> Absent on the same day gets one SMS, and the instructor one alert.
         /// Absences that already exist are treated as notified, so the upgrade sends nothing.
         /// </summary>
-        private static string? V3_AddNotificationLog(SQLiteConnection conn, SQLiteTransaction tx)
+        private static string? V3_AddNotificationLog(SqliteConnection conn, SqliteTransaction tx)
         {
             Execute(conn, tx, @"
 CREATE TABLE Notifications (
@@ -173,7 +173,7 @@ HAVING COUNT(*) >= 3;");
         /// Phase 8.1: user accounts for signing in. The table starts empty: the application asks for
         /// the first administrator on the next start. No default account or password exists.
         /// </summary>
-        private static string? V4_AddUsers(SQLiteConnection conn, SQLiteTransaction tx)
+        private static string? V4_AddUsers(SqliteConnection conn, SqliteTransaction tx)
         {
             Execute(conn, tx, @"
 CREATE TABLE Users (
@@ -198,7 +198,7 @@ CREATE TABLE Users (
         /// own courses). Existing courses stay unassigned until an administrator assigns them.
         /// The triggers keep at least one active administrator, even against direct SQL changes.
         /// </summary>
-        private static string? V5_InstructorsAndLastAdmin(SQLiteConnection conn, SQLiteTransaction tx)
+        private static string? V5_InstructorsAndLastAdmin(SqliteConnection conn, SqliteTransaction tx)
         {
             Execute(conn, tx, "ALTER TABLE Courses ADD COLUMN InstructorUserID INTEGER REFERENCES Users(UserID) ON DELETE SET NULL;");
             Execute(conn, tx, "CREATE INDEX IX_Courses_Instructor ON Courses(InstructorUserID);");

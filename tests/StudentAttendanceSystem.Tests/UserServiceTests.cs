@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
@@ -234,7 +234,7 @@ public class UserServiceTests : IDisposable
     {
         TestAuth.AddUser("teacher.one", TestAuth.NewPassword());
 
-        var ex = Assert.Throws<SQLiteException>(() => _db.Execute(sql));
+        var ex = Assert.Throws<SqliteException>(() => _db.Execute(sql));
 
         Assert.Contains("LAST_ACTIVE_ADMIN", ex.Message);
         Assert.Equal(1, _users.CountActiveAdministrators());
@@ -254,7 +254,7 @@ public class UserServiceTests : IDisposable
     {
         TestAuth.AddUser("sleeping.admin", TestAuth.NewPassword(), UserRole.Admin, active: false);
 
-        Assert.Throws<SQLiteException>(() => _db.Execute("UPDATE Users SET IsActive = 0 WHERE UserName = 'main.admin';"));
+        Assert.Throws<SqliteException>(() => _db.Execute("UPDATE Users SET IsActive = 0 WHERE UserName = 'main.admin';"));
         _db.Execute("UPDATE Users SET IsActive = 1 WHERE UserName = 'sleeping.admin';");
         _db.Execute("UPDATE Users SET IsActive = 0 WHERE UserName = 'main.admin';");     // now allowed
         Assert.Equal(1, _users.CountActiveAdministrators());

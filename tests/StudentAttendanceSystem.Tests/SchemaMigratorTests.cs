@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using Xunit;
 
@@ -9,14 +9,13 @@ public class SchemaMigratorTests : IDisposable
 {
     private readonly string _folder = Path.Combine(TestDatabase.TempFolder, "migrator-" + Guid.NewGuid().ToString("N"));
     private readonly string _path;
-    private readonly SQLiteConnection _conn;
+    private readonly SqliteConnection _conn;
 
     public SchemaMigratorTests()
     {
         Directory.CreateDirectory(_folder);
         _path = Path.Combine(_folder, "test.db");
-        SQLiteConnection.CreateFile(_path);
-        _conn = new SQLiteConnection($"Data Source={_path};Version=3;");
+        _conn = new SqliteConnection($"Data Source={_path};Pooling=False;Foreign Keys=False");
         _conn.Open();
         Exec("CREATE TABLE T (Id INTEGER PRIMARY KEY, Name TEXT); INSERT INTO T (Name) VALUES ('kept');");
     }
@@ -24,7 +23,7 @@ public class SchemaMigratorTests : IDisposable
     public void Dispose()
     {
         _conn.Dispose();
-        SQLiteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         try { Directory.Delete(_folder, recursive: true); } catch (IOException) { /* best effort */ }
@@ -32,13 +31,13 @@ public class SchemaMigratorTests : IDisposable
 
     private void Exec(string sql)
     {
-        using var cmd = new SQLiteCommand(sql, _conn);
+        using var cmd = new SqliteCommand(sql, _conn);
         cmd.ExecuteNonQuery();
     }
 
     private long Scalar(string sql)
     {
-        using var cmd = new SQLiteCommand(sql, _conn);
+        using var cmd = new SqliteCommand(sql, _conn);
         return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
@@ -104,7 +103,7 @@ public class SchemaMigratorTests : IDisposable
             })
         });
 
-        Assert.Throws<SQLiteException>(() => migrator.Migrate(_conn, _path, false));
+        Assert.Throws<SqliteException>(() => migrator.Migrate(_conn, _path, false));
 
         Assert.Equal(1, SchemaMigrator.GetVersion(_conn));          // v1 committed, v2 not
         Assert.Equal(1, Scalar("SELECT COUNT(*) FROM T;"));         // the DELETE was rolled back
@@ -119,9 +118,9 @@ public class SchemaMigratorTests : IDisposable
 
         Assert.NotNull(report.BackupPath);
         Assert.Matches(@"test\.db\.v0-\d{8}-\d{6}-\d{3}\.bak$", report.BackupPath);
-        using var backup = new SQLiteConnection($"Data Source={report.BackupPath};Version=3;");
+        using var backup = new SqliteConnection($"Data Source={report.BackupPath};Pooling=False;Foreign Keys=False");
         backup.Open();
-        using var cmd = new SQLiteCommand("SELECT Name FROM T;", backup);
+        using var cmd = new SqliteCommand("SELECT Name FROM T;", backup);
         Assert.Equal("kept", cmd.ExecuteScalar());                  // backup holds the data from before the upgrade
         Assert.Equal(0, Scalar("SELECT COUNT(*) FROM T;"));
     }

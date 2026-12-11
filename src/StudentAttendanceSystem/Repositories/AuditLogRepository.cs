@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.Globalization;
 using System.Text;
 using StudentAttendanceSystem.Data;
@@ -55,7 +55,7 @@ namespace StudentAttendanceSystem.Repositories
             {
                 long lastId = 0;
                 string previous = AuditChain.Genesis;
-                using (var last = new SQLiteCommand("SELECT AuditID, Hash FROM AuditLog ORDER BY AuditID DESC LIMIT 1;", conn, tx))
+                using (var last = new SqliteCommand("SELECT AuditID, Hash FROM AuditLog ORDER BY AuditID DESC LIMIT 1;", conn, tx))
                 using (var r = last.ExecuteReader())
                 {
                     if (r.Read())
@@ -67,7 +67,7 @@ namespace StudentAttendanceSystem.Repositories
 
                 long id = lastId + 1;
                 string hash = AuditChain.Hash(id, previous, record);
-                using (var insert = new SQLiteCommand($@"
+                using (var insert = new SqliteCommand($@"
 INSERT INTO AuditLog ({Columns})
 VALUES (@id, @at, @userId, @userName, @action, @outcome, @entityType, @entityId, @details, @previous, @hash);", conn, tx))
                 {
@@ -101,7 +101,7 @@ VALUES (@id, @at, @userId, @userName, @action, @outcome, @entityType, @entityId,
             var list = new List<AuditEntry>();
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand($"SELECT {Columns} FROM AuditLog{where} ORDER BY AuditID DESC LIMIT @limit;", conn);
+            using var cmd = new SqliteCommand($"SELECT {Columns} FROM AuditLog{where} ORDER BY AuditID DESC LIMIT @limit;", conn);
             foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
             cmd.Parameters.AddWithValue("@limit", Math.Max(0, limit));
             using var r = cmd.ExecuteReader();
@@ -114,7 +114,7 @@ VALUES (@id, @at, @userId, @userName, @action, @outcome, @entityType, @entityId,
             var (where, parameters) = Where(filter);
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand($"SELECT COUNT(*) FROM AuditLog{where};", conn);
+            using var cmd = new SqliteCommand($"SELECT COUNT(*) FROM AuditLog{where};", conn);
             foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
             return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
@@ -123,7 +123,7 @@ VALUES (@id, @at, @userId, @userName, @action, @outcome, @entityType, @entityId,
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand($"SELECT {Columns} FROM AuditLog ORDER BY AuditID;", conn);
+            using var cmd = new SqliteCommand($"SELECT {Columns} FROM AuditLog ORDER BY AuditID;", conn);
             using var r = cmd.ExecuteReader();
             while (r.Read()) yield return Map(r);
         }
@@ -133,7 +133,7 @@ VALUES (@id, @at, @userId, @userName, @action, @outcome, @entityType, @entityId,
             var list = new List<string>();
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand("SELECT DISTINCT UserName FROM AuditLog WHERE UserName IS NOT NULL ORDER BY UserName COLLATE NOCASE;", conn);
+            using var cmd = new SqliteCommand("SELECT DISTINCT UserName FROM AuditLog WHERE UserName IS NOT NULL ORDER BY UserName COLLATE NOCASE;", conn);
             using var r = cmd.ExecuteReader();
             while (r.Read()) list.Add(r.GetString(0));
             return list;
@@ -190,7 +190,7 @@ VALUES (@id, @at, @userId, @userName, @action, @outcome, @entityType, @entityId,
             return sb.ToString();
         }
 
-        private static AuditEntry Map(SQLiteDataReader r) => new(
+        private static AuditEntry Map(SqliteDataReader r) => new(
             r.GetInt64(0),
             DateTime.ParseExact(r.GetString(1), AuditChain.TimeFormat, CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal),

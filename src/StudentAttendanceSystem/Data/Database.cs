@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.IO;
 
 namespace StudentAttendanceSystem.Data
@@ -32,16 +32,23 @@ namespace StudentAttendanceSystem.Data
             return Path.Combine(dataFolder, DbFileName);
         }
 
-        public static string GetConnectionString()
-        {
-            string dbPath = GetDatabasePath();
-            // Foreign Keys=True: System.Data.SQLite does not enforce FOREIGN KEY constraints by default.
-            return $"Data Source={dbPath};Version=3;Foreign Keys=True;";
-        }
+        public static string GetConnectionString() => ConnectionStringFor(GetDatabasePath());
 
-        public static SQLiteConnection GetConnection()
+        /// <summary>
+        /// Connection string for a database file. Foreign keys are enforced on every connection.
+        /// Pooling is off: each repository call opens and closes its own connection, and a closed
+        /// connection must not keep the file locked (backups, tests that delete their files).
+        /// </summary>
+        public static string ConnectionStringFor(string path) => new SqliteConnectionStringBuilder
         {
-            return new SQLiteConnection(GetConnectionString());
+            DataSource = path,
+            ForeignKeys = true,
+            Pooling = false
+        }.ToString();
+
+        public static SqliteConnection GetConnection()
+        {
+            return new SqliteConnection(GetConnectionString());
         }
 
         /// <summary>
@@ -52,11 +59,8 @@ namespace StudentAttendanceSystem.Data
         {
             string dbPath = GetDatabasePath();
 
+            // Opening the connection creates a missing file.
             bool hadData = File.Exists(dbPath) && new FileInfo(dbPath).Length > 0;
-            if (!File.Exists(dbPath))
-            {
-                SQLiteConnection.CreateFile(dbPath);
-            }
 
             using var conn = GetConnection();
             conn.Open();
@@ -92,13 +96,13 @@ CREATE TABLE IF NOT EXISTS Attendance (
     UNIQUE(StudentID, CourseID, AttendanceDate)
 );";
 
-            using (var cmd = new SQLiteCommand(createStudents, conn))
+            using (var cmd = new SqliteCommand(createStudents, conn))
                 cmd.ExecuteNonQuery();
 
-            using (var cmd = new SQLiteCommand(createCourses, conn))
+            using (var cmd = new SqliteCommand(createCourses, conn))
                 cmd.ExecuteNonQuery();
 
-            using (var cmd = new SQLiteCommand(createAttendance, conn))
+            using (var cmd = new SqliteCommand(createAttendance, conn))
                 cmd.ExecuteNonQuery();
 
             // Bring the original (version 0) schema up to date.
@@ -113,14 +117,14 @@ CREATE TABLE IF NOT EXISTS Attendance (
             return report;
         }
 
-        private static bool IsSeeded(SQLiteConnection conn)
+        private static bool IsSeeded(SqliteConnection conn)
         {
-            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Students;", conn);
-            long count = (long)cmd.ExecuteScalar();
+            using var cmd = new SqliteCommand("SELECT COUNT(*) FROM Students;", conn);
+            long count = cmd.ScalarInt64();
             return count > 0;
         }
 
-        private static void SeedData(SQLiteConnection conn)
+        private static void SeedData(SqliteConnection conn)
         {
             // Demo data: all names and phone numbers below are fictional.
             // Phone numbers use the reserved-looking 0555 000 00xx range so they are clearly not real.
@@ -151,18 +155,18 @@ CREATE TABLE IF NOT EXISTS Attendance (
 
             foreach (var sql in studentInserts)
             {
-                using var cmd = new SQLiteCommand(sql, conn);
+                using var cmd = new SqliteCommand(sql, conn);
                 cmd.ExecuteNonQuery();
             }
 
             foreach (var sql in courseInserts)
             {
-                using var cmd = new SQLiteCommand(sql, conn);
+                using var cmd = new SqliteCommand(sql, conn);
                 cmd.ExecuteNonQuery();
             }
 
             // Every demo student takes every demo course.
-            using (var cmd = new SQLiteCommand(
+            using (var cmd = new SqliteCommand(
                 "INSERT INTO Enrollments (StudentID, CourseID) SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;", conn))
             {
                 cmd.ExecuteNonQuery();

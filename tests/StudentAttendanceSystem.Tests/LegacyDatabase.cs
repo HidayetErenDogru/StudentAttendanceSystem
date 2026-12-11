@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 
 namespace StudentAttendanceSystem.Tests;
@@ -42,7 +42,6 @@ CREATE TABLE Attendance (
     {
         Directory.CreateDirectory(TestDatabase.TempFolder);
         Path = System.IO.Path.Combine(TestDatabase.TempFolder, $"legacy-{Guid.NewGuid():N}.db");
-        SQLiteConnection.CreateFile(Path);
         Execute(Schema + data);
         Database.UseDatabasePath(Path);
     }
@@ -50,17 +49,17 @@ CREATE TABLE Attendance (
     /// <summary>Runs SQL with a plain connection (no foreign key enforcement), like the old app.</summary>
     public void Execute(string sql)
     {
-        using var conn = new SQLiteConnection($"Data Source={Path};Version=3;");
+        using var conn = new SqliteConnection($"Data Source={Path};Pooling=False;Foreign Keys=False");
         conn.Open();
-        using var cmd = new SQLiteCommand(sql, conn);
+        using var cmd = new SqliteCommand(sql, conn);
         cmd.ExecuteNonQuery();
     }
 
     public static long Scalar(string path, string sql)
     {
-        using var conn = new SQLiteConnection($"Data Source={path};Version=3;");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
         conn.Open();
-        using var cmd = new SQLiteCommand(sql, conn);
+        using var cmd = new SqliteCommand(sql, conn);
         return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
@@ -70,9 +69,9 @@ CREATE TABLE Attendance (
     public static List<long> AttendanceIds(string path)
     {
         var ids = new List<long>();
-        using var conn = new SQLiteConnection($"Data Source={path};Version=3;");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
         conn.Open();
-        using var cmd = new SQLiteCommand("SELECT AttendanceID FROM Attendance ORDER BY AttendanceID;", conn);
+        using var cmd = new SqliteCommand("SELECT AttendanceID FROM Attendance ORDER BY AttendanceID;", conn);
         using var reader = cmd.ExecuteReader();
         while (reader.Read()) ids.Add(reader.GetInt64(0));
         return ids;
@@ -84,7 +83,7 @@ CREATE TABLE Attendance (
     public void Dispose()
     {
         Database.UseDatabasePath(null);
-        SQLiteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         try

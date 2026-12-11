@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 
@@ -31,7 +31,7 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             if (userId != null) cmd.Parameters.AddWithValue("@user", userId.Value);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -59,10 +59,10 @@ namespace StudentAttendanceSystem.Repositories
             string sql = @"INSERT INTO Students (StudentNumber, FullName, Department, ClassLevel, PhoneNumber)
                            VALUES (@num, @name, @dep, @class, @phone);";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             AddStudentParameters(cmd, s);
             ExecuteTranslatingDuplicates(cmd, s);
-            s.StudentID = (int)conn.LastInsertRowId;
+            s.StudentID = (int)conn.LastInsertRowId();
         }
 
         /// <returns>Number of rows updated (0 if the student no longer exists).</returns>
@@ -79,13 +79,13 @@ namespace StudentAttendanceSystem.Repositories
                                PhoneNumber = @phone
                            WHERE StudentID = @id;";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             AddStudentParameters(cmd, s);
             cmd.Parameters.AddWithValue("@id", s.StudentID);
             return ExecuteTranslatingDuplicates(cmd, s);
         }
 
-        private static void AddStudentParameters(SQLiteCommand cmd, Student s)
+        private static void AddStudentParameters(SqliteCommand cmd, Student s)
         {
             cmd.Parameters.AddWithValue("@num", (object?)s.StudentNumber ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", s.FullName);
@@ -94,21 +94,20 @@ namespace StudentAttendanceSystem.Repositories
             cmd.Parameters.AddWithValue("@phone", (object?)s.PhoneNumber ?? DBNull.Value);
         }
 
-        private static int ExecuteTranslatingDuplicates(SQLiteCommand cmd, Student s)
+        private static int ExecuteTranslatingDuplicates(SqliteCommand cmd, Student s)
         {
             try
             {
                 return cmd.ExecuteNonQuery();
             }
-            catch (SQLiteException ex) when (IsDuplicateStudentNumber(ex))
+            catch (SqliteException ex) when (IsDuplicateStudentNumber(ex))
             {
                 throw new DuplicateStudentNumberException(s.StudentNumber, ex);
             }
         }
 
-        private static bool IsDuplicateStudentNumber(SQLiteException ex) =>
-            (ex.ResultCode == SQLiteErrorCode.Constraint || ex.ResultCode == SQLiteErrorCode.Constraint_Unique)
-            && ex.Message.Contains("Students.StudentNumber", StringComparison.OrdinalIgnoreCase);
+        private static bool IsDuplicateStudentNumber(SqliteException ex) =>
+            ex.IsConstraint("Students.StudentNumber");
 
         /// <summary>Number of attendance records that belong to the student.</summary>
         public int CountAttendanceRecords(int studentId)
@@ -116,7 +115,7 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Attendance WHERE StudentID = @id;", conn);
+            using var cmd = new SqliteCommand("SELECT COUNT(*) FROM Attendance WHERE StudentID = @id;", conn);
             cmd.Parameters.AddWithValue("@id", studentId);
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
@@ -137,13 +136,13 @@ namespace StudentAttendanceSystem.Repositories
                 // Rows that reference the student must go first (foreign keys are enforced).
                 foreach (string table in DependentTables)
                 {
-                    using var cmd = new SQLiteCommand($"DELETE FROM {table} WHERE StudentID = @id;", conn, tx);
+                    using var cmd = new SqliteCommand($"DELETE FROM {table} WHERE StudentID = @id;", conn, tx);
                     cmd.Parameters.AddWithValue("@id", studentId);
                     cmd.ExecuteNonQuery();
                 }
 
                 int deleted;
-                using (var cmd = new SQLiteCommand("DELETE FROM Students WHERE StudentID = @id;", conn, tx))
+                using (var cmd = new SqliteCommand("DELETE FROM Students WHERE StudentID = @id;", conn, tx))
                 {
                     cmd.Parameters.AddWithValue("@id", studentId);
                     deleted = cmd.ExecuteNonQuery();

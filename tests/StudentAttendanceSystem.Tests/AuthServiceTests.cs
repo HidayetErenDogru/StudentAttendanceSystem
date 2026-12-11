@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
@@ -63,7 +63,7 @@ public class AuthServiceTests : IDisposable
     public void Neither_the_password_nor_the_recovery_code_is_stored_anywhere_in_the_database_file()
     {
         var (password, code) = SetUpAdmin();
-        SQLiteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
 
         string content = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(_db.Path));
         Assert.DoesNotContain(password, content);
@@ -417,9 +417,9 @@ public class AuthServiceTests : IDisposable
         TestAuth.AddUser("same.name", TestAuth.NewPassword());
 
         Assert.Throws<DuplicateUserNameException>(() => TestAuth.AddUser("SAME.NAME", TestAuth.NewPassword()));
-        Assert.Throws<SQLiteException>(() => _db.Execute(
+        Assert.Throws<SqliteException>(() => _db.Execute(
             "INSERT INTO Users (UserName, DisplayName, PasswordHash, Role, CreatedAt) VALUES ('x.user', 'X', 'PBKDF2-SHA256$1', 'Student', '2026-01-01T00:00:00Z');"));
-        Assert.Throws<SQLiteException>(() => _db.Execute(
+        Assert.Throws<SqliteException>(() => _db.Execute(
             "INSERT INTO Users (UserName, DisplayName, PasswordHash, Role, CreatedAt) VALUES ('y.user', 'Y', 'plain text', 'Admin', '2026-01-01T00:00:00Z');"));
     }
 

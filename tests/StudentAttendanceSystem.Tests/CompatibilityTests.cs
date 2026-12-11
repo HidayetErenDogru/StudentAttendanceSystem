@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using System.Globalization;
 using System.Runtime.Versioning;
 using StudentAttendanceSystem.Data;
@@ -61,11 +61,10 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
 
         // Build the legacy file with a plain connection, the way the old app did
         // (no foreign key enforcement), before the app's Database class sees it.
-        SQLiteConnection.CreateFile(_path);
-        using (var conn = new SQLiteConnection($"Data Source={_path};Version=3;"))
+        using (var conn = new SqliteConnection($"Data Source={_path};Pooling=False;Foreign Keys=False"))
         {
             conn.Open();
-            using var cmd = new SQLiteCommand(LegacySchema, conn);
+            using var cmd = new SqliteCommand(LegacySchema, conn);
             cmd.ExecuteNonQuery();
         }
 
@@ -76,7 +75,7 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     public void Dispose()
     {
         Database.UseDatabasePath(null);
-        SQLiteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         try
@@ -90,9 +89,9 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
 
     private static long Count(string path, string sql)
     {
-        using var conn = new SQLiteConnection($"Data Source={path};Version=3;");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
         conn.Open();
-        using var cmd = new SQLiteCommand(sql, conn);
+        using var cmd = new SqliteCommand(sql, conn);
         return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
@@ -165,7 +164,9 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
             .Single();
         Assert.Equal(".NETCoreApp,Version=v10.0", target.FrameworkName);
 
-        Assert.False(string.IsNullOrEmpty(SQLiteConnection.SQLiteVersion));
+        using var memory = new SqliteConnection("Data Source=:memory:");
+        memory.Open();
+        Assert.False(string.IsNullOrEmpty(memory.ServerVersion));
     }
 
     [Fact]
@@ -210,7 +211,7 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     {
         var bad = TestData.Record(studentId: 999, courseId: 1, new DateTime(2025, 3, 15), AttendanceStatus.Present);
 
-        Assert.Throws<SQLiteException>(() => new AttendanceRepository().SaveAttendance(new List<AttendanceRecord> { bad }));
+        Assert.Throws<SqliteException>(() => new AttendanceRepository().SaveAttendance(new List<AttendanceRecord> { bad }));
     }
 
     [Fact]

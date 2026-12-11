@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.Globalization;
 using StudentAttendanceSystem.Data;
 
@@ -19,7 +19,7 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand(@"
+            using var cmd = new SqliteCommand(@"
 INSERT OR IGNORE INTO Notifications (Kind, CourseID, AttendanceDate, StudentID, SentAt)
 VALUES (@kind, @cid, @date, @sid, @sent);", conn);
             cmd.Parameters.AddWithValue("@kind", kind);

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 
@@ -27,7 +27,7 @@ namespace StudentAttendanceSystem.Repositories
                 string date = DbDate.ToDb(r.AttendanceDate);
 
                 string? previous;
-                using (var read = new SQLiteCommand(
+                using (var read = new SqliteCommand(
                     "SELECT Status FROM Attendance WHERE StudentID = @sid AND CourseID = @cid AND AttendanceDate = @date;",
                     conn, tx))
                 {
@@ -46,7 +46,7 @@ namespace StudentAttendanceSystem.Repositories
                                DO UPDATE SET Status = excluded.Status,
                                              Notes  = excluded.Notes;";
 
-                using (var cmd = new SQLiteCommand(sql, conn, tx))
+                using (var cmd = new SqliteCommand(sql, conn, tx))
                 {
                     cmd.Parameters.AddWithValue("@sid", r.StudentID);
                     cmd.Parameters.AddWithValue("@cid", r.CourseID);
@@ -74,7 +74,7 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand(
+            using var cmd = new SqliteCommand(
                 "SELECT StudentID, Status FROM Attendance WHERE CourseID = @cid AND AttendanceDate = @date;", conn);
             cmd.Parameters.AddWithValue("@cid", courseId);
             cmd.Parameters.AddWithValue("@date", DbDate.ToDb(date));
@@ -115,7 +115,7 @@ WHERE A.CourseID = @cid";
 
             sql += " ORDER BY A.AttendanceDate DESC, S.FullName ASC;";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@cid", courseId);
             if (date.HasValue)
                 cmd.Parameters.AddWithValue("@date", DbDate.ToDb(date.Value));
@@ -145,7 +145,7 @@ WHERE A.CourseID = @cid";
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand(
+            using var cmd = new SqliteCommand(
                 "SELECT StudentID, COUNT(*) FROM Attendance WHERE CourseID = @cid AND Status = @absent GROUP BY StudentID;",
                 conn);
             cmd.Parameters.AddWithValue("@cid", courseId);
@@ -169,7 +169,7 @@ WHERE A.CourseID = @cid";
                      AND CourseID = @cid
                      AND Status = @absent;";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@sid", studentId);
             cmd.Parameters.AddWithValue("@cid", courseId);
             cmd.Parameters.AddWithValue("@absent", AttendanceStatus.Absent);

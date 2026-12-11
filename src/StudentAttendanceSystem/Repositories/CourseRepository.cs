@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 
@@ -25,7 +25,7 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             if (courseId != null) cmd.Parameters.AddWithValue("@id", courseId.Value);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -51,12 +51,12 @@ namespace StudentAttendanceSystem.Repositories
             string sql = @"INSERT INTO Courses (CourseCode, CourseName, InstructorName)
                            VALUES (@code, @name, @inst);";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@code", (object?)c.CourseCode ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", c.CourseName);
             cmd.Parameters.AddWithValue("@inst", (object?)c.InstructorName ?? DBNull.Value);
             cmd.ExecuteNonQuery();
-            c.CourseID = (int)conn.LastInsertRowId;
+            c.CourseID = (int)conn.LastInsertRowId();
         }
 
         /// <returns>Number of rows updated (0 if the course no longer exists).</returns>
@@ -70,7 +70,7 @@ namespace StudentAttendanceSystem.Repositories
                                InstructorName = @inst
                            WHERE CourseID = @id;";
 
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@code", (object?)c.CourseCode ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", c.CourseName);
             cmd.Parameters.AddWithValue("@inst", (object?)c.InstructorName ?? DBNull.Value);
@@ -84,7 +84,7 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
 
-            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Attendance WHERE CourseID = @id;", conn);
+            using var cmd = new SqliteCommand("SELECT COUNT(*) FROM Attendance WHERE CourseID = @id;", conn);
             cmd.Parameters.AddWithValue("@id", courseId);
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
@@ -96,14 +96,14 @@ namespace StudentAttendanceSystem.Repositories
             using var tx = conn.BeginTransaction();
             try
             {
-                using (var clear = new SQLiteCommand("UPDATE Courses SET InstructorUserID = NULL WHERE InstructorUserID = @user;", conn, tx))
+                using (var clear = new SqliteCommand("UPDATE Courses SET InstructorUserID = NULL WHERE InstructorUserID = @user;", conn, tx))
                 {
                     clear.Parameters.AddWithValue("@user", userId);
                     clear.ExecuteNonQuery();
                 }
                 foreach (int courseId in courseIds)
                 {
-                    using var assign = new SQLiteCommand(
+                    using var assign = new SqliteCommand(
                         "UPDATE Courses SET InstructorUserID = @user, InstructorName = @name WHERE CourseID = @course;", conn, tx);
                     assign.Parameters.AddWithValue("@user", userId);
                     assign.Parameters.AddWithValue("@name", instructorName);
@@ -135,13 +135,13 @@ namespace StudentAttendanceSystem.Repositories
                 // Rows that reference the course must go first (foreign keys are enforced).
                 foreach (string table in DependentTables)
                 {
-                    using var cmd = new SQLiteCommand($"DELETE FROM {table} WHERE CourseID = @id;", conn, tx);
+                    using var cmd = new SqliteCommand($"DELETE FROM {table} WHERE CourseID = @id;", conn, tx);
                     cmd.Parameters.AddWithValue("@id", courseId);
                     cmd.ExecuteNonQuery();
                 }
 
                 int deleted;
-                using (var cmd = new SQLiteCommand("DELETE FROM Courses WHERE CourseID = @id;", conn, tx))
+                using (var cmd = new SqliteCommand("DELETE FROM Courses WHERE CourseID = @id;", conn, tx))
                 {
                     cmd.Parameters.AddWithValue("@id", courseId);
                     deleted = cmd.ExecuteNonQuery();

@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Repositories;
 using Xunit;
@@ -46,7 +46,7 @@ public class ForeignKeyAndDeleteTests : IDisposable
     [Fact]
     public void Attendance_for_unknown_student_is_rejected()
     {
-        var ex = Assert.Throws<SQLiteException>(() =>
+        var ex = Assert.Throws<SqliteException>(() =>
             _attendance.SaveAttendance(new() { TestData.Record(9999, _courseX, Day1, "Present") }));
 
         Assert.Contains("FOREIGN KEY", ex.Message, StringComparison.OrdinalIgnoreCase);
@@ -55,7 +55,7 @@ public class ForeignKeyAndDeleteTests : IDisposable
     [Fact]
     public void Deleting_a_student_with_raw_sql_is_blocked_while_attendance_exists()
     {
-        Assert.Throws<SQLiteException>(() => _db.Execute($"DELETE FROM Students WHERE StudentID = {_studentA};"));
+        Assert.Throws<SqliteException>(() => _db.Execute($"DELETE FROM Students WHERE StudentID = {_studentA};"));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class ForeignKeyAndDeleteTests : IDisposable
         _db.Execute("CREATE TRIGGER block_student_delete BEFORE DELETE ON Students " +
                     "BEGIN SELECT RAISE(ABORT, 'blocked for test'); END;");
 
-        Assert.Throws<SQLiteException>(() => _students.Delete(_studentA));
+        Assert.Throws<SqliteException>(() => _students.Delete(_studentA));
 
         Assert.Equal(3, _db.Scalar($"SELECT COUNT(*) FROM Attendance WHERE StudentID = {_studentA};"));
         Assert.Equal(2, _db.Scalar("SELECT COUNT(*) FROM Students;"));
@@ -114,7 +114,7 @@ public class ForeignKeyAndDeleteTests : IDisposable
         _db.Execute("CREATE TRIGGER block_course_delete BEFORE DELETE ON Courses " +
                     "BEGIN SELECT RAISE(ABORT, 'blocked for test'); END;");
 
-        Assert.Throws<SQLiteException>(() => _courses.Delete(_courseX));
+        Assert.Throws<SqliteException>(() => _courses.Delete(_courseX));
 
         Assert.Equal(3, _db.Scalar($"SELECT COUNT(*) FROM Attendance WHERE CourseID = {_courseX};"));
         Assert.Equal(2, _db.Scalar("SELECT COUNT(*) FROM Courses;"));

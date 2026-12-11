@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using Xunit;
 
@@ -71,7 +71,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         // Simulate a failure in the middle of migration 1: deleting attendance is refused.
         db.Execute("CREATE TRIGGER BlockDelete BEFORE DELETE ON Attendance BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;");
 
-        var ex = Assert.Throws<SQLiteException>(() => Database.InitializeDatabase(seedDemoData: false));
+        var ex = Assert.Throws<SqliteException>(() => Database.InitializeDatabase(seedDemoData: false));
 
         Assert.Contains("simulated failure", ex.Message);
         Assert.Equal(0, db.Scalar("PRAGMA user_version;"));                                     // still version 0
@@ -85,7 +85,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     {
         using var db = new LegacyDatabase(Data);
         db.Execute("CREATE TRIGGER BlockDelete BEFORE DELETE ON Attendance BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;");
-        Assert.Throws<SQLiteException>(() => Database.InitializeDatabase(seedDemoData: false));
+        Assert.Throws<SqliteException>(() => Database.InitializeDatabase(seedDemoData: false));
 
         db.Execute("DROP TRIGGER BlockDelete;");
         var report = Database.InitializeDatabase(seedDemoData: false);

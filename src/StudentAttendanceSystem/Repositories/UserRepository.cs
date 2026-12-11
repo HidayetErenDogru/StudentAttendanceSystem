@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.Globalization;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
@@ -20,7 +20,7 @@ namespace StudentAttendanceSystem.Repositories
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Users;", conn);
+            using var cmd = new SqliteCommand("SELECT COUNT(*) FROM Users;", conn);
             return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
@@ -34,13 +34,13 @@ namespace StudentAttendanceSystem.Repositories
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand(@"
+            using var cmd = new SqliteCommand(@"
 INSERT INTO Users (UserName, DisplayName, Role, PasswordHash, IsActive, MustChangePassword, RecoveryCodeHash, CreatedAt)
 SELECT @name, @display, @role, @hash, @active, @mustChange, @recovery, @created
 WHERE NOT EXISTS (SELECT 1 FROM Users);", conn);
             AddParameters(cmd, user);
             int added = cmd.ExecuteNonQuery();
-            if (added == 1) user.UserID = (int)conn.LastInsertRowId;
+            if (added == 1) user.UserID = (int)conn.LastInsertRowId();
             return added == 1;
         }
 
@@ -48,7 +48,7 @@ WHERE NOT EXISTS (SELECT 1 FROM Users);", conn);
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand(@"
+            using var cmd = new SqliteCommand(@"
 INSERT INTO Users (UserName, DisplayName, Role, PasswordHash, IsActive, MustChangePassword, RecoveryCodeHash, CreatedAt)
 VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created);", conn);
             AddParameters(cmd, user);
@@ -56,12 +56,11 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
             {
                 cmd.ExecuteNonQuery();
             }
-            catch (SQLiteException ex) when ((ex.ResultCode == SQLiteErrorCode.Constraint || ex.ResultCode == SQLiteErrorCode.Constraint_Unique)
-                                             && ex.Message.Contains("Users.UserName", StringComparison.OrdinalIgnoreCase))
+            catch (SqliteException ex) when (ex.IsConstraint("Users.UserName"))
             {
                 throw new DuplicateUserNameException(user.UserName, ex);
             }
-            user.UserID = (int)conn.LastInsertRowId;
+            user.UserID = (int)conn.LastInsertRowId();
         }
 
         public void RecordFailedLogin(int userId, int failedLoginCount, DateTime? lockoutUntil) =>
@@ -86,7 +85,7 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
             var list = new List<UserAccount>();
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand($"SELECT {Columns} FROM Users ORDER BY DisplayName COLLATE NOCASE, UserName;", conn);
+            using var cmd = new SqliteCommand($"SELECT {Columns} FROM Users ORDER BY DisplayName COLLATE NOCASE, UserName;", conn);
             using var reader = cmd.ExecuteReader();
             while (reader.Read()) list.Add(Map(reader));
             return list;
@@ -96,7 +95,7 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Users WHERE Role = 'Admin' AND IsActive = 1;", conn);
+            using var cmd = new SqliteCommand("SELECT COUNT(*) FROM Users WHERE Role = 'Admin' AND IsActive = 1;", conn);
             return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
@@ -110,7 +109,7 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
         /// <summary>Error raised by the V5 triggers that keep one active administrator.</summary>
         private const string LastAdminTrigger = "LAST_ACTIVE_ADMIN";
 
-        private static void AddParameters(SQLiteCommand cmd, UserAccount user)
+        private static void AddParameters(SqliteCommand cmd, UserAccount user)
         {
             cmd.Parameters.AddWithValue("@name", user.UserName);
             cmd.Parameters.AddWithValue("@display", user.DisplayName);
@@ -126,14 +125,14 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@id", userId);
             foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
             try
             {
                 return cmd.ExecuteNonQuery();
             }
-            catch (SQLiteException ex) when (ex.Message.Contains(LastAdminTrigger, StringComparison.Ordinal))
+            catch (SqliteException ex) when (ex.Message.Contains(LastAdminTrigger, StringComparison.Ordinal))
             {
                 throw new LastAdministratorException(ex);
             }
@@ -143,13 +142,13 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
         {
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@value", value);
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
         }
 
-        private static UserAccount Map(SQLiteDataReader reader) =>
+        private static UserAccount Map(SqliteDataReader reader) =>
             new UserAccount
             {
                 UserID = reader.GetInt32(0),

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Linq;
 namespace StudentAttendanceSystem.Data
 {
     /// <summary>One schema change. <see cref="Apply"/> runs inside a transaction and may return a note for the report.</summary>
-    public sealed record Migration(int Version, string Description, Func<SQLiteConnection, SQLiteTransaction, string?> Apply);
+    public sealed record Migration(int Version, string Description, Func<SqliteConnection, SqliteTransaction, string?> Apply);
 
     /// <summary>What <see cref="SchemaMigrator.Migrate"/> did.</summary>
     public sealed record MigrationReport(int FromVersion, int ToVersion, string? BackupPath, IReadOnlyList<string> Notes)
@@ -53,16 +53,16 @@ namespace StudentAttendanceSystem.Data
 
         public int LatestVersion => _migrations.Count;
 
-        public static int GetVersion(SQLiteConnection conn)
+        public static int GetVersion(SqliteConnection conn)
         {
-            using var cmd = new SQLiteCommand("PRAGMA user_version;", conn);
+            using var cmd = new SqliteCommand("PRAGMA user_version;", conn);
             return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
         /// <param name="conn">Open connection to the database.</param>
         /// <param name="databasePath">File path, used to place the backup next to it.</param>
         /// <param name="backupBeforeUpgrade">False for a brand-new file that holds no data yet.</param>
-        public MigrationReport Migrate(SQLiteConnection conn, string databasePath, bool backupBeforeUpgrade)
+        public MigrationReport Migrate(SqliteConnection conn, string databasePath, bool backupBeforeUpgrade)
         {
             int from = GetVersion(conn);
             if (from > LatestVersion)
@@ -83,7 +83,7 @@ namespace StudentAttendanceSystem.Data
                     if (!string.IsNullOrWhiteSpace(note)) notes.Add($"v{migration.Version}: {note}");
 
                     // PRAGMA does not accept parameters; the value is an int we control.
-                    using (var cmd = new SQLiteCommand($"PRAGMA user_version = {migration.Version};", conn, tx))
+                    using (var cmd = new SqliteCommand($"PRAGMA user_version = {migration.Version};", conn, tx))
                         cmd.ExecuteNonQuery();
 
                     tx.Commit();
@@ -99,15 +99,15 @@ namespace StudentAttendanceSystem.Data
         }
 
         /// <summary>Copies the database with SQLite's online backup API (consistent even while open).</summary>
-        private static string Backup(SQLiteConnection conn, string databasePath, int version)
+        private static string Backup(SqliteConnection conn, string databasePath, int version)
         {
             string folder = Path.GetDirectoryName(Path.GetFullPath(databasePath)) ?? ".";
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
             string backupPath = Path.Combine(folder, $"{Path.GetFileName(databasePath)}.v{version}-{stamp}.bak");
 
-            using var target = new SQLiteConnection($"Data Source={backupPath};Version=3;");
+            using var target = new SqliteConnection(Database.ConnectionStringFor(backupPath));
             target.Open();
-            conn.BackupDatabase(target, "main", "main", -1, null, 0);
+            conn.BackupDatabase(target);
             return backupPath;
         }
     }

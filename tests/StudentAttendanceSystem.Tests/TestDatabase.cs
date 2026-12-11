@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
@@ -34,7 +34,7 @@ public sealed class TestDatabase : IDisposable
     {
         using var conn = Database.GetConnection();
         conn.Open();
-        using var cmd = new SQLiteCommand(sql, conn);
+        using var cmd = new SqliteCommand(sql, conn);
         cmd.ExecuteNonQuery();
     }
 
@@ -42,7 +42,7 @@ public sealed class TestDatabase : IDisposable
     {
         using var conn = Database.GetConnection();
         conn.Open();
-        using var cmd = new SQLiteCommand(sql, conn);
+        using var cmd = new SqliteCommand(sql, conn);
         return cmd.ExecuteScalar() as string;
     }
 
@@ -50,14 +50,14 @@ public sealed class TestDatabase : IDisposable
     {
         using var conn = Database.GetConnection();
         conn.Open();
-        using var cmd = new SQLiteCommand(sql, conn);
+        using var cmd = new SqliteCommand(sql, conn);
         return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
     public void Dispose()
     {
         Database.UseDatabasePath(null);
-        SQLiteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         try { File.Delete(Path); } catch (IOException) { /* best effort */ }

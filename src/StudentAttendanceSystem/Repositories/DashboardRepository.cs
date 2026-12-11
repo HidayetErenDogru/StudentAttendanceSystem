@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
 
@@ -126,13 +126,13 @@ ORDER BY AttendanceDate;";
             return list;
         }
 
-        private static SQLiteCommand Command(string sql, SQLiteConnection conn, int? instructorUserId)
+        private static SqliteCommand Command(string sql, SqliteConnection conn, int? instructorUserId)
         {
-            var cmd = new SQLiteCommand(sql, conn);
+            var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@inst", (object?)instructorUserId ?? DBNull.Value);
             return cmd;
         }
 
-        private static int Int(SQLiteDataReader r, int i) => r.IsDBNull(i) ? 0 : Convert.ToInt32(r.GetValue(i));
+        private static int Int(SqliteDataReader r, int i) => r.IsDBNull(i) ? 0 : Convert.ToInt32(r.GetValue(i));
     }
 }

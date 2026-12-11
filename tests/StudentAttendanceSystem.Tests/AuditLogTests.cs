@@ -1,4 +1,4 @@
-﻿using System.Data.SQLite;
+﻿using Microsoft.Data.Sqlite;
 using System.Reflection;
 using StudentAttendanceSystem.Data;
 using StudentAttendanceSystem.Models;
@@ -29,7 +29,7 @@ public class AuditLogTests : IDisposable
     {
         using var conn = Database.GetConnection();
         conn.Open();
-        using var cmd = new SQLiteCommand(
+        using var cmd = new SqliteCommand(
             "SELECT group_concat(OccurredAt || '|' || IFNULL(UserID,'') || '|' || IFNULL(UserName,'') || '|' || Action || '|' || Outcome || '|' || " +
             "IFNULL(EntityType,'') || '|' || IFNULL(EntityID,'') || '|' || IFNULL(Details,''), char(10)) FROM AuditLog;", conn);
         return cmd.ExecuteScalar() as string ?? "";
@@ -381,7 +381,7 @@ public class AuditLogTests : IDisposable
     {
         Admin();
         long before = _db.Scalar("SELECT COUNT(*) FROM AuditLog;");
-        var error = Assert.Throws<SQLiteException>(() => _db.Execute(sql));
+        var error = Assert.Throws<SqliteException>(() => _db.Execute(sql));
         Assert.Contains("AUDIT_LOG_IS_APPEND_ONLY", error.Message);
         Assert.Equal(before, _db.Scalar("SELECT COUNT(*) FROM AuditLog;"));
     }
