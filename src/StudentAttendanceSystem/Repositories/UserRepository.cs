@@ -85,7 +85,7 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
             var list = new List<UserAccount>();
             using var conn = Database.GetConnection();
             conn.Open();
-            using var cmd = new SqliteCommand($"SELECT {Columns} FROM Users ORDER BY DisplayName COLLATE NOCASE, UserName;", conn);
+            using var cmd = new SqliteCommand($"SELECT {Columns} FROM Users ORDER BY DisplayName COLLATE NAME, UserName;", conn);
             using var reader = cmd.ExecuteReader();
             while (reader.Read()) list.Add(Map(reader));
             return list;

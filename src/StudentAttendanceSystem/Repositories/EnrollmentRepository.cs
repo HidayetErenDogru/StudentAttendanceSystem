@@ -20,7 +20,7 @@ SELECT S.StudentID, S.StudentNumber, S.FullName, S.Department, S.ClassLevel, S.P
 FROM Enrollments E
 JOIN Students S ON S.StudentID = E.StudentID
 WHERE E.CourseID = @cid
-ORDER BY S.FullName;", conn);
+ORDER BY S.FullName COLLATE NAME;", conn);
             cmd.Parameters.AddWithValue("@cid", courseId);
 
             using var reader = cmd.ExecuteReader();

@@ -13,7 +13,7 @@ namespace StudentAttendanceSystem.Repositories
 
         private const string Columns = "CourseID, CourseCode, CourseName, InstructorName, InstructorUserID";
 
-        public List<Course> GetAll() => Query($"SELECT {Columns} FROM Courses ORDER BY CourseName", null);
+        public List<Course> GetAll() => Query($"SELECT {Columns} FROM Courses ORDER BY CourseName COLLATE NAME", null);
 
         public Course? GetById(int courseId) =>
             Query($"SELECT {Columns} FROM Courses WHERE CourseID = @id", courseId) is { Count: 1 } list ? list[0] : null;

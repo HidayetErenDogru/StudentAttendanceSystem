@@ -72,9 +72,25 @@ namespace StudentAttendanceSystem.Data
         public static string ConnectionStringFor(string path, bool foreignKeys = true) =>
             DatabaseEncryption.ConnectionString(path, CurrentKey(), foreignKeys);
 
+        /// <summary>
+        /// Collation for sorting names (<c>ORDER BY FullName COLLATE NAME</c>): the alphabet of the interface
+        /// language, ignoring case. SQLite itself compares bytes, which put "İrem" after "Kaan" and "Şule"
+        /// after "Zeynep". Only queries use it, never the schema, so other tools can still open the file.
+        /// </summary>
+        public const string NameCollation = "NAME";
+
         public static SqliteConnection GetConnection()
         {
-            return new SqliteConnection(GetConnectionString());
+            var connection = new SqliteConnection(GetConnectionString());
+            connection.CreateCollation(NameCollation, CompareNames);
+            return connection;
+        }
+
+        /// <summary>Names in the order of the interface language; equal names in a fixed order.</summary>
+        public static int CompareNames(string? x, string? y)
+        {
+            int result = Localization.L.Culture.CompareInfo.Compare(x, y, System.Globalization.CompareOptions.IgnoreCase);
+            return result != 0 ? result : string.CompareOrdinal(x, y);
         }
 
         /// <summary>The key of the current database, for copying it (backups).</summary>

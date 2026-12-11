@@ -265,7 +265,7 @@ namespace StudentAttendanceSystem.Forms
             {
                 string? selected = _filter.SelectedIndex > 0 ? _filter.SelectedItem as string : null;
                 var values = _all.Select(FilterValue).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!)
-                    .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase).ToList();
+                    .Distinct(StringComparer.Create(L.Culture, ignoreCase: true)).OrderBy(v => v, StringComparer.Create(L.Culture, ignoreCase: true)).ToList();
                 _suppressSelection = true;
                 _filter.Items.Clear();
                 _filter.Items.Add(FilterAllText!);
@@ -283,7 +283,7 @@ namespace StudentAttendanceSystem.Forms
             string? filterValue = _filter != null && _filter.SelectedIndex > 0 ? _filter.SelectedItem as string : null;
             var shown = _all
                 .Where(i => ListFilter.Matches(Search.Value, SearchFields(i)))
-                .Where(i => filterValue == null || string.Equals(FilterValue(i), filterValue, StringComparison.CurrentCultureIgnoreCase))
+                .Where(i => filterValue == null || string.Compare(FilterValue(i), filterValue, L.Culture, System.Globalization.CompareOptions.IgnoreCase) == 0)
                 .ToList();
 
             _suppressSelection = true;

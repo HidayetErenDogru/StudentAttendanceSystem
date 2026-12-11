@@ -41,7 +41,7 @@ SELECT C.CourseID, IFNULL(C.CourseCode, ''), C.CourseName, S.StudentID, IFNULL(S
 FROM Pairs P
 JOIN Courses  C ON C.CourseID  = P.CourseID
 JOIN Students S ON S.StudentID = P.StudentID
-ORDER BY C.CourseName, C.CourseID, S.StudentNumber, S.FullName;";
+ORDER BY C.CourseName COLLATE NAME, C.CourseID, S.StudentNumber, S.FullName COLLATE NAME;";
 
             var list = new List<ReportStudentRow>();
             using var conn = Database.GetConnection();
@@ -65,7 +65,7 @@ SELECT C.CourseID, IFNULL(C.CourseCode, ''), C.CourseName, IFNULL(C.InstructorNa
        (SELECT COUNT(*) FROM Attendance A WHERE A.CourseID = C.CourseID AND A.Status = 'Excused' AND A.AttendanceDate BETWEEN @from AND @to)
 FROM Courses C
 WHERE C.CourseID IN (SELECT CourseID FROM Scope)
-ORDER BY C.CourseName, C.CourseID;";
+ORDER BY C.CourseName COLLATE NAME, C.CourseID;";
 
             var list = new List<ReportCourseRow>();
             using var conn = Database.GetConnection();
@@ -85,7 +85,7 @@ FROM Attendance A
 JOIN Courses  C ON C.CourseID  = A.CourseID
 JOIN Students S ON S.StudentID = A.StudentID
 WHERE A.CourseID IN (SELECT CourseID FROM Scope) AND A.AttendanceDate BETWEEN @from AND @to
-ORDER BY A.AttendanceDate, C.CourseName, S.StudentNumber, S.FullName;";
+ORDER BY A.AttendanceDate, C.CourseName COLLATE NAME, S.StudentNumber, S.FullName COLLATE NAME;";
 
             var list = new List<ReportRecordRow>();
             using var conn = Database.GetConnection();

@@ -113,7 +113,7 @@ WHERE A.CourseID = @cid";
             if (date.HasValue)
                 sql += " AND A.AttendanceDate = @date";
 
-            sql += " ORDER BY A.AttendanceDate DESC, S.FullName ASC;";
+            sql += " ORDER BY A.AttendanceDate DESC, S.FullName COLLATE NAME ASC;";
 
             using var cmd = new SqliteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@cid", courseId);

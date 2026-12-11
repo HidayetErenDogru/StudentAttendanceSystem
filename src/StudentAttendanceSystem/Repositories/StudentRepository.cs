@@ -12,7 +12,7 @@ namespace StudentAttendanceSystem.Repositories
         private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications", "Outbox" };
 
         public List<Student> GetAll() =>
-            Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students ORDER BY FullName", null);
+            Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students ORDER BY FullName COLLATE NAME", null);
 
         public Student? GetById(int studentId) =>
             Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students WHERE StudentID = @user", studentId) is { Count: 1 } list ? list[0] : null;
@@ -22,7 +22,7 @@ namespace StudentAttendanceSystem.Repositories
                     WHERE StudentID IN (SELECT E.StudentID FROM Enrollments E
                                         JOIN Courses C ON C.CourseID = E.CourseID
                                         WHERE C.InstructorUserID = @user)
-                    ORDER BY FullName", userId);
+                    ORDER BY FullName COLLATE NAME", userId);
 
         private static List<Student> Query(string sql, int? userId)
         {

@@ -49,7 +49,7 @@ SELECT C.CourseID, IFNULL(C.CourseCode, ''), C.CourseName, IFNULL(C.InstructorNa
        (SELECT COUNT(*) FROM Attendance A WHERE A.CourseID = C.CourseID AND A.Status = 'Excused')
 FROM Courses C
 WHERE C.CourseID IN (SELECT CourseID FROM Scope)
-ORDER BY C.CourseName, C.CourseID;";
+ORDER BY C.CourseName COLLATE NAME, C.CourseID;";
 
             var list = new List<CourseTotals>();
             using var conn = Database.GetConnection();
@@ -71,7 +71,7 @@ JOIN Courses  C ON C.CourseID  = A.CourseID
 WHERE A.Status = 'Absent' AND C.CourseID IN (SELECT CourseID FROM Scope)
 GROUP BY S.StudentID, C.CourseID
 HAVING COUNT(*) >= @min
-ORDER BY Absences DESC, S.FullName, C.CourseName;";
+ORDER BY Absences DESC, S.FullName COLLATE NAME, C.CourseName COLLATE NAME;";
 
             var list = new List<StudentCourseAbsences>();
             using var conn = Database.GetConnection();
@@ -93,7 +93,7 @@ FROM Attendance A
 JOIN Courses C ON C.CourseID = A.CourseID
 WHERE C.CourseID IN (SELECT CourseID FROM Scope)
 GROUP BY C.CourseID, A.AttendanceDate
-ORDER BY A.AttendanceDate DESC, C.CourseName
+ORDER BY A.AttendanceDate DESC, C.CourseName COLLATE NAME
 LIMIT @count;";
 
             var list = new List<LessonTotals>();

@@ -338,6 +338,29 @@ public class LocalizationTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(AppLanguage.Turkish, "Can,Çağla,Deniz,Hakan,Irmak,İrem,Kaan,Ozan,Ömer,Selin,Şule,Zeynep")]
+    [InlineData(AppLanguage.English, "Çağla,Can,Deniz,Hakan,İrem,Irmak,Kaan,Ömer,Ozan,Selin,Şule,Zeynep")]
+    [InlineData(AppLanguage.Dutch, "Çağla,Can,Deniz,Hakan,İrem,Irmak,Kaan,Ömer,Ozan,Selin,Şule,Zeynep")]
+    public void Names_are_sorted_by_the_alphabet_of_the_interface_language(AppLanguage language, string expected)
+    {
+        // SQLite compared names byte by byte, so "İrem" came after "Kaan" and "Şule" after "Zeynep".
+        // Turkish has its own alphabet (Ç after C, I before İ, Ö after O); English and Dutch sort
+        // the letters with their base letter.
+        var names = expected.Split(',');
+        int course = TestData.AddCourse("SRT101", "Sorting");
+        var ids = names.Reverse().Select((name, i) => TestData.AddStudent($"S9{i:00}", name)).ToArray();
+        TestData.Enroll(course, ids);
+        TestData.AddCourse("SRT102", "Özel Konular");
+        TestData.AddCourse("SRT103", "Zihin");
+
+        L.Use(language);
+        Assert.Equal(names, new StudentRepository().GetAll().Where(s => s.StudentNumber.StartsWith("S9")).Select(s => s.FullName));
+        Assert.Equal(names, new EnrollmentRepository().GetStudentsByCourse(course).Select(s => s.FullName));
+        var courses = new CourseRepository().GetAll().Select(c => c.CourseName).Where(n => n is "Özel Konular" or "Zihin" or "Operating Systems").ToList();
+        Assert.Equal(["Operating Systems", "Özel Konular", "Zihin"], courses);     // Ö with O, not after Z
+    }
+
     [Fact]
     public void Turkish_capitals_keep_the_dotted_i()
     {
