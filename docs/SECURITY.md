@@ -10,6 +10,11 @@ with an SQLite database file; every statement below should be read with that in 
   written in the source code; the first administrator is created on first start.
 - Five failed attempts lock an account for 15 minutes. Unknown user names take as long to reject
   as wrong passwords, and inactive accounts get the same message, so neither can be probed.
+- After 15 minutes without keyboard or mouse input the session locks: the pages and the menu are
+  hidden, every service refuses until the user enters their password again, and wrong passwords
+  count towards the same lockout. Signing out from the lock window discards unsaved changes,
+  because whoever is at the computer has not proved who they are. Notifications already queued
+  are still sent while the session is locked.
 
 ## Roles and permissions
 
@@ -128,7 +133,7 @@ Limits:
 
 | Area | Actions |
 |---|---|
-| Sign-in | successful and failed sign-ins (wrong password, unknown user, inactive or locked account), lockouts, sign-out |
+| Sign-in | successful and failed sign-ins (wrong password, unknown user, inactive or locked account), lockouts, session locked after inactivity and unlocked (or not), sign-out |
 | Passwords | first administrator setup, password change, recovery with the recovery code, reset by an administrator |
 | Data | students, courses: created, updated (names of the changed fields), deleted; enrollments: students added and removed |
 | Attendance | records created (counts per status) and statuses changed (student ID, old and new status) |

@@ -13,6 +13,14 @@ namespace StudentAttendanceSystem.Services
         public static SignInResult Failed(string error) => new(false, error, null, false);
     }
 
+    /// <summary>Outcome of unlocking a locked session. When <see cref="SessionEnded"/> is true the user was signed out.</summary>
+    public sealed record UnlockResult(bool Succeeded, bool SessionEnded, string? Error)
+    {
+        public static UnlockResult Success { get; } = new(true, false, null);
+        public static UnlockResult Failed(string error) => new(false, false, error);
+        public static UnlockResult Ended(string error) => new(false, true, error);
+    }
+
     /// <summary>Outcome of creating the first administrator or of a recovery: the new one-time recovery code.</summary>
     public sealed record RecoveryCodeResult(ServiceResult Result, string? RecoveryCode)
     {
@@ -164,6 +172,64 @@ namespace StudentAttendanceSystem.Services
             if (_session.User is { } user)
                 _audit.RecordFor(user.UserID, user.UserName, AuditAction.SignOut, AuditOutcome.Success, "User", user.UserID, null);
             _session.End();
+        }
+
+        // ---- locking after inactivity -----------------------------------------------------------
+
+        /// <summary>
+        /// Locks the session after <paramref name="idle"/> without activity: the user stays signed in,
+        /// but every service refuses until <see cref="UnlockSession"/> succeeds.
+        /// </summary>
+        public void LockSession(TimeSpan idle)
+        {
+            if (_session.User is not { } user || _session.IsLocked) return;
+            _session.Lock();
+            _audit.RecordFor(user.UserID, user.UserName, AuditAction.SessionLocked, AuditOutcome.Success, "User", user.UserID,
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"No activity for {Math.Round(idle.TotalMinutes):0} minutes"));
+        }
+
+        /// <summary>
+        /// Unlocks a locked session with the signed-in user's password. Wrong passwords count like
+        /// failed sign-ins: the attempt that locks the account signs the user out, and so does an
+        /// account that was locked, deactivated or deleted in the meantime.
+        /// </summary>
+        public UnlockResult UnlockSession(string? password)
+        {
+            var current = _session.RequireUser();
+            var user = _users.GetById(current.UserID);
+            if (user == null || !user.IsActive || !string.Equals(user.UserName, current.UserName, StringComparison.OrdinalIgnoreCase))
+            {
+                _audit.RecordFor(current.UserID, current.UserName, AuditAction.SessionUnlocked, AuditOutcome.Failure, "User", current.UserID,
+                    user == null ? "Account no longer exists" : "Account inactive");
+                SignOut();
+                return UnlockResult.Ended(L.T("Your account is no longer active. Sign in again or contact an administrator."));
+            }
+
+            if (LockedMessage(user) is string locked)
+            {
+                Log(user, AuditAction.SessionUnlocked, AuditOutcome.Failure, "Account locked");
+                SignOut();
+                return UnlockResult.Ended(locked);
+            }
+
+            if (string.IsNullOrEmpty(password))
+                return UnlockResult.Failed(L.T("Enter your password."));
+
+            if (_hasher.Verify(password, user.PasswordHash) == PasswordVerification.Failed)
+            {
+                Log(user, AuditAction.SessionUnlocked, AuditOutcome.Failure, "Wrong password");
+                if (RecordFailure(user) is string lockedNow)
+                {
+                    SignOut();
+                    return UnlockResult.Ended(lockedNow);
+                }
+                return UnlockResult.Failed(L.T("The password is incorrect."));
+            }
+
+            if (user.FailedLoginCount > 0) _users.RecordFailedLogin(user.UserID, 0, null);
+            _session.Unlock();
+            Log(user, AuditAction.SessionUnlocked, AuditOutcome.Success, null);
+            return UnlockResult.Success;
         }
 
         // ---- password change and recovery ----------------------------------------------------

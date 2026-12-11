@@ -10,6 +10,8 @@ namespace StudentAttendanceSystem.Models
     {
         SignIn,
         SignOut,
+        SessionLocked,
+        SessionUnlocked,
         AccountLocked,
         FirstAdministratorCreated,
         PasswordChanged,

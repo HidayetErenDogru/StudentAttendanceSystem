@@ -39,6 +39,115 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Sends what is due in the outbox. Never throws: errors are kept in the report and tried again next round.</summary>
         public void RunBackgroundDispatch() => LastBackgroundDispatch = _notifications.DispatchInBackground();
 
+        // ---- locking after inactivity ----------------------------------------------------------------
+
+        /// <summary>The session locks after this long without keyboard or mouse input.</summary>
+        public static readonly TimeSpan IdleLockAfter = TimeSpan.FromMinutes(15);
+
+        /// <summary>How often inactivity is checked.</summary>
+        public static readonly TimeSpan IdleCheckInterval = TimeSpan.FromSeconds(15);
+
+        private readonly System.Windows.Forms.Timer _idleTimer;
+        private DateTime _activeSinceUtc = DateTime.UtcNow;
+        private bool _forceClose;
+
+        /// <summary>True while the lock window is shown.</summary>
+        public bool IsLocked { get; private set; }
+
+        /// <summary>
+        /// How long the user has been inactive: the time since the last keyboard or mouse input in
+        /// Windows, but never more than the time since this window opened or was last unlocked.
+        /// Replaceable in tests.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<TimeSpan> IdleTime { get; set; }
+
+        /// <summary>Shows the lock window; true when the user unlocked, false to sign out. Replaceable in tests.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, AuthService, bool> ShowLock { get; set; } = (owner, auth) =>
+        {
+            using var form = new SessionLockForm(auth, IdleLockAfter);
+            return form.ShowDialog(owner) == DialogResult.OK;
+        };
+
+        /// <summary>Locks the session if the user has been inactive long enough. True when it locked.</summary>
+        public bool CheckIdle()
+        {
+            if (IsLocked || IsDisposed || !Visible || IdleTime() < IdleLockAfter) return false;
+            LockNow();
+            return true;
+        }
+
+        /// <summary>
+        /// Locks the session: the services refuse everything, the pages and the menu are hidden and
+        /// the lock window asks for the password. Signing out from there ends the session without
+        /// asking about unsaved changes, because whoever is at the computer has not proved who they are.
+        /// </summary>
+        public void LockNow()
+        {
+            if (IsLocked || IsDisposed || !_auth.Session.IsSignedIn) return;
+            IsLocked = true;
+            _auth.LockSession(IdleLockAfter);
+            CurrentPage?.Toast.Dismiss();
+            _content.Visible = false;
+            if (_sidebar != null) _sidebar.Visible = false;
+
+            // On top of a dialog that may be open.
+            var owner = Application.OpenForms.Cast<Form>().LastOrDefault(f => f != this && f.Modal && f.Visible) ?? (Form)this;
+            if (ShowLock(owner, _auth) && _auth.Session.IsSignedIn && !_auth.Session.IsLocked)
+            {
+                IsLocked = false;
+                _activeSinceUtc = DateTime.UtcNow;
+                if (_sidebar != null) _sidebar.Visible = true;
+                _content.Visible = true;
+                return;
+            }
+            ForceSignOut();
+        }
+
+        private void ForceSignOut()
+        {
+            _forceClose = true;
+            SignedOut = true;
+            // Dialogs left open under the lock window are cancelled; the window closes once they are gone.
+            foreach (var dialog in Application.OpenForms.Cast<Form>().Where(f => f != this && f.Modal).ToList())
+                dialog.DialogResult = DialogResult.Cancel;
+            CloseWhenNoDialogs(attemptsLeft: 100);
+        }
+
+        private void CloseWhenNoDialogs(int attemptsLeft)
+        {
+            if (IsDisposed) return;
+            bool dialogsOpen = Application.OpenForms.Cast<Form>().Any(f => f != this && f.Modal && f.Visible);
+            if (dialogsOpen && attemptsLeft > 0)
+                BeginInvoke(new Action(() => CloseWhenNoDialogs(attemptsLeft - 1)));
+            else
+                Close();
+        }
+
+        /// <summary>Time since the last keyboard or mouse input anywhere in Windows.</summary>
+        public static TimeSpan SystemIdleTime()
+        {
+            var info = new NativeMethods.LastInputInfo { Size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.LastInputInfo>() };
+            if (!NativeMethods.GetLastInputInfo(ref info)) return TimeSpan.Zero;
+            // Both are milliseconds since start-up in 32 bits; the subtraction is right across the wrap-around.
+            return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time));
+        }
+
+        private static class NativeMethods
+        {
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+            internal struct LastInputInfo
+            {
+                public uint Size;
+                public uint Time;
+            }
+
+            [System.Runtime.InteropServices.DllImport("user32.dll")]
+            [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+            internal static extern bool GetLastInputInfo(ref LastInputInfo info);
+        }
+
         public MainForm(PageFactory pages, PreferencesService preferences, AuthService auth)
         {
             ArgumentNullException.ThrowIfNull(pages);
@@ -46,6 +155,14 @@ namespace StudentAttendanceSystem.Forms
             _notifications = pages.Notifications;
             _dispatchTimer = new System.Windows.Forms.Timer { Interval = (int)BackgroundDispatchInterval.TotalMilliseconds };
             _dispatchTimer.Tick += (s, e) => RunBackgroundDispatch();
+            _idleTimer = new System.Windows.Forms.Timer { Interval = (int)IdleCheckInterval.TotalMilliseconds };
+            _idleTimer.Tick += (s, e) => CheckIdle();
+            IdleTime = () =>
+            {
+                var sinceActive = DateTime.UtcNow - _activeSinceUtc;
+                var system = SystemIdleTime();
+                return system < sinceActive ? system : sinceActive;
+            };
             _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             User = auth.Session.RequireUser();
@@ -283,6 +400,8 @@ namespace StudentAttendanceSystem.Forms
             FitMenu();
             if (AskToStoreRecoveryKey) BeginInvoke(new Action(PromptForRecoveryKey));
             _dispatchTimer.Start();
+            _activeSinceUtc = DateTime.UtcNow;
+            _idleTimer.Start();
         }
 
         /// <summary>
@@ -405,7 +524,8 @@ namespace StudentAttendanceSystem.Forms
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (CurrentPage != null && !CurrentPage.CanLeave())
+            // After a lock, nobody is asked about unsaved changes (see LockNow).
+            if (!_forceClose && CurrentPage != null && !CurrentPage.CanLeave())
                 e.Cancel = true;
             base.OnFormClosing(e);
         }
@@ -417,6 +537,7 @@ namespace StudentAttendanceSystem.Forms
                 Theme.Changed -= Theme_Changed;
                 _tips.Dispose();
                 _dispatchTimer.Dispose();
+                _idleTimer.Dispose();
             }
             base.Dispose(disposing);
         }

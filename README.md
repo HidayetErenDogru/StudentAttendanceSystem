@@ -118,7 +118,8 @@ tested application while keeping its original purpose, business rules and databa
 - Passwords are stored as salted PBKDF2 hashes; five wrong attempts lock an account for
   15 minutes; new users get a temporary password that must be changed at the first sign-in;
   a one-time recovery code resets a forgotten password; users change their own password from
-  the menu
+  the menu; the session locks after 15 minutes without input and asks for the password
+  again
 
 **Audit log** *(administrators)*
 - Sign-ins, changes, exports, backups and refused actions are recorded with user, time and outcome

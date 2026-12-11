@@ -117,6 +117,8 @@ namespace StudentAttendanceSystem.Services
             var session = _session.User;
             if (session == null)
                 throw Deny(record, null, "Not signed in", permission, courseId, L.T("Sign in to continue."));
+            if (_session.IsLocked)
+                throw Deny(record, session, "Session locked", permission, courseId, L.T("The session is locked. Enter your password to continue."));
 
             var account = _users.GetById(session.UserID);
             if (account == null || !account.IsActive
