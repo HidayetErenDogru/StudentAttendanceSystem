@@ -1,0 +1,97 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build-and-test:
+    # WinForms targets net10.0-windows, so build and test on Windows.
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore StudentAttendanceSystem.sln
+
+      - name: Build (Release, warnings fail the build)
+        run: dotnet build StudentAttendanceSystem.sln --configuration Release --no-restore -warnaserror
+
+      - name: Test with code coverage
+        # Every test uses its own temporary SQLite database; UI tests open the real
+        # main window off-screen. Coverage uses the collector bundled with the test SDK.
+        run: >
+          dotnet test StudentAttendanceSystem.sln --configuration Release --no-build
+          --logger "trx;LogFileName=results.trx"
+          --collect "Code Coverage;Format=cobertura"
+          --results-directory TestResults
+
+      - name: Write test and coverage summary
+        if: always()
+        shell: pwsh
+        run: |
+          $trx = Get-ChildItem TestResults -Recurse -Filter *.trx | Select-Object -First 1
+          if ($trx) {
+            [xml]$t = Get-Content $trx.FullName
+            $c = $t.TestRun.ResultSummary.Counters
+            "### Tests`n`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |`n" >> $env:GITHUB_STEP_SUMMARY
+          }
+          $cov = Get-ChildItem TestResults -Recurse -Filter *.cobertura.xml | Select-Object -First 1
+          if ($cov) {
+            [xml]$x = Get-Content $cov.FullName
+            # Only the application assembly (not the tests themselves).
+            $app = $x.coverage.packages.package | Where-Object { $_.name -eq 'StudentAttendanceSystem' }
+            $lines = $app.classes.class.lines.line
+            $covered = ($lines | Where-Object { [int]$_.hits -gt 0 }).Count
+            $branches = $lines | Where-Object { $_.'condition-coverage' } | ForEach-Object {
+              if ($_.'condition-coverage' -match '\((\d+)/(\d+)\)') { [pscustomobject]@{ Hit = [int]$Matches[1]; All = [int]$Matches[2] } } }
+            $hit = ($branches | Measure-Object Hit -Sum).Sum
+            $all = ($branches | Measure-Object All -Sum).Sum
+            $linePct = '{0:N1}' -f (100.0 * $covered / [math]::Max(1, $lines.Count))
+            $branchPct = '{0:N1}' -f (100.0 * $hit / [math]::Max(1, $all))
+            "### Code coverage (application)`n`n| Lines | Branches |`n|---|---|`n| $linePct% ($covered/$($lines.Count)) | $branchPct% ($hit/$all) |" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 14
+
+      - name: Publish Windows build
+        run: >
+          dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj
+          --configuration Release --runtime win-x64 --self-contained false
+          -p:DebugType=None -p:ContinuousIntegrationBuild=true
+          --output publish/StudentAttendanceSystem
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudentAttendanceSystem-win-x64
+          path: publish/StudentAttendanceSystem
+          retention-days: 14

@@ -16,6 +16,12 @@
 
     <!-- Windows icon of the .exe; generated from Forms/Logo.cs. -->
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+
+    <!-- Shown in the file properties of the .exe. The release workflow sets Version from the git tag. -->
+    <Version>1.0.0</Version>
+    <Product>Student Attendance Management System</Product>
+    <AssemblyTitle>Student Attendance Management System</AssemblyTitle>
+    <Description>Windows desktop application for course attendance, absence limits and simulated SMS notifications.</Description>
   </PropertyGroup>
 
   <ItemGroup>

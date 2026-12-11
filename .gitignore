@@ -46,3 +46,16 @@ coverage*.info
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Local settings written next to the database
+preferences.json
+preferences.json.tmp
+
+# Keys, certificates and secrets (never commit)
+*.pfx
+*.p12
+*.snk
+*.pem
+*.key
+.env
+.env.*
