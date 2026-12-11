@@ -11,13 +11,15 @@ reports and an English, Turkish and Dutch interface.
 2. Extract `StudentAttendanceSystem-1.0.0-win-x64.zip` to a folder you can write to,
    for example `Documents\StudentAttendanceSystem`.
 3. Start `StudentAttendanceSystem.exe`.
-4. Create the first administrator account. Keep the **recovery code** it shows: it resets the
-   password if it is forgotten.
+4. Create the first administrator account (leave *Add fictional demo data* ticked to try the
+   application). Keep the **recovery code** it shows: it resets the password if it is
+   forgotten.
 5. After signing in, the **database recovery key** is shown. Store it away from the computer:
    it is the only way to open the database on another computer or after Windows is reinstalled.
 
-On the first start the application creates `Data\attendance.db` next to the program with
-**fictional demo data** (10 students, 4 courses). The theme and language are saved in
+On the first start the application creates `Data\attendance.db` next to the program. The setup
+window offers **fictional demo data** (10 students, 4 courses), ticked by default; untick it to
+start with your own data only. The theme and language are saved in
 `Data\preferences.json`, backups in `Data\Backups`. To start over, close the program and
 delete the `Data` folder.
 

@@ -356,7 +356,8 @@ erDiagram
    extract it to a folder you can write to.
 3. Start `StudentAttendanceSystem.exe`.
 4. On the first start, create the first administrator account and keep the one-time recovery
-   code it shows. After signing in, the database recovery key is shown: store it away from the
+   code it shows. Leave *Add fictional demo data* ticked to try the application, or untick it
+   to start with your own data. After signing in, the database recovery key is shown: store it away from the
    computer (see *Using the application*).
 
 The build is not code-signed, so Windows SmartScreen may ask for confirmation.
@@ -398,13 +399,15 @@ dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
 
 - **Data location:** the database is created as `Data\attendance.db` next to the program, with
   its key file `Data\attendance.db.key` and the theme and language choice `Data\preferences.json`. Close the
-  program and delete the `Data` folder to start again with the demo data.
+  program and delete the `Data` folder to start again with the setup window.
 - **Backups:** `Data\Backups`, see the *Backup* page. Copy them to another drive regularly.
 - **Recovery key:** after the first sign-in, an administrator is shown the database recovery
   key. Store it away from the computer: it is the only way to open the database on another
   computer or after Windows is reinstalled. It can be shown again on the *Backup* page.
-- **Demo data:** a new database contains 10 students and 4 courses. All names and phone
-  numbers are fictional (phone numbers use the `0555 000 00xx` range).
+- **Demo data:** the setup window offers 10 students and 4 courses to try the application
+  (ticked by default; untick it to start with your own data only). It is added only to an
+  empty database, once. All names and phone numbers are fictional (phone numbers use the
+  `0555 000 00xx` range).
 - **Keyboard:** `Ctrl+1` … `Ctrl+9`, `Ctrl+0` pages · on *Take Attendance* `P` / `A` / `E` mark the
   selected students, `Space` cycles the status · `Esc` closes dialogs.
 

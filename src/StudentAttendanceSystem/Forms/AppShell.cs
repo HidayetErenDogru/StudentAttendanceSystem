@@ -18,12 +18,15 @@ namespace StudentAttendanceSystem.Forms
         private readonly Func<MainForm> _createMainForm;
         private readonly Action<Form>? _beforeShow;
         private readonly PreferencesService? _preferences;
+        private readonly Func<bool>? _addDemoData;
 
         /// <param name="createMainForm">Creates the main window for the user who has just signed in.</param>
         /// <param name="beforeShow">Called with each window before it is shown (tests move it off-screen).</param>
         /// <param name="preferences">Where a chosen language is saved for the next start (none in some tests).</param>
-        public AppShell(AuthService auth, Func<MainForm> createMainForm, Action<Form>? beforeShow = null, PreferencesService? preferences = null)
+        public AppShell(AuthService auth, Func<MainForm> createMainForm, Action<Form>? beforeShow = null, PreferencesService? preferences = null,
+                        Func<bool>? addDemoData = null)
         {
+            _addDemoData = addDemoData;
             _preferences = preferences;
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             _createMainForm = createMainForm ?? throw new ArgumentNullException(nameof(createMainForm));
@@ -38,7 +41,7 @@ namespace StudentAttendanceSystem.Forms
 
         private void ShowSetup()
         {
-            var form = new SetupForm(_auth);
+            var form = new SetupForm(_auth, _addDemoData);
             form.FormClosed += (s, e) =>
             {
                 if (form.CreatedUserName is string name) ShowLogin(name);

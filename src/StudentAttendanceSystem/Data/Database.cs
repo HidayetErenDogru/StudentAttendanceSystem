@@ -182,7 +182,7 @@ namespace StudentAttendanceSystem.Data
         /// first) and optionally adds demo data to an empty database.
         /// </summary>
         /// <exception cref="DatabaseLockedException">The database is encrypted and its key is missing, unreadable or wrong.</exception>
-        public static MigrationReport InitializeDatabase(bool seedDemoData = true)
+        public static MigrationReport InitializeDatabase(bool seedDemoData = false)
         {
             string dbPath = GetDatabasePath();
             var store = KeyStore();
@@ -273,6 +273,23 @@ CREATE TABLE IF NOT EXISTS Attendance (
             return report;
         }
 
+        /// <summary>
+        /// Adds the fictional demo data (10 students, 4 courses, every student in every course), offered
+        /// when the first administrator is created. Only into a database without students and courses,
+        /// so it never mixes with real data; false when nothing was added. All or nothing.
+        /// </summary>
+        public static bool AddDemoData()
+        {
+            using var conn = GetConnection();
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            using (var count = new SqliteCommand("SELECT (SELECT COUNT(*) FROM Students) + (SELECT COUNT(*) FROM Courses);", conn, tx))
+                if (count.ScalarInt64() > 0) return false;
+            SeedData(conn, tx);
+            tx.Commit();
+            return true;
+        }
+
         private static bool IsSeeded(SqliteConnection conn)
         {
             using var cmd = new SqliteCommand("SELECT COUNT(*) FROM Students;", conn);
@@ -280,7 +297,7 @@ CREATE TABLE IF NOT EXISTS Attendance (
             return count > 0;
         }
 
-        private static void SeedData(SqliteConnection conn)
+        private static void SeedData(SqliteConnection conn, SqliteTransaction? tx = null)
         {
             // Demo data: all names and phone numbers below are fictional.
             // Phone numbers use the reserved-looking 0555 000 00xx range so they are clearly not real.
@@ -311,19 +328,19 @@ CREATE TABLE IF NOT EXISTS Attendance (
 
             foreach (var sql in studentInserts)
             {
-                using var cmd = new SqliteCommand(sql, conn);
+                using var cmd = new SqliteCommand(sql, conn, tx);
                 cmd.ExecuteNonQuery();
             }
 
             foreach (var sql in courseInserts)
             {
-                using var cmd = new SqliteCommand(sql, conn);
+                using var cmd = new SqliteCommand(sql, conn, tx);
                 cmd.ExecuteNonQuery();
             }
 
             // Every demo student takes every demo course.
             using (var cmd = new SqliteCommand(
-                "INSERT INTO Enrollments (StudentID, CourseID) SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;", conn))
+                "INSERT INTO Enrollments (StudentID, CourseID) SELECT S.StudentID, C.CourseID FROM Students S CROSS JOIN Courses C;", conn, tx))
             {
                 cmd.ExecuteNonQuery();
             }

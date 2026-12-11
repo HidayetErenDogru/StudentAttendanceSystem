@@ -58,7 +58,7 @@ namespace StudentAttendanceSystem
                 var main = CreateMainForm(new ThemedDialogs(), preferences, auth);
                 main.AskToStoreRecoveryKey = true;
                 return main;
-            }, preferences: new PreferencesService(preferences)));
+            }, preferences: new PreferencesService(preferences), addDemoData: Data.Database.AddDemoData));
         }
 
         /// <summary>

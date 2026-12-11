@@ -69,7 +69,7 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
         }
 
         Database.UseDatabasePath(_path);
-        _report = Database.InitializeDatabase(); // default: seeding enabled, must not touch existing data
+        _report = Database.InitializeDatabase(seedDemoData: true); // seeding asked for: must not touch existing data
     }
 
     public void Dispose()

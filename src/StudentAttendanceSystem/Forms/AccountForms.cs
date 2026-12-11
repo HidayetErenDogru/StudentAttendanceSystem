@@ -134,10 +134,13 @@ namespace StudentAttendanceSystem.Forms
     public sealed class SetupForm : AccountForm
     {
         private readonly AuthService _auth;
+        private readonly Func<bool>? _addDemoData;
 
-        public SetupForm(AuthService auth)
+        /// <param name="addDemoData">Adds the fictional demo data to the empty database; null offers none.</param>
+        public SetupForm(AuthService auth, Func<bool>? addDemoData = null)
             : base(L.T("Welcome"), L.T("Create the administrator account to start. There is no default user name or password."))
         {
+            _addDemoData = addDemoData;
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
@@ -147,6 +150,12 @@ namespace StudentAttendanceSystem.Forms
             Password = AddField(L.T("Password"), Glyphs.Lock, password: true);
             Confirm = AddField(L.T("Confirm password"), Glyphs.Lock, password: true);
             AddText(L.F("Use at least {0} characters. A passphrase of several unrelated words is easy to remember and hard to guess.", PasswordPolicy.MinimumLength), TextStyle.Small);
+            if (addDemoData != null)
+            {
+                // Ticked, so the application can be tried at once; untick it to start with real data only.
+                DemoData = new CheckBox { Text = L.T("Add fictional demo data to try the application (10 students, 4 courses)"), Checked = true, AutoSize = true, Margin = new Padding(0, 4, 0, 8) };
+                AddControl(DemoData);
+            }
 
             CreateButton = new AppButton(L.T("Create account"), ButtonKind.Primary);
             CreateButton.Click += (s, e) => Create();
@@ -160,6 +169,18 @@ namespace StudentAttendanceSystem.Forms
         public InputBox Password { get; }
         public InputBox Confirm { get; }
         public AppButton CreateButton { get; }
+
+        /// <summary>Whether to add the demo data; null when none is offered.</summary>
+        public CheckBox? DemoData { get; }
+
+        /// <summary>True when the demo data was added.</summary>
+        public bool DemoDataAdded { get; private set; }
+
+        /// <summary>Says that the demo data could not be added. Tests replace it, so no window opens.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Action<IWin32Window, string> ShowDemoDataError { get; set; } = (owner, details) =>
+            MessageBox.Show(owner, L.T("The demo data could not be added. The application works without it.") + "\n\n" + L.F("Details: {0}", details),
+                L.T("Demo data"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
         /// <summary>Set after the account was created; the recovery code is shown before closing.</summary>
         public string? CreatedUserName { get; private set; }
@@ -181,6 +202,12 @@ namespace StudentAttendanceSystem.Forms
             Confirm.Value = "";
             CreatedUserName = UserName.Value.Trim();
             ShowRecoveryCode(this, result.RecoveryCode!);
+            // After the recovery code, so a failure here can never keep it from being shown.
+            if (DemoData?.Checked == true)
+            {
+                try { DemoDataAdded = _addDemoData!(); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { ShowDemoDataError(this, ex.Message); }
+            }
             DialogResult = DialogResult.OK;
             Close();
         }
