@@ -332,8 +332,10 @@ docs/                     architecture, release notes, screenshots, logo
 
 - **SMS and instructor alerts are simulated.** There is no SMS gateway; integrating one
   would mean implementing `INotificationSender`.
-- **Single user, local database.** The SQLite file lives next to the program; there is no
-  login, no user roles and no network or multi-user access.
+- **Local database.** The SQLite file lives next to the program; there is no network or
+  multi-user access. Sign-in, roles and the audit log protect the data inside the application,
+  but not against someone who can edit the database file directly: see
+  [docs/SECURITY.md](docs/SECURITY.md#limitations-direct-access-to-the-sqlite-file).
 - **Windows only.** WinForms runs on Windows 10 / 11; the release needs the .NET 10 Desktop
   Runtime (a self-contained package is possible but not provided).
 - **English interface.** Texts and date formats are English on every Windows language;

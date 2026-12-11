@@ -156,6 +156,9 @@ migrations in order, each in its own transaction, and copies the database first
 | 1 | Removes attendance rows that point to deleted students or courses (reported, kept in the backup); index on course and date |
 | 2 | `Enrollments` table – only enrolled students appear on a course's attendance sheet |
 | 3 | `Notifications` log – at most one SMS per student and one alert per lesson |
+| 4 | `Users` table – accounts with PBKDF2 password hashes, lockout and recovery codes |
+| 5 | `Courses.InstructorUserID` – courses assigned to instructors; triggers that keep the last active administrator |
+| 6 | `AuditLog` – append-only audit log (triggers refuse UPDATE and DELETE), entries chained by SHA-256 hashes; see [SECURITY.md](SECURITY.md) |
 
 ## Business rules
 
