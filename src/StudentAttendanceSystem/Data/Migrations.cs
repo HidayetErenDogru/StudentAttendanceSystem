@@ -16,6 +16,7 @@ namespace StudentAttendanceSystem.Data
             new(1, "Remove orphan attendance and index attendance by lesson", V1_CleanUpOrphansAndIndex),
             new(2, "Add course enrollments", V2_AddEnrollments),
             new(3, "Add notification log", V3_AddNotificationLog),
+            new(4, "Add user accounts", V4_AddUsers),
         };
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
@@ -127,6 +128,30 @@ HAVING COUNT(*) >= 3;");
             return sms + alerts > 0
                 ? $"marked existing absences as notified ({sms} SMS, {alerts} instructor alert(s))"
                 : null;
+        }
+
+        /// <summary>
+        /// Phase 8.1: user accounts for signing in. The table starts empty: the application asks for
+        /// the first administrator on the next start. No default account or password exists.
+        /// </summary>
+        private static string? V4_AddUsers(SQLiteConnection conn, SQLiteTransaction tx)
+        {
+            Execute(conn, tx, @"
+CREATE TABLE Users (
+    UserID              INTEGER PRIMARY KEY AUTOINCREMENT,
+    UserName            TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(UserName) BETWEEN 3 AND 32),
+    DisplayName         TEXT NOT NULL CHECK (length(DisplayName) BETWEEN 1 AND 100),
+    PasswordHash        TEXT NOT NULL CHECK (PasswordHash LIKE 'PBKDF2-%'),
+    Role                TEXT NOT NULL CHECK (Role IN ('Admin', 'Instructor')),
+    IsActive            INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0, 1)),
+    MustChangePassword  INTEGER NOT NULL DEFAULT 0 CHECK (MustChangePassword IN (0, 1)),
+    FailedLoginCount    INTEGER NOT NULL DEFAULT 0 CHECK (FailedLoginCount >= 0),
+    LockoutUntil        TEXT,
+    RecoveryCodeHash    TEXT,
+    CreatedAt           TEXT NOT NULL,
+    LastLoginAt         TEXT
+);");
+            return null;
         }
     }
 }

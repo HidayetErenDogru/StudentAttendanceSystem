@@ -1,0 +1,232 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using StudentAttendanceSystem.Models;
+using StudentAttendanceSystem.Repositories;
+
+namespace StudentAttendanceSystem.Services
+{
+    /// <summary>Outcome of a sign-in attempt. The error never tells which part was wrong.</summary>
+    public sealed record SignInResult(bool Succeeded, string? Error, UserSession? Session, bool MustChangePassword)
+    {
+        public static SignInResult Failed(string error) => new(false, error, null, false);
+    }
+
+    /// <summary>Outcome of creating the first administrator or of a recovery: the new one-time recovery code.</summary>
+    public sealed record RecoveryCodeResult(ServiceResult Result, string? RecoveryCode)
+    {
+        public bool Succeeded => Result.Succeeded;
+    }
+
+    /// <summary>
+    /// Sign-in, first-run setup, password change and recovery. Rules:
+    /// <list type="bullet">
+    /// <item>passwords are stored as salted PBKDF2 hashes only (<see cref="PasswordHasher"/>);</item>
+    /// <item>after <see cref="MaxFailedAttempts"/> wrong passwords the account is locked for <see cref="LockoutDuration"/>;</item>
+    /// <item>a failed sign-in gives the same message (and takes the same time) whether or not the user exists;</item>
+    /// <item>there is no default account: the first administrator is created on the first start.</item>
+    /// </list>
+    /// </summary>
+    public sealed class AuthService
+    {
+        public const int MaxFailedAttempts = 5;
+        public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+        public const string InvalidCredentials = "The user name or password is incorrect.";
+        public const string InvalidRecovery = "The user name or recovery code is incorrect.";
+
+        private static readonly Regex UserNamePattern = new("^[A-Za-z0-9._-]{3,32}$", RegexOptions.CultureInvariant);
+
+        private readonly IUserRepository _users;
+        private readonly PasswordHasher _hasher;
+        private readonly SessionContext _session;
+        private readonly TimeProvider _clock;
+
+        public AuthService(IUserRepository users, PasswordHasher hasher, SessionContext session, TimeProvider? clock = null)
+        {
+            _users = users ?? throw new ArgumentNullException(nameof(users));
+            _hasher = hasher ?? throw new ArgumentNullException(nameof(hasher));
+            _session = session ?? throw new ArgumentNullException(nameof(session));
+            _clock = clock ?? TimeProvider.System;
+        }
+
+        public SessionContext Session => _session;
+
+        private DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
+
+        /// <summary>True until the first administrator has been created.</summary>
+        public bool IsSetupRequired() => _users.Count() == 0;
+
+        // ---- first start ----------------------------------------------------------------------
+
+        /// <summary>
+        /// Creates the first administrator. Only possible while no account exists. Returns the
+        /// recovery code, which must be shown to the user once and is never stored in plain text.
+        /// </summary>
+        public RecoveryCodeResult CreateFirstAdministrator(string? userName, string? displayName, string? password, string? confirmPassword)
+        {
+            if (!IsSetupRequired())
+                return new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+
+            string name = (userName ?? "").Trim();
+            string display = (displayName ?? "").Trim();
+            var errors = ValidateUserName(name);
+            if (display.Length == 0) errors.Add("Full name is required.");
+            else if (display.Length > 100) errors.Add("Full name must be at most 100 characters.");
+            errors.AddRange(ValidateNewPassword(password, confirmPassword, name));
+            if (errors.Count > 0) return new(ServiceResult.Invalid(errors), null);
+
+            string code = RecoveryCode.Generate();
+            var admin = new UserAccount
+            {
+                UserName = name,
+                DisplayName = display,
+                Role = UserRole.Admin,
+                PasswordHash = _hasher.Hash(password!),
+                RecoveryCodeHash = _hasher.Hash(RecoveryCode.Normalize(code)),
+                CreatedAt = UtcNow,
+            };
+
+            return _users.TryAddFirstUser(admin)
+                ? new(ServiceResult.Success(), code)
+                : new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+        }
+
+        // ---- sign-in --------------------------------------------------------------------------
+
+        public SignInResult SignIn(string? userName, string? password)
+        {
+            string name = (userName ?? "").Trim();
+            if (name.Length == 0 || string.IsNullOrEmpty(password))
+                return SignInResult.Failed("Enter your user name and password.");
+
+            var user = UserNamePattern.IsMatch(name) ? _users.FindByUserName(name) : null;
+            if (user == null)
+            {
+                _hasher.VerifyDummy(password);
+                return SignInResult.Failed(InvalidCredentials);
+            }
+
+            if (LockedMessage(user) is string locked)
+                return SignInResult.Failed(locked);
+
+            var check = _hasher.Verify(password, user.PasswordHash);
+            if (check == PasswordVerification.Failed)
+                return SignInResult.Failed(RecordFailure(user) ?? InvalidCredentials);
+
+            // Deactivated accounts get the same message as a wrong password.
+            if (!user.IsActive)
+                return SignInResult.Failed(InvalidCredentials);
+
+            if (check == PasswordVerification.SuccessRehashNeeded)
+                _users.SetPassword(user.UserID, _hasher.Hash(password), user.MustChangePassword);
+
+            _users.RecordSuccessfulLogin(user.UserID, UtcNow);
+            var session = new UserSession(user.UserID, user.UserName, user.DisplayName, user.Role);
+            _session.Start(session);
+            return new SignInResult(true, null, session, user.MustChangePassword);
+        }
+
+        public void SignOut() => _session.End();
+
+        // ---- password change and recovery ----------------------------------------------------
+
+        /// <summary>Changes the signed-in user's password. The current password is required.</summary>
+        public ServiceResult ChangePassword(string? currentPassword, string? newPassword, string? confirmPassword)
+        {
+            var current = _session.RequireUser();
+            var user = _users.GetById(current.UserID);
+            if (user == null || !user.IsActive)
+                return ServiceResult.NotFound("This account no longer exists.");
+
+            if (_hasher.Verify(currentPassword ?? "", user.PasswordHash) == PasswordVerification.Failed)
+                return ServiceResult.Invalid(["The current password is incorrect."]);
+
+            var errors = ValidateNewPassword(newPassword, confirmPassword, user.UserName);
+            if (errors.Count == 0 && newPassword == currentPassword)
+                errors.Add("The new password must be different from the current password.");
+            if (errors.Count > 0) return ServiceResult.Invalid(errors);
+
+            _users.SetPassword(user.UserID, _hasher.Hash(newPassword!), mustChangePassword: false);
+            return ServiceResult.Success();
+        }
+
+        /// <summary>
+        /// Sets a new password with the administrator's recovery code. The used code is replaced by
+        /// a new one (returned). Wrong codes count as failed sign-ins and lead to the same lockout.
+        /// </summary>
+        public RecoveryCodeResult ResetPasswordWithRecoveryCode(string? userName, string? recoveryCode, string? newPassword, string? confirmPassword)
+        {
+            string name = (userName ?? "").Trim();
+            string code = RecoveryCode.Normalize(recoveryCode);
+            if (name.Length == 0 || code.Length == 0)
+                return new(ServiceResult.Invalid(["Enter your user name and recovery code."]), null);
+
+            var user = UserNamePattern.IsMatch(name) ? _users.FindByUserName(name) : null;
+            if (user == null || user.RecoveryCodeHash == null)
+            {
+                _hasher.VerifyDummy(code);
+                return new(ServiceResult.Invalid([InvalidRecovery]), null);
+            }
+
+            if (LockedMessage(user) is string locked)
+                return new(ServiceResult.Invalid([locked]), null);
+
+            if (_hasher.Verify(code, user.RecoveryCodeHash) == PasswordVerification.Failed || !user.IsActive)
+                return new(ServiceResult.Invalid([RecordFailure(user) ?? InvalidRecovery]), null);
+
+            // The code is right: now the new password must follow the rules. Nothing is counted
+            // as a failure from here on, so the user can simply try another password.
+            var errors = ValidateNewPassword(newPassword, confirmPassword, user.UserName);
+            if (errors.Count > 0) return new(ServiceResult.Invalid(errors), null);
+
+            string next = RecoveryCode.Generate();
+            _users.SetPassword(user.UserID, _hasher.Hash(newPassword!), mustChangePassword: false);
+            _users.SetRecoveryCodeHash(user.UserID, _hasher.Hash(RecoveryCode.Normalize(next)));
+            return new(ServiceResult.Success(), next);
+        }
+
+        // ---- rules ------------------------------------------------------------------------------
+
+        public static List<string> ValidateUserName(string? userName)
+        {
+            var errors = new List<string>();
+            string name = (userName ?? "").Trim();
+            if (name.Length == 0) errors.Add("User name is required.");
+            else if (!UserNamePattern.IsMatch(name))
+                errors.Add("User name must be 3-32 characters: letters, digits, dot, dash or underscore.");
+            return errors;
+        }
+
+        private static List<string> ValidateNewPassword(string? password, string? confirmPassword, string userName)
+        {
+            var errors = PasswordPolicy.Validate(password, userName);
+            if (password != confirmPassword) errors.Add("The passwords do not match.");
+            return errors;
+        }
+
+        /// <summary>The lockout message, or null when the account is not locked.</summary>
+        private string? LockedMessage(UserAccount user)
+        {
+            if (user.LockoutUntil is not DateTime until || until <= UtcNow) return null;
+            int minutes = Math.Max(1, (int)Math.Ceiling((until - UtcNow).TotalMinutes));
+            return $"Too many failed attempts. Try again in {minutes} {(minutes == 1 ? "minute" : "minutes")}.";
+        }
+
+        /// <summary>Counts a wrong password or code. Returns the lockout message if this attempt locked the account.</summary>
+        private string? RecordFailure(UserAccount user)
+        {
+            // An expired lockout starts a new series of attempts.
+            int previous = user.LockoutUntil is DateTime until && until <= UtcNow ? 0 : user.FailedLoginCount;
+            int failed = previous + 1;
+            if (failed >= MaxFailedAttempts)
+            {
+                user.LockoutUntil = UtcNow + LockoutDuration;
+                _users.RecordFailedLogin(user.UserID, 0, user.LockoutUntil);
+                return LockedMessage(user);
+            }
+            _users.RecordFailedLogin(user.UserID, failed, null);
+            return null;
+        }
+    }
+}
