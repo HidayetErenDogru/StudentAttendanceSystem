@@ -238,7 +238,8 @@ flowchart TB
   is checked by automated architecture tests.
 - `Program.CreateMainForm` is the single composition root; the UI tests start the
   application through it with a temporary database.
-- Saving a lesson is one transaction; notifications are planned from the saved changes.
+- Saving a lesson is one transaction that also queues its notifications, planned from the saved
+  changes: records and notifications are stored together or not at all.
 - Texts are translated with `L.T("English text")` from embedded JSON catalogs. Only what is shown
   is translated: stored values (statuses, audit entries) stay English, so a database works in
   every language.
@@ -481,9 +482,7 @@ docs/                     architecture, release notes, screenshots, logo
   would mean implementing `INotificationSender`. A real gateway should throw
   `NotificationDeliveryException` with `permanent: true` for errors that retrying cannot fix.
 - **Notifications are sent at least once, not exactly once.** If the program stops between
-  sending a message and marking it as sent, the message is sent again after 2 minutes. Saving
-  the attendance and creating its notifications are two transactions: if the program stops
-  between them, that lesson's notifications are not created.
+  sending a message and marking it as sent, the message is sent again after 2 minutes.
 - **Local database.** The SQLite file lives next to the program; there is no network or
   multi-user access. Sign-in, roles and the audit log protect the data inside the application,
   but not against someone who can edit the database file directly: see

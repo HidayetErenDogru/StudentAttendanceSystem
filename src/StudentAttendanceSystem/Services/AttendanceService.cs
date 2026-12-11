@@ -59,10 +59,11 @@ namespace StudentAttendanceSystem.Services
         }
 
         /// <summary>
-        /// Saves the sheet in one transaction, then notifies based on what actually changed.
-        /// Each notification is created at most once per lesson: saving again, or marking a student
-        /// Absent -> Present -> Absent on the same day, does not repeat SMS or instructor alerts.
-        /// Notifications go through the outbox: recorded first, then sent, and retried if sending fails.
+        /// Saves the sheet and creates its notifications in one transaction: either the records and
+        /// their SMS and instructor alert are all stored, or none of them is. Each notification is
+        /// created at most once per lesson: saving again, or marking a student Absent -> Present ->
+        /// Absent on the same day, does not repeat SMS or instructor alerts. Notifications go through
+        /// the outbox: recorded first, then sent, and retried if sending fails.
         /// </summary>
         public AttendanceSaveResult Save(AttendanceSheet sheet)
         {
@@ -89,55 +90,67 @@ namespace StudentAttendanceSystem.Services
                 Status = e.Status ?? AttendanceStatus.Present
             }).ToList();
 
-            var changes = _attendance.SaveAttendance(records);
-            AuditChanges(sheet, changes);
-
             int courseId = sheet.Course.CourseID;
             var now = _clock.GetUtcNow().UtcDateTime;
-            var queued = new List<long>();
 
-            InstructorAlert? alert = null;
-            if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
+            // Phone numbers are read before the transaction (saving attendance does not change them),
+            // and only when someone is absent: nobody else can get an SMS.
+            var phones = sheet.Entries.Any(e => e.Status == AttendanceStatus.Absent)
+                ? _enrollments.GetStudentsByCourse(courseId).ToDictionary(s => s.StudentID, s => s.PhoneNumber)
+                : new Dictionary<int, string?>();
+
+            // What each planned message is, in the order the plan returns them.
+            var planned = new List<object>();
+            var outcome = _attendance.SaveAttendance(records, saved =>
             {
-                var candidate = new InstructorAlert(sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes));
-                string instructor = string.IsNullOrWhiteSpace(sheet.Course.InstructorName) ? L.T("Course instructor") : sheet.Course.InstructorName!;
-                long? id = _outbox.EnqueueOnce(new NewOutboxMessage(NotificationKind.InstructorAlert, courseId, sheet.Course.CourseName,
-                    sheet.Date, null, instructor, instructor, null, NotificationMessages.InstructorAlertText(candidate), candidate.AbsentCount), now);
-                if (id is long alertId)
+                planned.Clear();
+                var messages = new List<NewOutboxMessage>();
+                var changes = saved.Changes.ToList();
+
+                if (AbsenceNotificationPlanner.ShouldAlertInstructor(changes))
                 {
-                    alert = candidate;
-                    queued.Add(alertId);
+                    var alert = new InstructorAlert(sheet.Course.CourseName, sheet.Date, AbsenceNotificationPlanner.AbsentCount(changes));
+                    string instructor = string.IsNullOrWhiteSpace(sheet.Course.InstructorName) ? L.T("Course instructor") : sheet.Course.InstructorName!;
+                    messages.Add(new NewOutboxMessage(NotificationKind.InstructorAlert, courseId, sheet.Course.CourseName,
+                        sheet.Date, null, instructor, instructor, null, NotificationMessages.InstructorAlertText(alert), alert.AbsentCount));
+                    planned.Add(alert);
                 }
-            }
 
-            var notices = new List<StudentAbsenceNotice>();
-            var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes);
-            if (studentsToNotify.Count > 0)
-            {
-                // One query for all absence totals and one for the phone numbers; names come from the sheet.
-                var absenceCounts = _attendance.GetAbsenceCountsByCourse(courseId);
-                var phones = _enrollments.GetStudentsByCourse(courseId).ToDictionary(s => s.StudentID, s => s.PhoneNumber);
-                var entriesById = sheet.Entries.ToDictionary(e => e.StudentID);
-
-                foreach (int studentId in studentsToNotify)
+                var studentsToNotify = AbsenceNotificationPlanner.StudentsToNotify(changes);
+                if (studentsToNotify.Count > 0)
                 {
-                    entriesById.TryGetValue(studentId, out var entry);
-                    int absences = absenceCounts.TryGetValue(studentId, out var count) ? count : 0;
-                    phones.TryGetValue(studentId, out var phone);
-                    var notice = new StudentAbsenceNotice(
-                        entry?.StudentNumber ?? studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        AbsencePolicy.BuildStudentMessage(absences),
-                        entry?.FullName ?? "",
-                        absences) { PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone };
-
-                    long? id = _outbox.EnqueueOnce(new NewOutboxMessage(NotificationKind.StudentAbsence, courseId, sheet.Course.CourseName,
-                        sheet.Date, studentId, notice.StudentNumber, notice.FullName, notice.PhoneNumber, notice.Message, absences), now);
-                    if (id is long noticeId)
+                    // One query for all absence totals (after the save); names come from the sheet.
+                    var absenceCounts = saved.AbsenceCountsByCourse(courseId);
+                    var entriesById = sheet.Entries.ToDictionary(e => e.StudentID);
+                    foreach (int studentId in studentsToNotify)
                     {
-                        notices.Add(notice);
-                        queued.Add(noticeId);
+                        entriesById.TryGetValue(studentId, out var entry);
+                        int absences = absenceCounts.TryGetValue(studentId, out var count) ? count : 0;
+                        phones.TryGetValue(studentId, out var phone);
+                        var notice = new StudentAbsenceNotice(
+                            entry?.StudentNumber ?? studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            AbsencePolicy.BuildStudentMessage(absences),
+                            entry?.FullName ?? "",
+                            absences) { PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone };
+                        messages.Add(new NewOutboxMessage(NotificationKind.StudentAbsence, courseId, sheet.Course.CourseName,
+                            sheet.Date, studentId, notice.StudentNumber, notice.FullName, notice.PhoneNumber, notice.Message, absences));
+                        planned.Add(notice);
                     }
                 }
+                return messages;
+            }, now);
+            AuditChanges(sheet, outcome.Changes);
+
+            // Only the messages that are new for this lesson are reported and sent.
+            InstructorAlert? queuedAlert = null;
+            var notices = new List<StudentAbsenceNotice>();
+            var queued = new List<long>();
+            for (int i = 0; i < planned.Count; i++)
+            {
+                if (outcome.OutboxIds[i] is not long id) continue;
+                queued.Add(id);
+                if (planned[i] is InstructorAlert alert) queuedAlert = alert;
+                else if (planned[i] is StudentAbsenceNotice notice) notices.Add(notice);
             }
 
             // Send this lesson's messages now, so the summary can tell what was delivered. What fails
@@ -146,7 +159,7 @@ namespace StudentAttendanceSystem.Services
             int delivered;
             try { delivered = NotificationDispatcher.Dispatch(_outbox, _notifications, now, queued).Sent; }
             catch (Exception ex) when (ex is not OutOfMemoryException) { delivered = 0; }
-            return new AttendanceSaveResult(records.Count, alert, notices) { Undelivered = queued.Count - delivered };
+            return new AttendanceSaveResult(records.Count, queuedAlert, notices) { Undelivered = queued.Count - delivered };
         }
 
         /// <summary>

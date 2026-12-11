@@ -67,13 +67,15 @@ services). Tests use the same root with a temporary database and fake dialogs.
 
 ## Saving attendance
 
-Saving one lesson is a single transaction. Notifications are planned from the changes that
-were actually saved, and the `Notifications` table makes sure every student gets at most one SMS
-and the instructor at most one alert per lesson, even when a status is changed back and forth.
+Saving one lesson is a single transaction that stores the statuses *and* queues their
+notifications: if any part fails, nothing is stored. Notifications are planned inside that
+transaction from the changes that were actually saved, and the `Notifications` table makes sure
+every student gets at most one SMS and the instructor at most one alert per lesson, even when a
+status is changed back and forth.
 
 Each notification goes through an **outbox** (transactional outbox pattern): it is written to
-`Outbox` in the same transaction as its once-per-lesson record, and only then sent. Sending is
-`NotificationDispatcher`: it claims due messages under a write lock (`BEGIN IMMEDIATE`, status
+`Outbox` in the same transaction as the attendance and its once-per-lesson record, and only then
+sent. Sending is `NotificationDispatcher`: it claims due messages under a write lock (`BEGIN IMMEDIATE`, status
 `Sending` with a 2-minute lease), sends them and marks each one `Sent`, or `Pending` with the
 next attempt time (1, 5, 15, 60 minutes), or `Failed` after 5 attempts or a permanent error
 (`NotificationDeliveryException` with `Permanent`). A message whose lease runs out (the program
@@ -93,10 +95,13 @@ sequenceDiagram
 
     Instructor->>Page: Mark absent / excused, Save
     Page->>Service: Save(sheet)
-    Service->>Repo: Save statuses (one transaction, upsert per student)
-    Repo-->>Service: Changed rows + absence counts
-    Service->>Service: AbsenceNotificationPlanner<br/>(new absences, ≥ 3 absent → instructor alert)
-    Service->>Outbox: EnqueueOnce (once-per-lesson record + outbox row, one transaction)
+    Service->>Repo: SaveAttendance(records, plan)
+    Note over Repo: one transaction
+    Repo->>Repo: Upsert statuses
+    Repo->>Service: plan(changes, absence counts)
+    Service-->>Repo: Messages (AbsenceNotificationPlanner:<br/>new absences, ≥ 3 absent → instructor alert)
+    Repo->>Repo: Once-per-lesson record + outbox row per message, commit
+    Repo-->>Service: Changes + outbox IDs
     Service->>Outbox: ClaimDue (this lesson's messages)
     Service->>Sender: Send SMS texts and instructor alert
     Service->>Outbox: MarkSent, or MarkAttemptFailed (retry later)

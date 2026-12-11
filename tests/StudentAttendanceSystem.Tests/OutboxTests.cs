@@ -352,6 +352,36 @@ public class OutboxTests : IDisposable
         Assert.Empty(All());
     }
 
+    // Regression (audit O5): the attendance and its notifications were two transactions. If the
+    // second one failed (or the program stopped in between), the absences were saved but their
+    // SMS and alert were never created, and saving again did not create them either.
+    [Fact]
+    public void If_the_notifications_can_not_be_queued_the_attendance_is_not_saved_either()
+    {
+        int courseId = TestData.AddCourse("OBX", "Atomic Course");
+        var students = Enumerable.Range(1, 3).Select(i => TestData.AddStudent($"OBX-{i}", $"Atomic Learner {i}", "000-TEST-0100")).ToArray();
+        TestData.Enroll(courseId, students);
+        var course = new CourseRepository().GetAll().Single(c => c.CourseID == courseId);
+        var sheet = Attendance().LoadSheet(course, new DateTime(2026, 4, 6));
+        foreach (var entry in sheet.Entries) entry.Status = AttendanceStatus.Absent;
+        _db.Execute("CREATE TRIGGER TR_Test_OutboxUnavailable BEFORE INSERT ON Outbox BEGIN SELECT RAISE(ABORT, 'OUTBOX_UNAVAILABLE'); END;");
+
+        Assert.Throws<SqliteException>(() => Attendance().Save(sheet));
+
+        Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM Attendance;"));
+        Assert.Equal(0, _db.Scalar("SELECT COUNT(*) FROM Notifications;"));
+        Assert.Empty(All());
+        Assert.Empty(_sender.Delivered);
+
+        // Once the outbox works again, saving the same sheet creates everything.
+        _db.Execute("DROP TRIGGER TR_Test_OutboxUnavailable;");
+        var result = Attendance().Save(sheet);
+        Assert.Equal(3, result.SavedRecords);
+        Assert.NotNull(result.InstructorAlert);
+        Assert.Equal(3, result.Notices.Count);
+        Assert.Equal(4, All().Count);
+    }
+
     [Fact]
     public void A_failure_while_sending_after_the_save_keeps_the_save_and_the_messages()
     {

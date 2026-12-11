@@ -12,16 +12,37 @@ namespace StudentAttendanceSystem.Repositories
         /// Saves (inserts or updates) the records in one transaction and reports, for each record,
         /// the status stored before and after the save.
         /// </summary>
-        public List<AttendanceChange> SaveAttendance(List<AttendanceRecord> records)
+        public List<AttendanceChange> SaveAttendance(List<AttendanceRecord> records) =>
+            SaveAttendance(records, _ => [], DateTime.UtcNow).Changes;
+
+        /// <summary>
+        /// Saves the records, asks <paramref name="plan"/> which notifications the changes call for and
+        /// queues them, all in one transaction: if anything fails, nothing is stored.
+        /// </summary>
+        public AttendanceSaveOutcome SaveAttendance(List<AttendanceRecord> records,
+            Func<AttendanceSaveChanges, IReadOnlyList<NewOutboxMessage>> plan, DateTime nowUtc)
         {
-            var changes = new List<AttendanceChange>();
-            if (records.Count == 0) return changes;
+            ArgumentNullException.ThrowIfNull(records);
+            ArgumentNullException.ThrowIfNull(plan);
+            if (records.Count == 0) return new([], []);
 
             using var conn = Database.GetConnection();
             conn.Open();
-
             using var tx = conn.BeginTransaction();
 
+            var changes = Upsert(conn, tx, records);
+            var messages = plan(new AttendanceSaveChanges(changes, courseId => AbsenceCounts(conn, tx, courseId)));
+            var outboxIds = new List<long?>(messages.Count);
+            foreach (var message in messages)
+                outboxIds.Add(NotificationOutboxRepository.EnqueueOnce(conn, tx, message, nowUtc));
+
+            tx.Commit();
+            return new(changes, outboxIds);
+        }
+
+        private static List<AttendanceChange> Upsert(SqliteConnection conn, SqliteTransaction tx, List<AttendanceRecord> records)
+        {
+            var changes = new List<AttendanceChange>();
             foreach (var r in records)
             {
                 string date = DbDate.ToDb(r.AttendanceDate);
@@ -58,8 +79,6 @@ namespace StudentAttendanceSystem.Repositories
 
                 changes.Add(new AttendanceChange(r.StudentID, r.CourseID, previous, r.Status));
             }
-
-            tx.Commit();
             return changes;
         }
 
@@ -140,14 +159,17 @@ WHERE A.CourseID = @cid";
         /// <summary>Total absences per student in a course (one query for all students).</summary>
         public Dictionary<int, int> GetAbsenceCountsByCourse(int courseId)
         {
-            var result = new Dictionary<int, int>();
-
             using var conn = Database.GetConnection();
             conn.Open();
+            return AbsenceCounts(conn, null, courseId);
+        }
 
+        private static Dictionary<int, int> AbsenceCounts(SqliteConnection conn, SqliteTransaction? tx, int courseId)
+        {
+            var result = new Dictionary<int, int>();
             using var cmd = new SqliteCommand(
                 "SELECT StudentID, COUNT(*) FROM Attendance WHERE CourseID = @cid AND Status = @absent GROUP BY StudentID;",
-                conn);
+                conn, tx);
             cmd.Parameters.AddWithValue("@cid", courseId);
             cmd.Parameters.AddWithValue("@absent", AttendanceStatus.Absent);
 

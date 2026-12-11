@@ -63,7 +63,18 @@ namespace StudentAttendanceSystem.Repositories
             using var conn = Database.GetConnection();
             conn.Open();
             using var tx = conn.BeginTransaction();
+            long? id = EnqueueOnce(conn, tx, m, nowUtc);
+            if (id != null) tx.Commit();
+            return id;
+        }
 
+        /// <summary>
+        /// The same inside a transaction the caller owns and commits (the attendance save, so a
+        /// lesson's records and its notifications are stored together or not at all).
+        /// </summary>
+        internal static long? EnqueueOnce(SqliteConnection conn, SqliteTransaction tx, NewOutboxMessage m, DateTime nowUtc)
+        {
+            ArgumentNullException.ThrowIfNull(m);
             using (var log = new SqliteCommand(@"
 INSERT OR IGNORE INTO Notifications (Kind, CourseID, AttendanceDate, StudentID, SentAt)
 VALUES (@kind, @cid, @date, @sid, @at);", conn, tx))
@@ -74,7 +85,7 @@ VALUES (@kind, @cid, @date, @sid, @at);", conn, tx))
                 log.Parameters.AddWithValue("@sid", (object?)m.StudentID ?? DBNull.Value);
                 log.Parameters.AddWithValue("@at", DateTime.Now.ToString(TimeFormat, CultureInfo.InvariantCulture));
                 if (log.ExecuteNonQuery() == 0)
-                    return null;            // already created for this lesson: nothing to commit
+                    return null;            // already created for this lesson: nothing was written
             }
 
             using (var add = new SqliteCommand(@"
@@ -95,9 +106,7 @@ VALUES (@kind, @cid, @course, @date, @sid, @to, @name, @address, @body, @count, 
                 add.Parameters.AddWithValue("@now", Time(nowUtc));
                 add.ExecuteNonQuery();
             }
-            long id = conn.LastInsertRowId(tx);
-            tx.Commit();
-            return id;
+            return conn.LastInsertRowId(tx);
         }
 
         public IReadOnlyList<OutboxMessage> ClaimDue(DateTime nowUtc, TimeSpan lease, int max, IReadOnlyCollection<long>? onlyIds = null)
