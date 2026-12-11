@@ -10,7 +10,7 @@ are enforced by automated tests (`tests/StudentAttendanceSystem.Tests/Architectu
 flowchart TB
     subgraph UI["Forms (presentation)"]
         MainForm["MainForm<br/>navigation, theme switch"]
-        Pages["Pages<br/>Dashboard · Students · Courses<br/>Enrollments · Take Attendance · History"]
+        Pages["Pages<br/>Dashboard · Students · Courses · Enrollments<br/>Take Attendance · History · Reports<br/>Users · Notifications · Audit Log · Backup"]
         Controls["Themed controls<br/>AppGrid · WeeklyChart · StatCard · dialogs"]
         Sender["SimulatedNotificationSender<br/>(no real SMS)"]
     end
@@ -21,12 +21,15 @@ flowchart TB
         EnrollmentService
         AttendanceService
         DashboardService
+        ReportService
+        Account["AuthService · UserService<br/>Authorizer · AuditTrail"]
+        Admin["AuditLogService · BackupService<br/>NotificationService · DatabaseSecurityService"]
         PreferencesService
         Policy["AbsencePolicy<br/>AbsenceNotificationPlanner<br/>InputValidator"]
     end
 
     subgraph Repos["Repositories (data access)"]
-        Interfaces["IStudentRepository · ICourseRepository<br/>IEnrollmentRepository · IAttendanceRepository<br/>INotificationOutboxRepository · IDashboardRepository<br/>IPreferencesRepository"]
+        Interfaces["IStudentRepository · ICourseRepository<br/>IEnrollmentRepository · IAttendanceRepository<br/>INotificationOutboxRepository · IDashboardRepository<br/>IUserRepository · IAuditLogRepository · IReportRepository<br/>IBackupRepository · IDatabaseKeyRepository · IPreferencesRepository"]
         Impl["SQLite implementations<br/>JsonPreferencesRepository"]
     end
 
@@ -190,7 +193,8 @@ The database file is encrypted independently of the schema version (see [SECURIT
 
 ## User interface
 
-- One main window with a left navigation menu and six pages; `Ctrl+1` … `Ctrl+6` switch pages.
+- A sign-in window, then one main window with a left navigation menu: eleven pages for
+  administrators, six for instructors; `Ctrl+1` … `Ctrl+9` and `Ctrl+0` switch to the first ten.
 - Light and dark theme (`Theme`), remembered in `preferences.json` next to the database;
   the first start follows the Windows app theme. Dark title bar, scroll bars and tooltips.
 - Per-monitor DPI awareness (PerMonitorV2); sizes are derived from the font, layouts use

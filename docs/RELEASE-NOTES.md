@@ -1,6 +1,8 @@
 # Student Attendance Management System 1.0.0
 
-First public release of the modernized application.
+First public release. The application started as a university capstone project and was
+rebuilt into a layered, tested Windows application with accounts, an encrypted database,
+reports and an English, Turkish and Dutch interface.
 
 ## Download and run
 
@@ -9,27 +11,49 @@ First public release of the modernized application.
 2. Extract `StudentAttendanceSystem-1.0.0-win-x64.zip` to a folder you can write to,
    for example `Documents\StudentAttendanceSystem`.
 3. Start `StudentAttendanceSystem.exe`.
+4. Create the first administrator account. Keep the **recovery code** it shows: it resets the
+   password if it is forgotten.
+5. After signing in, the **database recovery key** is shown. Store it away from the computer:
+   it is the only way to open the database on another computer or after Windows is reinstalled.
 
 On the first start the application creates `Data\attendance.db` next to the program with
-**fictional demo data** (10 students, 4 courses). The theme choice is saved in
-`Data\preferences.json`. To start over, close the program and delete the `Data` folder.
+**fictional demo data** (10 students, 4 courses). The theme and language are saved in
+`Data\preferences.json`, backups in `Data\Backups`. To start over, close the program and
+delete the `Data` folder.
 
 The build is not code-signed, so Windows SmartScreen may show a warning: choose
 *More info → Run anyway* if you trust the source.
 
 ## Highlights
 
-- Dashboard with figures computed from the database and weekly attendance / absence charts
-- Students, courses, enrollments, taking attendance and attendance history with search and filters
-- Absence rule: 3 absences allowed per course; students at risk and failed students are highlighted
-- One summary window for all notifications of a lesson
+- **Attendance:** students, courses, enrollments, taking attendance (mouse or `P` / `A` / `E`
+  keys) and attendance history with search and filters
+- **Absence rule:** 3 absences allowed per course; students at risk and failed students are
+  highlighted; excused absences do not count
+- **Notifications:** an SMS to the student after each new absence and an alert to the instructor
+  when 3 or more students miss a lesson, sent through an outbox with automatic retries
+  *(simulated, see below)*
+- **Dashboard** with figures from the database and weekly attendance and absence charts
+- **Reports:** student and course summaries and attendance records for any period, exported to
+  Excel, PDF or CSV
+- **Accounts and roles:** administrators and instructors; instructors see only their own
+  courses; passwords hashed with PBKDF2, accounts locked after five wrong attempts
+- **Encrypted database** with a recovery key, **backup and restore** with a daily automatic backup
+- **Audit log** of sign-ins, changes and exports, hash-chained so changes to it are detected
+- **English, Turkish and Dutch**: chosen on the sign-in window or from the menu, without signing out
 - Light and dark theme, high-DPI aware layout, keyboard shortcuts
-- Existing databases are upgraded automatically, with a backup first
+- Databases of the original application are upgraded automatically, with a backup first
 
 ## Important
 
-**SMS sending is simulated.** No SMS or other message leaves the computer; the texts are
-shown in the application and recorded in the notification log only.
+- **SMS sending is simulated.** No SMS or other message leaves the computer; the texts are
+  shown in the application and kept in its outbox only.
+- **Protect the recovery key and the backups.** Anyone with the recovery key and a copy of the
+  database or a backup can read it.
+- The database is local to this computer; there is no network or multi-user access.
+
+The full list of limitations is in the *Known limitations* section of `README.md`, and the
+security model in `docs/SECURITY.md` of the source repository.
 
 ## Checksums
 

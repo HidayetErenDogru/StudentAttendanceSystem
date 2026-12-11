@@ -13,8 +13,8 @@
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4">
   <img alt="WinForms" src="https://img.shields.io/badge/UI-WinForms-0078D4">
   <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-003B57">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-311%20passing-2EA44F">
-  <img alt="Line coverage" src="https://img.shields.io/badge/line%20coverage-80%25-2EA44F">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-658%20passing-2EA44F">
+  <img alt="Line coverage" src="https://img.shields.io/badge/line%20coverage-88%25-2EA44F">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
 </p>
 
@@ -55,8 +55,10 @@ tested application while keeping its original purpose, business rules and databa
 - a layered architecture (Forms → Services → Repositories → Data) with dependency injection
   through constructors, enforced by architecture tests;
 - a versioned database schema with automatic, backed-up upgrades of existing databases;
-- 311 automated tests running against temporary databases, including UI tests of the real window;
-- a modern single-window interface with a dashboard, light and dark themes and high-DPI support;
+- user accounts with roles, an encrypted database, backups and a tamper-evident audit log;
+- 658 automated tests running against temporary databases, including UI tests of the real window;
+- a modern single-window interface in English, Turkish and Dutch, with a dashboard, light and
+  dark themes and high-DPI support;
 - continuous integration with GitHub Actions and a packaged Windows release.
 
 ## Features
@@ -109,6 +111,24 @@ tested application while keeping its original purpose, business rules and databa
   dates, filters), a **PDF** document (landscape A4, header on every page) or a **CSV** file
 - Exports are audited; CSV text that spreadsheets would run as a formula is neutralised
 
+**Accounts and roles**
+- No built-in password: the first administrator is created on the first start
+- *Administrators* manage everything; *instructors* see and take attendance only for the courses
+  assigned to them. Permissions are checked in the service layer, not only by hiding menu items
+- Passwords are stored as salted PBKDF2 hashes; five wrong attempts lock an account for
+  15 minutes; new users get a temporary password that must be changed at the first sign-in;
+  a one-time recovery code resets a forgotten password; users change their own password from
+  the menu
+
+**Audit log** *(administrators)*
+- Sign-ins, changes, exports, backups and refused actions are recorded with user, time and outcome
+- The entries are hash-chained, so a changed or deleted entry is detected (*Verify integrity*)
+- Filter by date, user, action and outcome
+
+**Encrypted database**
+- The database file is encrypted; its key is protected by Windows for this computer
+- Administrators keep a recovery key that opens the database on another computer
+
 **Backup and restore** *(administrators)*
 - *Back up now* or to a chosen file; an automatic backup once a day at start-up (newest 10 kept)
 - Every backup is encrypted and checked after writing; the list shows what each one holds
@@ -129,25 +149,61 @@ tested application while keeping its original purpose, business rules and databa
 | Light theme | Dark theme |
 |---|---|
 | ![Dashboard, light](docs/screenshots/light-1-dashboard.png) | ![Dashboard, dark](docs/screenshots/dark-1-dashboard.png) |
+| ![Take attendance, light](docs/screenshots/light-5-attendance.png) | ![Take attendance, dark](docs/screenshots/dark-5-attendance.png) |
+| ![Reports, light](docs/screenshots/light-11-reports.png) | ![Reports, dark](docs/screenshots/dark-11-reports.png) |
+| ![Notifications, light](docs/screenshots/light-10-notifications.png) | ![Notifications, dark](docs/screenshots/dark-10-notifications.png) |
+| ![Sign-in window, light](docs/screenshots/login-light.png) | ![Sign-in window, dark](docs/screenshots/login-dark.png) |
+
+<details>
+<summary>All pages</summary>
+
+| Light theme | Dark theme |
+|---|---|
 | ![Students, light](docs/screenshots/light-2-students.png) | ![Students, dark](docs/screenshots/dark-2-students.png) |
 | ![Courses, light](docs/screenshots/light-3-courses.png) | ![Courses, dark](docs/screenshots/dark-3-courses.png) |
 | ![Enrollments, light](docs/screenshots/light-4-enrollments.png) | ![Enrollments, dark](docs/screenshots/dark-4-enrollments.png) |
-| ![Take attendance, light](docs/screenshots/light-5-attendance.png) | ![Take attendance, dark](docs/screenshots/dark-5-attendance.png) |
 | ![Attendance history, light](docs/screenshots/light-6-history.png) | ![Attendance history, dark](docs/screenshots/dark-6-history.png) |
+| ![Users, light](docs/screenshots/light-7-users.png) | ![Users, dark](docs/screenshots/dark-7-users.png) |
+| ![Audit log, light](docs/screenshots/light-8-auditlog.png) | ![Audit log, dark](docs/screenshots/dark-8-auditlog.png) |
+| ![Backup, light](docs/screenshots/light-9-backup.png) | ![Backup, dark](docs/screenshots/dark-9-backup.png) |
+
+</details>
 
 <details>
-<summary>Dialogs, validation and small windows</summary>
+<summary>Turkish and Dutch</summary>
 
 | | |
 |---|---|
+| ![Dashboard in Turkish](docs/screenshots/tr-dashboard.png) | ![Take attendance in Turkish](docs/screenshots/tr-attendance.png) |
+| ![Reports in Dutch](docs/screenshots/nl-reports.png) | ![Sign-in window in Dutch](docs/screenshots/nl-login.png) |
+
+</details>
+
+<details>
+<summary>Instructor view, dialogs and exported PDF</summary>
+
+| | |
+|---|---|
+| ![Instructor dashboard: only their courses and a shorter menu](docs/screenshots/instructor-dashboard.png) | ![Instructor taking attendance](docs/screenshots/instructor-attendance.png) |
 | ![Notification summary after saving](docs/screenshots/light-summary.png) | ![Notification summary, dark](docs/screenshots/dark-summary.png) |
 | ![Delete confirmation](docs/screenshots/dark-confirm.png) | ![Inline validation](docs/screenshots/light-validation.png) |
-| ![Dashboard at the minimum window size](docs/screenshots/small-dashboard.png) | ![Students at the minimum window size](docs/screenshots/small-students.png) |
+| ![Database recovery key](docs/screenshots/light-recovery-key.png) | ![Student attendance summary exported as PDF](docs/screenshots/report-pdf.png) |
+
+</details>
+
+<details>
+<summary>Minimum window size</summary>
+
+| | |
+|---|---|
+| ![Dashboard at the minimum window size](docs/screenshots/small-dashboard.png) | ![Take attendance at the minimum window size](docs/screenshots/small-attendance.png) |
+| ![Students at the minimum window size](docs/screenshots/small-students.png) | ![Reports at the minimum window size](docs/screenshots/small-reports.png) |
 
 </details>
 
 All screenshots were taken from the real application at 150 % display scaling with a
-temporary database containing the fictional demo data.
+temporary database containing the fictional demo data. The recovery key shown belongs to that
+temporary database.
 
 ## Technology
 
@@ -202,6 +258,7 @@ erDiagram
     Students |o--o{ Notifications : "receives SMS"
     Courses  ||--o{ Outbox : "for lesson of"
     Students |o--o{ Outbox : "SMS to"
+    Users    |o--o{ Courses : "teaches"
 
     Students {
         INTEGER StudentID PK
@@ -216,6 +273,7 @@ erDiagram
         TEXT CourseCode
         TEXT CourseName
         TEXT InstructorName
+        INTEGER InstructorUserID FK
     }
     Enrollments {
         INTEGER CourseID PK, FK
@@ -249,6 +307,25 @@ erDiagram
         TEXT NextAttemptAt
         TEXT LastError
     }
+    Users {
+        INTEGER UserID PK
+        TEXT UserName UK
+        TEXT DisplayName
+        TEXT PasswordHash
+        TEXT Role
+        INTEGER IsActive
+        INTEGER MustChangePassword
+    }
+    AuditLog {
+        INTEGER AuditID PK
+        TEXT OccurredAt
+        TEXT UserName
+        TEXT Action
+        TEXT Outcome
+        TEXT Details
+        TEXT PreviousHash
+        TEXT Hash
+    }
 ```
 
 - One status per student, course and day: `UNIQUE(StudentID, CourseID, AttendanceDate)`.
@@ -256,6 +333,8 @@ erDiagram
 - `Notifications` makes each notification unique per lesson; `Outbox` holds its text, phone
   number and delivery state (`Pending`, `Sending`, `Sent`, `Failed`, `Cancelled`). Sent and
   cancelled messages are deleted after 180 days.
+- `Users` holds accounts (PBKDF2 password hashes, never passwords); a trigger keeps at least one
+  active administrator. `AuditLog` is append-only: each entry stores the hash of the one before it.
 - The schema version is kept in `PRAGMA user_version`. Older databases are upgraded
   automatically at start-up, **after a backup copy** (`attendance.db.v{n}-{timestamp}.bak`)
   is written next to the database.
@@ -271,7 +350,9 @@ erDiagram
 1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
 2. Download `StudentAttendanceSystem-<version>-win-x64.zip` from the *Releases* page and
    extract it to a folder you can write to.
-3. Start `StudentAttendanceSystem.exe`.
+. On the first start, create the first administrator account and keep the one-time recovery
+   code it shows. After signing in, the database recovery key is shown: store it away from the
+   computer (see *Using the application*).
 
 The build is not code-signed, so Windows SmartScreen may ask for confirmation.
 
@@ -330,20 +411,23 @@ dotnet test StudentAttendanceSystem.sln --collect "Code Coverage;Format=cobertur
 
 | | Result |
 |---|---|
-| Tests | **311 passed**, 0 failed, 0 skipped |
+| Tests | **658 passed**, 0 failed, 0 skipped |
 | Build | 0 errors, 0 warnings (`-warnaserror` in CI) |
-| Line coverage | **80.1 %** (Debug) · 81.5 % (Release, as reported by CI) |
-| Branch coverage | **62.4 %** (Debug) · 62.5 % (Release) |
+| Line coverage | **88.2 %** of the application (Debug build) |
+| Branch coverage | **75.5 %** (Debug build) |
 
 Line / branch coverage per layer (Debug build):
 
 | Layer | Lines | Branches |
 |---|---|---|
-| Models | 100 % | 100 % |
-| Repositories | 100 % | 85.8 % |
-| Data | 97.6 % | 89.1 % |
-| Services | 97.4 % | 89.9 % |
-| Forms (UI) | 73.7 % | 55.4 % |
+| Models | 100 % | 85.7 % |
+| Repositories | 99.1 % | 93.0 % |
+| Services | 97.6 % | 87.1 % |
+| Data | 97.1 % | 86.2 % |
+| Localization | 97.1 % | 86.0 % |
+| Reports | 96.5 % | 95.6 % |
+| Forms (UI) | 81.4 % | 65.5 % |
+| `Program.cs` (start-up, error windows) | 28.6 % | – |
 
 What the tests cover:
 
@@ -351,11 +435,15 @@ What the tests cover:
 |---|---|
 | Architecture rules (layer dependencies, no SQL in forms) | `ArchitectureTests` |
 | Repositories and SQL constraints | `StudentRepositoryTests`, `CourseRepositoryTests`, `AttendanceRepositoryTests`, `AttendanceUpsertTests`, `EnrollmentTests`, `HistoryTests`, `ForeignKeyAndDeleteTests` |
-| Schema, migrations, backups, legacy databases | `DatabaseTests`, `DatabaseIntegrityTests`, `SchemaMigratorTests`, `OrphanCleanupMigrationTests`, `CompatibilityTests`, `DbDateTests` |
-| Reports | `ReportTests` |
-| Business rules and notifications | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `OutboxTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
+| Schema, migrations, legacy databases | `DatabaseTests`, `DatabaseIntegrityTests`, `SchemaMigratorTests`, `OrphanCleanupMigrationTests`, `CompatibilityTests`, `DbDateTests` |
+| Accounts, roles and permissions | `AuthServiceTests`, `PasswordHasherTests`, `UserServiceTests`, `AuthorizationTests`, `AccountFormTests`, `RoleUiTests`, `SecurityTests` |
+| Audit log | `AuditLogTests`, `AuditLogPageTests` |
+| Encryption, recovery key, backup and restore | `DatabaseEncryptionTests`, `DatabaseSecurityTests`, `BackupTests` |
+| Business rules, notifications and the outbox | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `OutboxTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
+| Reports (Excel, PDF, CSV) | `ReportTests` |
+| Languages (catalogs, formats, every page in Turkish and Dutch, switching) | `LocalizationTests` |
 | Regressions of fixed defects | `RegressionTests` |
-| User interface (real window, layout at minimum size, themes, texts) | `FormSmokeTests` |
+| User interface (real window, layout at minimum size, themes, texts, tables) | `FormSmokeTests` |
 
 ## Continuous integration and releases
 
@@ -425,3 +513,7 @@ docs/                     architecture, release notes, screenshots, logo
 ## License
 
 No license has been chosen yet. Until a license file is added, all rights are reserved.
+
+The third-party libraries the application uses keep their own licenses (MIT and Apache-2.0);
+their notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which is also part
+of the release package.
