@@ -36,6 +36,15 @@ namespace StudentAttendanceSystem
             L.Use(new PreferencesService(preferences).GetLanguage(L.SystemLanguage()));
             Theme.Set(new PreferencesService(preferences).GetTheme(Theme.SystemTheme()));
 
+            // One copy per database: a second one would work on the same file (and could restore over it).
+            using var claim = ClaimDataFolder(Data.Database.GetDataFolder());
+            if (claim == null)
+            {
+                MessageBox.Show(L.T("The application is already open from this folder, possibly by another Windows user. Switch to the open window, or close it first."),
+                    L.T(MainForm.AppTitle), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             if (!OpenDatabase(out var report, out bool unlockedWithRecoveryKey))
                 return;
 
@@ -107,6 +116,28 @@ namespace StudentAttendanceSystem
                   + L.T("Move the application folder to a folder you can write to, for example in Documents, and start it again. Folders such as Program Files can not be changed without administrator rights.")
                   + "\n\n" + L.F("Details: {0}", ex.Message)
                 : null;
+
+        /// <summary>
+        /// Claims the data folder for this process: a named mutex that lives as long as the returned
+        /// object. Null when another process (of any Windows user) already holds it. Copies started from
+        /// different folders use different databases and do not get in each other's way.
+        /// </summary>
+        internal static Mutex? ClaimDataFolder(string dataFolder)
+        {
+            string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataFolder)).ToUpperInvariant();
+            string id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder)))[..32];
+            try
+            {
+                var mutex = new Mutex(initiallyOwned: false, @"Global\StudentAttendanceSystem-" + id, out bool createdNew);
+                if (createdNew) return mutex;
+                mutex.Dispose();
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;    // created by another Windows user who is running it
+            }
+        }
 
         /// <summary>User preferences are kept next to the database file.</summary>
         internal static string PreferencesPath() =>

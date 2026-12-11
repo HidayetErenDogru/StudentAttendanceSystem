@@ -406,6 +406,7 @@
   "The account of {0} ({1}) will be permanently deleted.": "Het account van {0} ({1}) wordt definitief verwijderd.",
   "The application can not save its data in {0}.": "De toepassing kan haar gegevens niet opslaan in {0}.",
   "The application has already been set up. Please sign in.": "De toepassing is al ingesteld. Meld u aan.",
+  "The application is already open from this folder, possibly by another Windows user. Switch to the open window, or close it first.": "De toepassing is al geopend vanuit deze map, mogelijk door een andere Windows-gebruiker. Ga naar het geopende venster of sluit het eerst.",
   "The audit entries could not be read from the database.": "De audititems konden niet uit de database worden gelezen.",
   "The audit log was changed outside the application: at entry #{0}, {1}.": "Het auditlogboek is buiten de toepassing gewijzigd: bij item #{0}, {1}.",
   "The backup could not be restored. The database is unchanged; if it is not, restore the \"Before restore\" backup.": "De back-up kon niet worden teruggezet. De database is ongewijzigd; als dat niet zo is, zet dan de back-up \"Vóór herstel\" terug.",

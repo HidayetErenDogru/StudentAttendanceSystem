@@ -406,6 +406,7 @@
   "The account of {0} ({1}) will be permanently deleted.": "{0} ({1}) hesabı kalıcı olarak silinecek.",
   "The application can not save its data in {0}.": "Uygulama verilerini {0} klasörüne kaydedemiyor.",
   "The application has already been set up. Please sign in.": "Uygulama zaten kurulmuş. Lütfen giriş yapın.",
+  "The application is already open from this folder, possibly by another Windows user. Switch to the open window, or close it first.": "Uygulama bu klasörden zaten açık (başka bir Windows kullanıcısı tarafından da açılmış olabilir). Açık pencereye geçin veya önce onu kapatın.",
   "The audit entries could not be read from the database.": "Denetim girdileri veritabanından okunamadı.",
   "The audit log was changed outside the application: at entry #{0}, {1}.": "Denetim kaydı uygulama dışında değiştirilmiş: #{0} numaralı girdide {1}.",
   "The backup could not be restored. The database is unchanged; if it is not, restore the \"Before restore\" backup.": "Yedek geri yüklenemedi. Veritabanı değişmedi; değiştiyse \"Geri yükleme öncesi\" yedeğini geri yükleyin.",

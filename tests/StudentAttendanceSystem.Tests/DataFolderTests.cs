@@ -87,6 +87,29 @@ public class DataFolderTests : IDisposable
         Assert.Null(Database.CheckDataFolder(folder));
     }
 
+    /// <summary>
+    /// Regression (audit D6): nothing stopped a second copy from opening the same database, although
+    /// SECURITY.md says it is not supported (a restore in one copy replaces the file under the other).
+    /// </summary>
+    [Fact]
+    public void Only_one_copy_of_the_application_can_use_a_data_folder_at_a_time()
+    {
+        string folder = Path.Combine(_root, "App", "Data");
+        using (var first = Program.ClaimDataFolder(folder))
+        {
+            Assert.NotNull(first);
+            Assert.Null(Program.ClaimDataFolder(folder));
+            Assert.Null(Program.ClaimDataFolder(folder.ToUpperInvariant() + Path.DirectorySeparatorChar));    // the same folder, written differently
+            Assert.Null(Program.ClaimDataFolder(Path.Combine(_root, "App", ".", "Data")));
+
+            using var elsewhere = Program.ClaimDataFolder(Path.Combine(_root, "Other", "Data"));     // another database
+            Assert.NotNull(elsewhere);
+        }
+
+        using var afterClosing = Program.ClaimDataFolder(folder);
+        Assert.NotNull(afterClosing);
+    }
+
     [Fact]
     public void The_folder_checked_at_start_up_is_the_folder_of_the_database()
     {

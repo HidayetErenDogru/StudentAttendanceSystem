@@ -131,8 +131,9 @@ Limits:
    against a disk failure, theft or ransomware: copy backups to another drive regularly.
 3. **Backups are only as safe as the key.** Anyone with a backup and the recovery key can read
    it; on this computer, any program can (see [Database encryption](#database-encryption)).
-4. **One application at a time.** Restoring while a second copy of the program has the same
-   database open is not supported.
+4. **One copy per database.** A second copy started from the same folder, by any Windows user,
+   says that the application is already open and closes, so a restore can not replace the
+   database under another copy. Copies in different folders use different databases.
 
 ## Audit log
 
