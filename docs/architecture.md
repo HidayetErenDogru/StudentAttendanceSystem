@@ -267,3 +267,14 @@ The interface is available in English, Turkish and Dutch (`Localization/L.cs`).
   index on course and date and then read each one from the table for its status. Migration 9
   replaced that index with one that also holds the status and the student, and the student
   summary report now counts in one pass instead of four queries per student and course.
+
+## Known design limits
+
+- **Static database state.** `Database` keeps the path of the database, its key and the key
+  protector in static fields, and `L` keeps the language. One process works with one database in
+  one language, which is what this application does, and the state changes only at start-up,
+  when the database is opened with the recovery key, and in tests. The cost is that tests can
+  not run in parallel (parallelization is off for the test assembly), and that serving several
+  databases from one process, as a server for several schools would, needs this state passed in
+  as an object. That touches every repository and every test, for no gain in a single-user
+  desktop program, so it was left as it is.

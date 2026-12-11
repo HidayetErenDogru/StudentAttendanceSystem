@@ -4,7 +4,8 @@ using StudentAttendanceSystem.Models;
 using StudentAttendanceSystem.Repositories;
 using Xunit;
 
-// Database is a static class with a single global path, so tests must not run in parallel.
+// Database is a static class with a single global path, so tests must not run in parallel
+// (docs/architecture.md, "Known design limits"; checked by ArchitectureTests).
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace StudentAttendanceSystem.Tests;

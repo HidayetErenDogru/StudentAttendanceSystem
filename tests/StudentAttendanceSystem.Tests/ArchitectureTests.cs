@@ -137,4 +137,17 @@ public class ArchitectureTests
     [InlineData(typeof(ThemedDialogs), typeof(IUserDialogs))]
     public void Implementations_fulfil_their_interfaces(Type implementation, Type contract) =>
         Assert.True(contract.IsAssignableFrom(implementation));
+    /// <summary>
+    /// Audit D17: <see cref="Database"/> keeps the path and key of the database in static fields (see
+    /// docs/architecture.md, "Known design limits"), so two tests running at once would use each
+    /// other's database. Until that state is passed in as an object, tests must run one at a time.
+    /// </summary>
+    [Fact]
+    public void Tests_run_one_at_a_time_while_the_database_is_static_state()
+    {
+        Assert.True(typeof(Database).IsAbstract && typeof(Database).IsSealed, "Database is a static class");
+        var behavior = typeof(ArchitectureTests).Assembly.GetCustomAttributes(typeof(CollectionBehaviorAttribute), false)
+            .Cast<CollectionBehaviorAttribute>().Single();
+        Assert.True(behavior.DisableTestParallelization);
+    }
 }
