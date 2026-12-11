@@ -30,9 +30,10 @@ namespace StudentAttendanceSystem.Forms
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
             Text = AppTitle;
+            Icon = Logo.LoadIcon() ?? Icon;
             Font = Theme.Body;
             Size = new Size(1320, 840);
-            MinimumSize = new Size(1040, 660);
+            MinimumSize = new Size(1000, 640);
             StartPosition = FormStartPosition.CenterScreen;
             KeyPreview = true;
 
@@ -63,7 +64,7 @@ namespace StudentAttendanceSystem.Forms
 
         private Control BuildSidebar()
         {
-            var sidebar = new SidebarPanel { Dock = DockStyle.Left, Width = 248, Padding = new Padding(0, 20, 0, 16) };
+            var sidebar = new SidebarPanel { Dock = DockStyle.Left, Width = 228, Padding = new Padding(0, 20, 0, 16) };
 
             var items = new (PageKey Key, string Text, string Glyph)[]
             {
@@ -88,9 +89,9 @@ namespace StudentAttendanceSystem.Forms
             var section = new TextLabel("MENU", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(24, 6, 0, 0), Font = Theme.SmallBold };
 
             var brand = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(24, 4, 16, 12) };
-            var brandTitle = new TextLabel("Attendance", TextStyle.Heading) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(36, 0, 0, 0) };
-            var brandSub = new TextLabel("Management System", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 22, Padding = new Padding(36, 0, 0, 0) };
-            var logo = new TextLabel(Glyphs.Courses, TextStyle.Heading) { Font = Theme.IconsLarge ?? Theme.Heading, Colour = p => p.Primary, Location = new Point(22, 10), AutoSize = true };
+            var brandTitle = new TextLabel("Attendance", TextStyle.Heading) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(40, 0, 0, 0) };
+            var brandSub = new TextLabel("Management System", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 22, Padding = new Padding(40, 0, 0, 0) };
+            var logo = new LogoBox { Location = new Point(22, 10), Size = new Size(30, 30) };
             brand.Controls.Add(brandSub);
             brand.Controls.Add(brandTitle);
             brand.Controls.Add(logo);
@@ -114,6 +115,14 @@ namespace StudentAttendanceSystem.Forms
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            // Never open larger than the screen (for example a laptop at 150% scaling).
+            var area = Screen.FromControl(this).WorkingArea;
+            if (StartPosition == FormStartPosition.CenterScreen && (Width > area.Width || Height > area.Height))
+            {
+                Size = new Size(Math.Max(MinimumSize.Width, Math.Min(Width, area.Width * 95 / 100)),
+                                Math.Max(MinimumSize.Height, Math.Min(Height, area.Height * 95 / 100)));
+                CenterToScreen();
+            }
             if (CurrentPage == null) Navigate(PageKey.Dashboard);
         }
 

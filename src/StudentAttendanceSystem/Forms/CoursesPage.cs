@@ -49,9 +49,9 @@ namespace StudentAttendanceSystem.Forms
 
         protected override void AddColumns(AppGrid grid)
         {
-            grid.AddText("Code", "Code", nameof(Course.CourseCode), 16, 80);
-            grid.AddText("CourseName", "Course name", nameof(Course.CourseName), 46, 160);
-            grid.AddText("Instructor", "Instructor", nameof(Course.InstructorName), 38, 120);
+            grid.AddText("Code", "Code", nameof(Course.CourseCode), fit: true);
+            grid.AddText("CourseName", "Course name", nameof(Course.CourseName), 55, 140);
+            grid.AddText("Instructor", "Instructor", nameof(Course.InstructorName), 45, 110);
         }
 
         protected override Course Build(int id, IReadOnlyList<string> v) => new()

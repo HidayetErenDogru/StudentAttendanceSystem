@@ -58,12 +58,11 @@ namespace StudentAttendanceSystem.Forms
                 Name = "Enrolled",
                 HeaderText = "Enrolled",
                 DataPropertyName = nameof(EnrollmentRow.Enrolled),
-                FillWeight = 12,
-                MinimumWidth = 80,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
             Grid.Columns.Add(check);
-            Grid.AddText("Number", "Number", nameof(EnrollmentRow.StudentNumber), 20, 90).ReadOnly = true;
+            Grid.AddText("Number", "Number", nameof(EnrollmentRow.StudentNumber), fit: true).ReadOnly = true;
             Grid.AddText("FullName", "Full name", nameof(EnrollmentRow.FullName), 38, 140).ReadOnly = true;
             Grid.AddText("Department", "Department", nameof(EnrollmentRow.Department), 30, 110).ReadOnly = true;
             Grid.MultiSelect = true;

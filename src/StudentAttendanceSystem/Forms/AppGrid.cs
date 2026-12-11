@@ -42,12 +42,47 @@ namespace StudentAttendanceSystem.Forms
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public string? StatusColumn { get; set; }
 
+        /// <summary>
+        /// When set, the table is exactly as tall as its rows (at least two, so the empty message
+        /// fits) and up to this many rows; used on the scrolling dashboard.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public int? FitRows { get; set; }
+
+        private void UpdateFitHeight()
+        {
+            if (FitRows is not int max) return;
+            int rows = Math.Clamp(Rows.Count, 2, Math.Max(2, max));
+            int height = ColumnHeadersHeight + RowTemplate.Height * rows + 2;
+            if (HorizontalScrollBar.Visible) height += SystemInformation.HorizontalScrollBarHeight;
+            if (Height != height) Height = height;
+        }
+
+        /// <summary>A table without its own scroll bar passes the mouse wheel on, so the page scrolls.</summary>
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            if (!VerticalScrollBar.Visible)
+            {
+                for (var parent = Parent; parent != null; parent = parent.Parent)
+                    if (parent is ScrollPanel scroll)
+                    {
+                        scroll.ScrollBy(e.Delta);
+                        return;
+                    }
+            }
+            base.OnMouseWheel(e);
+        }
+
         /// <summary>Name of a column holding a rate (0..1, or null) drawn as a progress bar.</summary>
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public string? RateColumn { get; set; }
 
+        /// <summary>
+        /// Adds a text column. Fill columns share the free width (never narrower than their header);
+        /// other columns are exactly as wide as their longest value or header, so nothing is cut off.
+        /// </summary>
         public DataGridViewTextBoxColumn AddText(string name, string header, string property, float fill = 100, int minWidth = 60,
-            DataGridViewContentAlignment align = DataGridViewContentAlignment.MiddleLeft)
+            DataGridViewContentAlignment align = DataGridViewContentAlignment.MiddleLeft, bool fit = false)
         {
             var column = new DataGridViewTextBoxColumn
             {
@@ -55,8 +90,9 @@ namespace StudentAttendanceSystem.Forms
                 HeaderText = header,
                 DataPropertyName = property,
                 FillWeight = fill,
-                MinimumWidth = minWidth,
-                SortMode = DataGridViewColumnSortMode.NotSortable
+                Tag = minWidth,
+                SortMode = DataGridViewColumnSortMode.NotSortable,
+                AutoSizeMode = fit ? DataGridViewAutoSizeColumnMode.AllCells : DataGridViewAutoSizeColumnMode.Fill
             };
             column.DefaultCellStyle.Alignment = align;
             column.HeaderCell.Style.Alignment = align;
@@ -110,6 +146,26 @@ namespace StudentAttendanceSystem.Forms
             RowTemplate.Height = row;
             ColumnHeadersHeight = Math.Max(LogicalToDeviceUnits(36), Font.Height * 2 + 2);
             foreach (DataGridViewRow r in Rows) r.Height = row;
+            UpdateMinimumWidths();
+            UpdateFitHeight();
+        }
+
+        protected override void OnColumnAdded(DataGridViewColumnEventArgs e)
+        {
+            base.OnColumnAdded(e);
+            UpdateMinimumWidths();
+        }
+
+        /// <summary>A column is never narrower than its header text (in device pixels for the current DPI).</summary>
+        private void UpdateMinimumWidths()
+        {
+            var headerFont = ColumnHeadersDefaultCellStyle.Font ?? Theme.SmallBold;
+            foreach (DataGridViewColumn column in Columns)
+            {
+                int logical = column.Tag is int t ? t : 40;
+                int header = TextRenderer.MeasureText(column.HeaderText, headerFont).Width + LogicalToDeviceUnits(24);
+                column.MinimumWidth = Math.Max(LogicalToDeviceUnits(logical), header);
+            }
         }
 
         protected override void OnRowsAdded(DataGridViewRowsAddedEventArgs e)
@@ -117,10 +173,19 @@ namespace StudentAttendanceSystem.Forms
             base.OnRowsAdded(e);
             for (int i = e.RowIndex; i < e.RowIndex + e.RowCount && i < Rows.Count; i++)
                 Rows[i].Height = RowTemplate.Height;
+            UpdateFitHeight();
         }
 
         protected override void OnCellPainting(DataGridViewCellPaintingEventArgs e)
         {
+            // Only a line between rows (the default effective border also draws column lines from the second row on).
+            if (e.RowIndex >= 0 && e.AdvancedBorderStyle != null)
+            {
+                e.AdvancedBorderStyle.Left = DataGridViewAdvancedCellBorderStyle.None;
+                e.AdvancedBorderStyle.Right = DataGridViewAdvancedCellBorderStyle.None;
+                e.AdvancedBorderStyle.Top = DataGridViewAdvancedCellBorderStyle.None;
+                e.AdvancedBorderStyle.Bottom = DataGridViewAdvancedCellBorderStyle.Single;
+            }
             base.OnCellPainting(e);
             if (e.Handled || e.RowIndex < 0 || e.ColumnIndex < 0 || e.Graphics == null || e.CellStyle == null) return;
 
@@ -193,13 +258,39 @@ namespace StudentAttendanceSystem.Forms
         protected override void OnRowsRemoved(DataGridViewRowsRemovedEventArgs e)
         {
             base.OnRowsRemoved(e);
+            UpdateFitHeight();
             Invalidate();
         }
 
         protected override void OnDataBindingComplete(DataGridViewBindingCompleteEventArgs e)
         {
             base.OnDataBindingComplete(e);
+            UpdateFitHeight();
             Invalidate();
         }
+    }
+
+    /// <summary>
+    /// Vertically scrolling container that does not jump when a child gets the focus
+    /// (a plain auto-scroll panel scrolls a focused table into view, hiding the top of the page).
+    /// </summary>
+    public class ScrollPanel : Panel
+    {
+        public ScrollPanel()
+        {
+            AutoScroll = true;
+            DoubleBuffered = true;
+        }
+
+        protected override Point ScrollToControl(Control activeControl) => DisplayRectangle.Location;
+
+        public void ScrollBy(int wheelDelta)
+        {
+            int step = Font.Height * 3 * wheelDelta / 120;
+            int y = Math.Max(0, -AutoScrollPosition.Y - step);
+            AutoScrollPosition = new Point(0, y);
+        }
+
+        public void ScrollToTop() => AutoScrollPosition = Point.Empty;
     }
 }

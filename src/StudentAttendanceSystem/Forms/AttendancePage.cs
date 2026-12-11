@@ -66,9 +66,9 @@ namespace StudentAttendanceSystem.Forms
             Counts = new TextLabel("", TextStyle.Strong) { Margin = new Padding(8, 9, 0, 8) };
 
             Grid = new AppGrid { MultiSelect = true, StatusColumn = "Status", EmptyText = "Choose a course to load its students." };
-            Grid.AddText("Number", "Number", nameof(AttendanceEntry.StudentNumber), 22, 90);
-            Grid.AddText("FullName", "Full name", nameof(AttendanceEntry.FullName), 48, 160);
-            Grid.AddText("Status", "Status", nameof(AttendanceEntry.Status), 30, 110);
+            Grid.AddText("Number", "Number", nameof(AttendanceEntry.StudentNumber), fit: true);
+            Grid.AddText("FullName", "Full name", nameof(AttendanceEntry.FullName), 60, 140);
+            Grid.AddText("Status", "Status", nameof(AttendanceEntry.Status), 40, 110);
             Grid.CellClick += Grid_CellClick;
             Grid.KeyDown += Grid_KeyDown;
 

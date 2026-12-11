@@ -47,7 +47,9 @@ namespace StudentAttendanceSystem.Forms
         Primary,
         Secondary,
         Danger,
-        Ghost
+        Ghost,
+        /// <summary>Text-only button for a destructive action that should not dominate the layout.</summary>
+        DangerGhost
     }
 
     /// <summary>Flat, rounded button that sizes itself to its text, so labels are never cut off.</summary>
@@ -123,6 +125,8 @@ namespace StudentAttendanceSystem.Forms
                     back = active ? p.PrimaryHover : p.Primary; fore = p.OnPrimary; break;
                 case ButtonKind.Danger:
                     back = active ? p.DangerHover : p.Danger; fore = Color.White; break;
+                case ButtonKind.DangerGhost:
+                    back = active ? Palette.Blend(p.Danger, p.Surface, 0.12) : Draw.BackOf(this); fore = p.Danger; break;
                 case ButtonKind.Ghost:
                     back = active ? p.SidebarHover : Draw.BackOf(this); fore = p.AccentText; break;
                 default:
@@ -272,6 +276,31 @@ namespace StudentAttendanceSystem.Forms
 
         private void UpdateItemHeight() => ItemHeight = Font.Height + Math.Max(8, Font.Height / 2);
 
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+        private const int WmPaint = 0x000F;
+
+        /// <summary>After Windows paints the box, draw the theme's rounded border and arrow over its frame.</summary>
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != WmPaint) return;
+
+            var p = Theme.Current;
+            using var g = Graphics.FromHwnd(Handle);
+            var outer = new Rectangle(0, 0, Width - 1, Height - 1);
+            int arrow = Math.Max(SystemInformation.VerticalScrollBarWidth, Font.Height + Font.Height / 2);
+            using (var pen = new Pen(Draw.BackOf(this), 3))
+                g.DrawRectangle(pen, new Rectangle(1, 1, Width - 3, Height - 3));
+            using (var brush = new SolidBrush(p.Input))
+                g.FillRectangle(brush, new Rectangle(Width - arrow - 2, 2, arrow, Height - 4));
+            using (var corner = new Pen(Draw.BackOf(this)))
+                g.DrawRectangle(corner, outer);
+            Draw.RoundedBox(g, outer, Math.Max(4, Font.Height / 3), Color.Transparent, Focused ? p.Primary : p.Border, Focused ? 1.6f : 1f);
+            Draw.Glyph(g, Glyphs.ChevronDown, Theme.Icons, Enabled ? p.TextMuted : p.Border, new Rectangle(Width - arrow - 2, 0, arrow, Height));
+        }
+
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
             var p = Theme.Current;
@@ -338,7 +367,9 @@ namespace StudentAttendanceSystem.Forms
             base.OnParentChanged(e);
             if (_wrap && Parent != null)
             {
-                Parent.Resize += (s, a) => FitWidth();
+                // Measured in each layout pass of the parent (not only on resize), so the height
+                // is right even when the label was laid out while hidden.
+                Parent.Layout += (s, a) => FitWidth();
                 FitWidth();
             }
             ApplyTheme(Theme.Current);
@@ -348,7 +379,9 @@ namespace StudentAttendanceSystem.Forms
         {
             if (Parent == null) return;
             int width = Parent.ClientSize.Width - Parent.Padding.Horizontal - Margin.Horizontal;
-            MaximumSize = new Size(Math.Max(20, width), 0);
+            if (Parent is ScrollableControl { VerticalScroll.Visible: true }) width -= SystemInformation.VerticalScrollBarWidth;
+            var size = new Size(Math.Max(20, width), 0);
+            if (MaximumSize != size) MaximumSize = size;
         }
     }
 
@@ -518,22 +551,28 @@ namespace StudentAttendanceSystem.Forms
         }
     }
 
-    /// <summary>Dashboard tile: caption, big number and a short explanation.</summary>
+    /// <summary>
+    /// Dashboard tile. Large: caption, big number, icon and a short explanation.
+    /// Compact: icon, caption and number on two lines (the explanation is in the tooltip).
+    /// </summary>
     public class StatCard : Card
     {
-        private readonly ToolTip _tip = new();
+        private readonly ThemedToolTip _tip = new();
 
-        public StatCard(string caption, string glyph, Func<Palette, Color> accent)
+        public StatCard(string caption, string glyph, Func<Palette, Color> accent, bool compact = false)
         {
             Caption = caption;
             Glyph = glyph;
             Accent = accent;
-            Height = 118;
+            Compact = compact;
+            Height = compact ? 72 : 124;
+            Padding = compact ? new Padding(14, 12, 14, 12) : new Padding(16);
         }
 
         public string Caption { get; }
         public string Glyph { get; }
         public Func<Palette, Color> Accent { get; }
+        public bool Compact { get; }
         public string Value { get; private set; } = "–";
         public string Detail { get; private set; } = "";
 
@@ -546,39 +585,103 @@ namespace StudentAttendanceSystem.Forms
             Invalidate();
         }
 
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var p = Theme.Current;
-            var g = e.Graphics;
-            int h = Theme.Body.Height;
-            int pad = Padding.Left;
-            var accent = Accent(p);
+        private int IconSize => Theme.Body.Height * 2;
 
-            int icon = h * 2;
-            var circle = new Rectangle(Width - pad - icon, pad, icon, icon);
+        /// <summary>Width available for the caption; it is never shortened with "...".</summary>
+        public int CaptionWidth => Compact && ShowsIcon ? Width - Padding.Horizontal - IconSize - Theme.Body.Height / 2 : Width - Padding.Horizontal;
+
+        private int CaptionTextWidth => TextRenderer.MeasureText(Caption, Theme.SmallBold, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+
+        /// <summary>A compact card leaves out its icon when the caption would not fit next to it.</summary>
+        public bool ShowsIcon => !Compact || CaptionTextWidth <= Width - Padding.Horizontal - IconSize - Theme.Body.Height / 2;
+
+        public bool CaptionFits => CaptionTextWidth <= CaptionWidth;
+
+        private void PaintIcon(Graphics g, Rectangle circle, Palette p, Color accent)
+        {
             using (var brush = new SolidBrush(Palette.Blend(accent, p.Surface, p.Mode == Services.ThemeMode.Dark ? 0.22 : 0.12)))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.FillEllipse(brush, circle);
             }
             Draw.Glyph(g, Glyph, Theme.Icons, accent, circle);
+        }
 
-            int textWidth = Width - pad * 3 - icon;
-            TextRenderer.DrawText(g, Caption, Theme.SmallBold, new Rectangle(pad, pad, textWidth, h + 4), p.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var p = Theme.Current;
+            var g = e.Graphics;
+            int h = Theme.Body.Height;
+            var accent = Accent(p);
+            var flags = TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+
+            if (Compact)
+            {
+                int x = Padding.Left;
+                if (ShowsIcon)
+                {
+                    var circle = new Rectangle(Padding.Left, (Height - IconSize) / 2, IconSize, IconSize);
+                    PaintIcon(g, circle, p, accent);
+                    x = circle.Right + h / 2;
+                }
+                int captionHeight = Theme.SmallBold.Height;
+                int valueHeight = Theme.Heading.Height;
+                int top = (Height - captionHeight - valueHeight) / 2;
+                TextRenderer.DrawText(g, Caption, Theme.SmallBold, new Rectangle(x, top, CaptionWidth, captionHeight), p.TextMuted, flags);
+                TextRenderer.DrawText(g, Value, Theme.Heading, new Rectangle(x, top + captionHeight, CaptionWidth, valueHeight), p.Text, flags);
+                return;
+            }
+
+            int pad = Padding.Left;
+            TextRenderer.DrawText(g, Caption, Theme.SmallBold, new Rectangle(pad, pad, CaptionWidth, h + 2), p.TextMuted, flags);
             int valueTop = pad + h + h / 3;
-            int valueHeight = Theme.StatValue.Height;
-            TextRenderer.DrawText(g, Value, Theme.StatValue, new Rectangle(pad, valueTop, Width - pad * 2, valueHeight), p.Text,
-                TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-            int detailTop = valueTop + valueHeight + h / 4;
+            int valueHeight2 = Theme.StatValue.Height;
+            PaintIcon(g, new Rectangle(Width - pad - IconSize, valueTop + (valueHeight2 - IconSize) / 2, IconSize, IconSize), p, accent);
+            TextRenderer.DrawText(g, Value, Theme.StatValue, new Rectangle(pad, valueTop, Width - pad * 3 - IconSize, valueHeight2), p.Text, flags);
+            int detailTop = valueTop + valueHeight2 + h / 4;
             TextRenderer.DrawText(g, Detail, Theme.Small, new Rectangle(pad, detailTop, Width - pad * 2, Math.Max(0, Height - detailTop - pad / 2)), p.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
         }
 
         protected override void Dispose(bool disposing)
         {
             if (disposing) _tip.Dispose();
             base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Tooltip drawn in the theme colours (the standard one is always white).</summary>
+    public class ThemedToolTip : ToolTip
+    {
+        private const TextFormatFlags Flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left;
+
+        public ThemedToolTip()
+        {
+            OwnerDraw = true;
+            Popup += OnPopup;
+            Draw += OnDraw;
+        }
+
+        private static int Pad => Theme.Small.Height / 2;
+
+        private static void OnPopup(object? sender, PopupEventArgs e)
+        {
+            if (sender is not ToolTip tip || e.AssociatedControl == null) return;
+            string text = tip.GetToolTip(e.AssociatedControl) ?? "";
+            int maxWidth = e.AssociatedControl.LogicalToDeviceUnits(320);
+            var size = TextRenderer.MeasureText(text, Theme.Small, new Size(maxWidth, int.MaxValue), Flags);
+            e.ToolTipSize = new Size(size.Width + Pad * 2 + 2, size.Height + Pad * 2);
+        }
+
+        private static void OnDraw(object? sender, DrawToolTipEventArgs e)
+        {
+            var p = Theme.Current;
+            var back = p.Mode == Services.ThemeMode.Dark ? p.SurfaceAlt : p.Surface;
+            using (var brush = new SolidBrush(back))
+                e.Graphics.FillRectangle(brush, e.Bounds);
+            using (var pen = new Pen(p.Border))
+                e.Graphics.DrawRectangle(pen, new Rectangle(0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1));
+            TextRenderer.DrawText(e.Graphics, e.ToolTipText, Theme.Small, Rectangle.Inflate(e.Bounds, -Pad, -Pad), p.Text, Flags);
         }
     }
 }

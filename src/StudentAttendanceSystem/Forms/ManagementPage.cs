@@ -53,9 +53,29 @@ namespace StudentAttendanceSystem.Forms
             Grid.SelectionChanged += Grid_SelectionChanged;
 
             var listContent = new TableLayoutPanel { ColumnCount = 1, RowCount = 2 };
+            listContent.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             listContent.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             listContent.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            listContent.Controls.Add(Toolbar(toolbarControls.ToArray()), 0, 0);
+            var toolbar = Toolbar(toolbarControls.ToArray());
+            // On narrow windows the search box shrinks to the card instead of sticking out of it.
+            toolbar.SizeChanged += (s, e) =>
+            {
+                int width = Math.Min(LogicalToDeviceUnits(300), Math.Max(LogicalToDeviceUnits(120), toolbar.ClientSize.Width - Search.Margin.Horizontal));
+                if (Search.Width != width) Search.Width = width;
+                // The table row must be as tall as the wrapped toolbar, or the last line is hidden.
+                int height = WrappedHeight(toolbar) + toolbar.Margin.Vertical;
+                var row = listContent.RowStyles[0];
+                if (row.SizeType == SizeType.Absolute && (int)row.Height == height) return;
+                // Applied after the current layout pass; a change made during it would be ignored.
+                void Apply()
+                {
+                    row.SizeType = SizeType.Absolute;
+                    row.Height = height;
+                    listContent.PerformLayout();
+                }
+                if (listContent.IsHandleCreated) listContent.BeginInvoke((Action)Apply); else Apply();
+            };
+            listContent.Controls.Add(toolbar, 0, 0);
             listContent.Controls.Add(Grid, 0, 1);
             var listCard = CardWith(null, listContent);
             listCard.Margin = new Padding(0, 0, 16, 0);
@@ -65,9 +85,22 @@ namespace StudentAttendanceSystem.Forms
             EditorHint = new TextLabel("", TextStyle.Muted, wrap: true) { Margin = new Padding(0, 0, 0, 14) };
             Errors = new TextLabel("", TextStyle.Body, wrap: true) { Colour = p => p.Danger, Visible = false, Margin = new Padding(0, 0, 0, 12) };
 
-            var editor = new TableLayoutPanel { ColumnCount = 1, AutoScroll = true };
+            // Only vertical scrolling; room is kept for the scroll bar so the inputs are never cut off.
+            var editor = new TableLayoutPanel { ColumnCount = 1, Padding = new Padding(0, 0, SystemInformation.VerticalScrollBarWidth + 2, 0) };
+            editor.HorizontalScroll.Maximum = 0;
+            editor.HorizontalScroll.Enabled = false;
+            editor.HorizontalScroll.Visible = false;
+            editor.AutoScroll = true;
             editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            editor.Controls.Add(EditorTitle);
+            DeleteButton = new AppButton("Delete", ButtonKind.DangerGhost, Glyphs.Delete) { Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(8, 0, 0, 0) };
+            DeleteButton.Click += (s, e) => DeleteSelected();
+            var titleRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+            titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            EditorTitle.Anchor = AnchorStyles.Left;
+            titleRow.Controls.Add(EditorTitle, 0, 0);
+            titleRow.Controls.Add(DeleteButton, 1, 0);
+            editor.Controls.Add(titleRow);
             editor.Controls.Add(EditorHint);
 
             Inputs = new List<InputBox>();
@@ -86,10 +119,8 @@ namespace StudentAttendanceSystem.Forms
             SaveButton.Click += (s, e) => SaveEditor();
             CancelButton = new AppButton("Clear", ButtonKind.Secondary);
             CancelButton.Click += (s, e) => CancelEditing();
-            DeleteButton = new AppButton("Delete", ButtonKind.Danger, Glyphs.Delete);
-            DeleteButton.Click += (s, e) => DeleteSelected();
             EditorButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
-            EditorButtons.Controls.AddRange(new Control[] { SaveButton, CancelButton, DeleteButton });
+            EditorButtons.Controls.AddRange(new Control[] { SaveButton, CancelButton });
             editor.Controls.Add(new TextLabel("* Required", TextStyle.Small) { Margin = new Padding(0, 0, 0, 4) });
 
             // The fields scroll on small windows; the buttons stay visible below them.
@@ -114,6 +145,28 @@ namespace StudentAttendanceSystem.Forms
             Body.Controls.Add(columns);
 
             ShowInEditor(null);
+        }
+
+        /// <summary>Height of a wrapping row of controls at its current width (the same line breaks as the flow layout).</summary>
+        internal static int WrappedHeight(FlowLayoutPanel panel)
+        {
+            int width = panel.ClientSize.Width - panel.Padding.Horizontal;
+            int x = 0, rowHeight = 0, total = 0;
+            foreach (Control c in panel.Controls)
+            {
+                if (!c.Visible) continue;
+                var size = c.AutoSize ? c.GetPreferredSize(System.Drawing.Size.Empty) : c.Size;
+                int w = size.Width + c.Margin.Horizontal, h = size.Height + c.Margin.Vertical;
+                if (x > 0 && x + w > width)
+                {
+                    total += rowHeight;
+                    x = 0;
+                    rowHeight = 0;
+                }
+                x += w;
+                rowHeight = Math.Max(rowHeight, h);
+            }
+            return total + rowHeight + panel.Padding.Vertical;
         }
 
         // ---- what a concrete page provides -----------------------------------------------------

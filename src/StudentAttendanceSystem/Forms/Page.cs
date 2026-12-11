@@ -45,16 +45,44 @@ namespace StudentAttendanceSystem.Forms
             header.Controls.Add(Actions, 1, 0);
             header.SetRowSpan(Actions, 2);
 
-            // The subtitle wraps next to the action buttons instead of running under them.
-            void FitSubtitle() => Subtitle.MaximumSize = new Size(
-                Math.Max(120, header.ClientSize.Width - header.Padding.Horizontal - Actions.Width - Actions.Margin.Horizontal - 8), 0);
-            header.Resize += (s, e) => FitSubtitle();
-            Actions.SizeChanged += (s, e) => FitSubtitle();
+            _header = header;
 
             // Docking runs from the last control added: header on top, then the message strip, then the body.
             Controls.Add(Body);
             Controls.Add(Toast);
             Controls.Add(header);
+        }
+
+        private readonly TableLayoutPanel _header;
+
+        /// <summary>
+        /// The subtitle wraps next to the action buttons instead of running under them. Its width
+        /// is set from the page width before the page lays out its children, so the header is
+        /// measured with the final subtitle height (also for a page that was hidden while the
+        /// window changed size).
+        /// </summary>
+        private void FitSubtitle()
+        {
+            int width = ClientSize.Width - Padding.Horizontal - _header.Padding.Horizontal
+                        - Actions.GetPreferredSize(Size.Empty).Width - Actions.Margin.Horizontal - LogicalToDeviceUnits(8);
+            var size = new Size(Math.Max(LogicalToDeviceUnits(120), width), 0);
+            if (Subtitle.MaximumSize != size)
+            {
+                Subtitle.MaximumSize = size;
+                _header.PerformLayout();
+            }
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            if (_header != null && Width > 0) FitSubtitle();
+            base.OnLayout(e);
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible) PerformLayout();
         }
 
         public PageKey Key { get; }

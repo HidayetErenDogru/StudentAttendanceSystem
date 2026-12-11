@@ -34,11 +34,11 @@ namespace StudentAttendanceSystem.Forms
 
         protected override void AddColumns(AppGrid grid)
         {
-            grid.AddText("Number", "Number", nameof(Student.StudentNumber), 18, 90);
-            grid.AddText("FullName", "Full name", nameof(Student.FullName), 30, 140);
-            grid.AddText("Department", "Department", nameof(Student.Department), 28, 110);
-            grid.AddText("ClassLevel", "Class", nameof(Student.ClassLevel), 10, 60);
-            grid.AddText("Phone", "Phone", nameof(Student.PhoneNumber), 18, 100);
+            grid.AddText("Number", "Number", nameof(Student.StudentNumber), fit: true);
+            grid.AddText("FullName", "Full name", nameof(Student.FullName), 55, 120);
+            grid.AddText("Department", "Department", nameof(Student.Department), 45, 100);
+            grid.AddText("ClassLevel", "Class", nameof(Student.ClassLevel), fit: true, align: System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter);
+            grid.AddText("Phone", "Phone", nameof(Student.PhoneNumber), fit: true);
         }
 
         protected override Student Build(int id, IReadOnlyList<string> v) => new()

@@ -181,10 +181,10 @@ namespace StudentAttendanceSystem.Forms
 
             var card = new Card { Dock = DockStyle.Fill, Padding = new Padding(12) };
             Grid = new AppGrid { EmptyText = "No SMS messages were needed for this save." };
-            Grid.AddText("Number", "Student number", nameof(StudentAbsenceNotice.StudentNumber), 22, 90);
-            Grid.AddText("Name", "Full name", nameof(StudentAbsenceNotice.FullName), 28, 110);
-            Grid.AddText("Absences", "Absences", nameof(StudentAbsenceNotice.Absences), 14, 70, DataGridViewContentAlignment.MiddleCenter);
-            var message = Grid.AddText("Message", "Simulated SMS", nameof(StudentAbsenceNotice.Message), 60, 180);
+            Grid.AddText("Number", "Number", nameof(StudentAbsenceNotice.StudentNumber), fit: true);
+            Grid.AddText("Name", "Full name", nameof(StudentAbsenceNotice.FullName), fit: true);
+            Grid.AddText("Absences", "Absences", nameof(StudentAbsenceNotice.Absences), align: DataGridViewContentAlignment.MiddleCenter, fit: true);
+            var message = Grid.AddText("Message", "Simulated SMS", nameof(StudentAbsenceNotice.Message), 100, 180);
             message.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             Grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
             Grid.DataSource = result.Notices.ToList();

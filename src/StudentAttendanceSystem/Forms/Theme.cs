@@ -219,9 +219,46 @@ namespace StudentAttendanceSystem.Forms
                     break;
             }
 
+            if (HasScrollBars(control))
+            {
+                // Also when the window is created later (pages, grids and drop-downs create their handles lazily).
+                control.HandleCreated -= ScrollOwner_HandleCreated;
+                control.HandleCreated += ScrollOwner_HandleCreated;
+                ApplyScrollBars(control);
+            }
+
             foreach (Control child in control.Controls)
                 ApplyTree(child, p);
         }
+
+        private static bool HasScrollBars(Control control) =>
+            control is ScrollBar or DataGridView or ComboBox or ListBox or TextBoxBase
+            || control is ScrollableControl { AutoScroll: true };
+
+        private static void ScrollOwner_HandleCreated(object? sender, EventArgs e)
+        {
+            if (sender is Control control) ApplyScrollBars(control);
+        }
+
+        /// <summary>
+        /// Dark or light scroll bars: uses the window theme Windows itself uses for dark Explorer
+        /// windows, for this window only (no system setting is changed). Ignored where unsupported.
+        /// </summary>
+        private static void ApplyScrollBars(Control control)
+        {
+            if (!control.IsHandleCreated) return;
+            try
+            {
+                _ = SetWindowTheme(control.Handle, Current.Mode == ThemeMode.Dark ? "DarkMode_Explorer" : "Explorer", null);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                // Classic theme: keep the default scroll bars.
+            }
+        }
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr hwnd, string? appName, string? idList);
 
         /// <summary>Dark or light window title bar (Windows 10 2004+ / Windows 11; ignored elsewhere).</summary>
         public static void ApplyTitleBar(Form form)
@@ -269,6 +306,7 @@ namespace StudentAttendanceSystem.Forms
         public const string Alert = "";
         public const string Calendar = "";
         public const string Chart = "";
+        public const string ChevronDown = "";
 
         public static string For(MessageKind kind) => kind switch
         {
