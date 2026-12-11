@@ -17,11 +17,18 @@ jobs:
   release:
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      # The tag reaches the scripts as an environment variable, never pasted into their code.
+      TAG: ${{ github.ref_name }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-dotnet@v4
+      - name: Check that the tag matches the project version
+        shell: pwsh
+        run: ./.github/scripts/check-release-version.ps1 -Tag $env:TAG
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 10.0.x
 
@@ -42,7 +49,7 @@ jobs:
       - name: Publish and zip
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = $env:TAG.TrimStart('v')
           dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
             --configuration Release --runtime win-x64 --self-contained false `
             -p:Version=$version -p:DebugType=None -p:ContinuousIntegrationBuild=true `
@@ -57,6 +64,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
-          gh release create '${{ github.ref_name }}' "StudentAttendanceSystem-$version-win-x64.zip" SHA256SUMS.txt `
+          $version = $env:TAG.TrimStart('v')
+          gh release create $env:TAG "StudentAttendanceSystem-$version-win-x64.zip" SHA256SUMS.txt `
             --draft --title "Student Attendance Management System $version" --notes-file docs/RELEASE-NOTES.md

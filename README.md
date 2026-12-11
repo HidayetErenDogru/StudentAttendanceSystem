@@ -460,7 +460,7 @@ What the tests cover:
 | Reports (Excel, PDF, CSV) | `ReportTests` |
 | Languages (catalogs, formats, every page in Turkish and Dutch, switching) | `LocalizationTests` |
 | Start-up and data folder | `DataFolderTests` |
-| Package vulnerability check and Dependabot settings | `DependencySecurityTests` |
+| Workflows (pinned actions, release version check), package vulnerability check, Dependabot | `DependencySecurityTests`, `WorkflowTests` |
 | Regressions of fixed defects | `RegressionTests` |
 | User interface (real window, layout at minimum size, themes, texts, tables) | `FormSmokeTests` |
 
@@ -472,12 +472,16 @@ What the tests cover:
   coverage, a test and coverage summary on the run page, and the Windows build as a
   downloadable artifact.
 - **[Release](.github/workflows/release.yml)** runs when a tag such as `v1.0.0` is pushed:
-  it checks the packages for vulnerabilities, builds and tests, packages
+  it checks that the tag matches `<Version>` in the project file, checks the packages for
+  vulnerabilities, builds and tests, packages
   `StudentAttendanceSystem-<version>-win-x64.zip` with a SHA-256 checksum and creates a
   **draft** GitHub release for review.
 - **[Dependabot](.github/dependabot.yml)** proposes updates of NuGet packages and GitHub Actions
   weekly, as pull requests that go through the same checks. It never proposes PDFsharp 6.5 or
   later, which is licensed under the AGPL.
+- Every action is pinned to a full commit hash (with its version in a comment, which Dependabot
+  keeps up to date), and the release tag reaches the scripts as an environment variable.
+  `global.json` states the minimum SDK (10.0.100); CI builds with the latest .NET 10 SDK.
 
 ## Project structure
 
