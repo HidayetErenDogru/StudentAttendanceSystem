@@ -25,9 +25,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Restore
+        run: dotnet restore StudentAttendanceSystem.sln
+
+      - name: Check packages for known vulnerabilities
+        # Direct and transitive NuGet packages. Fails on any advisory, and when the check itself
+        # reports a problem (such as an unreachable vulnerability source).
+        shell: pwsh
+        run: ./.github/scripts/check-vulnerable-packages.ps1
+
       - name: Build and test
         run: |
-          dotnet build StudentAttendanceSystem.sln --configuration Release -warnaserror
+          dotnet build StudentAttendanceSystem.sln --configuration Release --no-restore -warnaserror
           dotnet test StudentAttendanceSystem.sln --configuration Release --no-build
 
       - name: Publish and zip

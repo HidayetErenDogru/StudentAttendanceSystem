@@ -1,0 +1,21 @@
+# Weekly pull requests for outdated NuGet packages and GitHub Actions. Nothing is merged
+# automatically: every update goes through the normal build and tests and needs review.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # PDFsharp and MigraDoc 6.5.0 and later are licensed under the AGPL. The project stays on the
+      # MIT-licensed 6.2.x line (pinned to [6.2.4] in StudentAttendanceSystem.csproj); check the
+      # licence of a newer version before changing this.
+      - dependency-name: PDFsharp-MigraDoc
+        versions: [">= 6.5.0"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

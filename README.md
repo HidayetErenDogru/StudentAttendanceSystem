@@ -463,12 +463,17 @@ What the tests cover:
 ## Continuous integration and releases
 
 - **[Build and test](.github/workflows/ci.yml)** runs on every push to `main`, every pull
-  request and on demand: restore, Release build with warnings as errors, all tests with
+  request, once a week and on demand: restore, a check of all NuGet packages (direct and
+  transitive) for known vulnerabilities, Release build with warnings as errors, all tests with
   coverage, a test and coverage summary on the run page, and the Windows build as a
   downloadable artifact.
 - **[Release](.github/workflows/release.yml)** runs when a tag such as `v1.0.0` is pushed:
-  it builds and tests, packages `StudentAttendanceSystem-<version>-win-x64.zip` with a
-  SHA-256 checksum and creates a **draft** GitHub release for review.
+  it checks the packages for vulnerabilities, builds and tests, packages
+  `StudentAttendanceSystem-<version>-win-x64.zip` with a SHA-256 checksum and creates a
+  **draft** GitHub release for review.
+- **[Dependabot](.github/dependabot.yml)** proposes updates of NuGet packages and GitHub Actions
+  weekly, as pull requests that go through the same checks. It never proposes PDFsharp 6.5 or
+  later, which is licensed under the AGPL.
 
 ## Project structure
 
