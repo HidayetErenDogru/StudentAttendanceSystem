@@ -27,7 +27,9 @@ namespace StudentAttendanceSystem.Services
         /// <summary>Create, edit, deactivate and delete user accounts, and assign courses to instructors.</summary>
         ManageUsers,
         /// <summary>Access every course, not only the courses assigned to the user.</summary>
-        AccessAllCourses
+        AccessAllCourses,
+        /// <summary>Read the audit log and check its integrity.</summary>
+        ViewAuditLog
     }
 
     /// <summary>The fixed role-to-permission map. Administrators can do everything.</summary>
@@ -65,6 +67,7 @@ namespace StudentAttendanceSystem.Services
     /// The access checks of the service layer. Every check reads the signed-in account from the
     /// database again, so a role or activity change takes effect at once and a session object
     /// whose role was altered in memory grants nothing beyond the account's real role.
+    /// Every refusal is written to the audit log before the exception is thrown.
     /// </summary>
     public sealed class Authorizer
     {
@@ -72,47 +75,68 @@ namespace StudentAttendanceSystem.Services
         private readonly ICourseRepository _courses;
         private readonly SessionContext _session;
 
-        public Authorizer(IUserRepository users, ICourseRepository courses, SessionContext session)
+        public Authorizer(IUserRepository users, ICourseRepository courses, SessionContext session, AuditTrail audit)
         {
+            Audit = audit ?? throw new ArgumentNullException(nameof(audit));
             _users = users ?? throw new ArgumentNullException(nameof(users));
             _courses = courses ?? throw new ArgumentNullException(nameof(courses));
             _session = session ?? throw new ArgumentNullException(nameof(session));
         }
 
+        /// <summary>The audit trail the services write to.</summary>
+        public AuditTrail Audit { get; }
+
         /// <summary>The signed-in user as stored in the database right now.</summary>
         /// <exception cref="AccessDeniedException">Nobody is signed in, or the account was deleted or deactivated.</exception>
-        public UserSession CurrentUser()
-        {
-            var session = _session.User ?? throw new AccessDeniedException("Sign in to continue.");
-            var account = _users.GetById(session.UserID);
-            if (account == null || !account.IsActive
-                || !string.Equals(account.UserName, session.UserName, StringComparison.OrdinalIgnoreCase))
-                throw new AccessDeniedException("Your account is no longer active. Sign in again or contact an administrator.");
-            return new UserSession(account.UserID, account.UserName, account.DisplayName, account.Role);
-        }
+        public UserSession CurrentUser() => Check(null, null, record: true);
 
         /// <summary>The current user, if they have the permission.</summary>
         /// <exception cref="AccessDeniedException">They do not.</exception>
-        public UserSession Require(Permission permission)
-        {
-            var user = CurrentUser();
-            if (!RolePermissions.Has(user.Role, permission)) throw new AccessDeniedException();
-            return user;
-        }
+        public UserSession Require(Permission permission) => Check(permission, null, record: true);
 
         /// <summary>
         /// The current user, if they have the permission for this course: administrators for every
         /// course, instructors only for the courses assigned to them.
         /// </summary>
         /// <exception cref="AccessDeniedException">They do not, or the course does not exist.</exception>
-        public UserSession RequireCourse(Permission permission, int courseId)
+        public UserSession RequireCourse(Permission permission, int courseId) => Check(permission, courseId, record: true);
+
+        /// <summary>The checks of the three methods above; a refusal is recorded unless asked not to.</summary>
+        private UserSession Check(Permission? permission, int? courseId, bool record)
         {
-            var user = Require(permission);
-            if (RolePermissions.Has(user.Role, Permission.AccessAllCourses)) return user;
-            var course = _courses.GetById(courseId);
-            if (course == null || course.InstructorUserID != user.UserID)
-                throw new AccessDeniedException("This course is not assigned to you.");
+            var session = _session.User;
+            if (session == null)
+                throw Deny(record, null, "Not signed in", permission, courseId, "Sign in to continue.");
+
+            var account = _users.GetById(session.UserID);
+            if (account == null || !account.IsActive
+                || !string.Equals(account.UserName, session.UserName, StringComparison.OrdinalIgnoreCase))
+                throw Deny(record, session, account == null ? "Account no longer exists" : !account.IsActive ? "Account inactive" : "Session does not match the account",
+                    permission, courseId, "Your account is no longer active. Sign in again or contact an administrator.");
+
+            var user = new UserSession(account.UserID, account.UserName, account.DisplayName, account.Role);
+            if (permission is Permission p && !RolePermissions.Has(user.Role, p))
+                throw Deny(record, user, "Missing permission", permission, courseId, null);
+
+            if (courseId is int id && !RolePermissions.Has(user.Role, Permission.AccessAllCourses))
+            {
+                var course = _courses.GetById(id);
+                if (course == null || course.InstructorUserID != user.UserID)
+                    throw Deny(record, user, course == null ? "Course does not exist" : "Course not assigned to the user",
+                        permission, courseId, "This course is not assigned to you.");
+            }
             return user;
+        }
+
+        private AccessDeniedException Deny(bool record, UserSession? user, string reason, Permission? permission, int? courseId, string? message)
+        {
+            if (record)
+            {
+                string details = permission == null ? reason : $"{reason}: {permission}";
+                Audit.RecordFor(user?.UserID, user?.UserName, AuditAction.AccessDenied, AuditOutcome.Denied,
+                    courseId == null ? null : "Course", courseId, details);
+            }
+            return new AccessDeniedException(message);
         }
 
         /// <summary>
@@ -122,12 +146,15 @@ namespace StudentAttendanceSystem.Services
         public int? CourseScope(UserSession user) =>
             RolePermissions.Has(user.Role, Permission.AccessAllCourses) ? null : user.UserID;
 
-        /// <summary>For the user interface: true if the current user has the permission (never throws for access reasons).</summary>
+        /// <summary>
+        /// For the user interface: true if the current user has the permission. Never throws for
+        /// access reasons and records nothing (asking is not an attempt).
+        /// </summary>
         public bool Can(Permission permission)
         {
             try
             {
-                Require(permission);
+                Check(permission, null, record: false);
                 return true;
             }
             catch (AccessDeniedException)

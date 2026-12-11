@@ -69,11 +69,105 @@ namespace StudentAttendanceSystem.Services
                 courseCounts.TryGetValue(u.UserID, out int n) ? n : 0)).ToList();
         }
 
+        // ---- public operations: each one is written to the audit log -------------------------
+
         /// <summary>
         /// Creates an account with a random temporary password, which has to be changed at the
         /// first sign-in. The password is returned once and only its hash is stored.
         /// </summary>
         public TemporaryPasswordResult Create(string? userName, string? displayName, UserRole role)
+        {
+            var result = CreateCore(userName, displayName, role);
+            Audit(AuditAction.UserCreated, result.Result, result.UserID, $"Role: {role}");
+            return result;
+        }
+
+        /// <summary>Changes the name, role or activity of an account.</summary>
+        public ServiceResult Update(int userId, string? displayName, UserRole role, bool isActive)
+        {
+            var before = _users.GetById(userId);
+            var result = UpdateCore(userId, displayName, role, isActive);
+            if (!result.Succeeded || before == null)
+            {
+                Audit(AuditAction.UserUpdated, result, userId, $"Attempted role: {role}, active: {(isActive ? "yes" : "no")}");
+                return result;
+            }
+
+            bool any = false;
+            if (before.DisplayName != (displayName ?? "").Trim())
+            {
+                Audit(AuditAction.UserUpdated, result, userId, "Changed: display name");
+                any = true;
+            }
+            if (before.Role != role)
+            {
+                Audit(AuditAction.UserRoleChanged, result, userId, $"Role: {before.Role} to {role}");
+                any = true;
+            }
+            if (before.IsActive != isActive)
+            {
+                Audit(isActive ? AuditAction.UserActivated : AuditAction.UserDeactivated, result, userId, null);
+                any = true;
+            }
+            if (!any) Audit(AuditAction.UserUpdated, result, userId, "No fields changed");
+            return result;
+        }
+
+        /// <summary>
+        /// Gives the account a new random temporary password, which has to be changed at the next
+        /// sign-in. Also lifts a lockout. Administrators change their own password themselves.
+        /// </summary>
+        public TemporaryPasswordResult ResetPassword(int userId)
+        {
+            var result = ResetPasswordCore(userId);
+            Audit(AuditAction.UserPasswordReset, result.Result, userId, "Temporary password issued, change required");
+            return result;
+        }
+
+        /// <summary>Deletes an account. Its courses stay, without an assigned instructor.</summary>
+        public ServiceResult Delete(int userId)
+        {
+            var before = _users.GetById(userId);
+            var result = DeleteCore(userId);
+            Audit(AuditAction.UserDeleted, result, userId, before == null ? null : $"Role: {before.Role}");
+            return result;
+        }
+
+        /// <summary>
+        /// Makes <paramref name="courseIds"/> exactly the courses of the instructor. A course has
+        /// one instructor, so a course taken from another instructor is no longer theirs.
+        /// </summary>
+        public ServiceResult AssignCourses(int userId, IEnumerable<int> courseIds)
+        {
+            ArgumentNullException.ThrowIfNull(courseIds);
+            var ids = courseIds.Distinct().ToList();
+            var result = AssignCoursesCore(userId, ids);
+            Audit(AuditAction.CoursesAssigned, result, userId, $"Courses: {AuditTrail.Ids(ids)}");
+            return result;
+        }
+
+        /// <summary>
+        /// The audit entry of an operation. Failures name the rule that refused it; the details
+        /// of a success are given by the caller. Passwords never appear.
+        /// </summary>
+        private void Audit(AuditAction action, ServiceResult result, int? userId, string? details)
+        {
+            string? reason = result.Succeeded ? null
+                : result.Errors.Contains(LastAdministratorMessage) ? "Refused: last active administrator"
+                : result.Errors.Any(e => e.Contains("your own", StringComparison.OrdinalIgnoreCase)
+                                      || e.Contains("Change password", StringComparison.Ordinal)) ? "Refused: own account"
+                : AuditTrail.ReasonOf(result);
+            _access.Audit.Record(action, AuditTrail.OutcomeOf(result), "User", userId > 0 ? userId : null,
+                reason == null ? details : details == null ? reason : $"{reason}. {details}");
+        }
+
+        // ---- the operations themselves --------------------------------------------------------
+
+        /// <summary>
+        /// Creates an account with a random temporary password, which has to be changed at the
+        /// first sign-in. The password is returned once and only its hash is stored.
+        /// </summary>
+        private TemporaryPasswordResult CreateCore(string? userName, string? displayName, UserRole role)
         {
             _access.Require(Permission.ManageUsers);
             string name = (userName ?? "").Trim();
@@ -106,7 +200,7 @@ namespace StudentAttendanceSystem.Services
         }
 
         /// <summary>Changes the name, role or activity of an account.</summary>
-        public ServiceResult Update(int userId, string? displayName, UserRole role, bool isActive)
+        private ServiceResult UpdateCore(int userId, string? displayName, UserRole role, bool isActive)
         {
             var current = _access.Require(Permission.ManageUsers);
             string display = (displayName ?? "").Trim();
@@ -145,7 +239,7 @@ namespace StudentAttendanceSystem.Services
         /// Gives the account a new random temporary password, which has to be changed at the next
         /// sign-in. Also lifts a lockout. Administrators change their own password themselves.
         /// </summary>
-        public TemporaryPasswordResult ResetPassword(int userId)
+        private TemporaryPasswordResult ResetPasswordCore(int userId)
         {
             var current = _access.Require(Permission.ManageUsers);
             if (userId == current.UserID)
@@ -159,7 +253,7 @@ namespace StudentAttendanceSystem.Services
         }
 
         /// <summary>Deletes an account. Its courses stay, without an assigned instructor.</summary>
-        public ServiceResult Delete(int userId)
+        private ServiceResult DeleteCore(int userId)
         {
             var current = _access.Require(Permission.ManageUsers);
             if (userId == current.UserID)
@@ -192,7 +286,7 @@ namespace StudentAttendanceSystem.Services
         /// Makes <paramref name="courseIds"/> exactly the courses of the instructor. A course has
         /// one instructor, so a course taken from another instructor is no longer theirs.
         /// </summary>
-        public ServiceResult AssignCourses(int userId, IEnumerable<int> courseIds)
+        private ServiceResult AssignCoursesCore(int userId, IReadOnlyCollection<int> courseIds)
         {
             _access.Require(Permission.ManageUsers);
             ArgumentNullException.ThrowIfNull(courseIds);
@@ -202,7 +296,7 @@ namespace StudentAttendanceSystem.Services
                 return ServiceResult.Invalid(["Courses can only be assigned to instructors. Administrators see every course."]);
 
             var existing = _courses.GetAll().Select(c => c.CourseID).ToHashSet();
-            var ids = courseIds.Distinct().ToList();
+            var ids = courseIds.ToList();
             if (ids.Any(id => !existing.Contains(id)))
                 return ServiceResult.NotFound("A course in the list no longer exists. The list has been refreshed.");
 

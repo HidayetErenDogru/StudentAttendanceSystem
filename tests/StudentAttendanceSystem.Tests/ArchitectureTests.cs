@@ -86,6 +86,9 @@ public class ArchitectureTests
     [InlineData(typeof(DashboardService))]
     [InlineData(typeof(PreferencesService))]
     [InlineData(typeof(UserService))]
+    [InlineData(typeof(AuditTrail))]
+    [InlineData(typeof(AuditLogService))]
+    [InlineData(typeof(AuthService))]
     [InlineData(typeof(Authorizer))]
     [InlineData(typeof(PageFactory))]
     public void Dependencies_are_received_through_a_single_constructor(Type type)
@@ -102,13 +105,16 @@ public class ArchitectureTests
     [InlineData(typeof(DashboardService))]
     [InlineData(typeof(PreferencesService))]
     [InlineData(typeof(UserService))]
+    [InlineData(typeof(AuditTrail))]
+    [InlineData(typeof(AuditLogService))]
+    [InlineData(typeof(AuthService))]
     [InlineData(typeof(Authorizer))]
     public void Services_depend_on_repository_interfaces_not_implementations(Type service)
     {
         var parameters = service.GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
 
         // Besides interfaces, a service may receive the shared access checks, the session, the hasher and the clock.
-        var allowed = new[] { typeof(Authorizer), typeof(SessionContext), typeof(PasswordHasher), typeof(TimeProvider) };
+        var allowed = new[] { typeof(Authorizer), typeof(AuditTrail), typeof(SessionContext), typeof(PasswordHasher), typeof(TimeProvider) };
         Assert.All(parameters, p => Assert.True(p.IsInterface || allowed.Contains(p), $"{service.Name} takes {p.Name}, which is not an interface"));
         Assert.DoesNotContain(parameters, p => p.Namespace == typeof(StudentRepository).Namespace && !p.IsInterface);
     }

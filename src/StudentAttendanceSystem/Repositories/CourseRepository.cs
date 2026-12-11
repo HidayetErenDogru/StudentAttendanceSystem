@@ -56,6 +56,7 @@ namespace StudentAttendanceSystem.Repositories
             cmd.Parameters.AddWithValue("@name", c.CourseName);
             cmd.Parameters.AddWithValue("@inst", (object?)c.InstructorName ?? DBNull.Value);
             cmd.ExecuteNonQuery();
+            c.CourseID = (int)conn.LastInsertRowId;
         }
 
         /// <returns>Number of rows updated (0 if the course no longer exists).</returns>

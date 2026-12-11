@@ -28,8 +28,11 @@ public static class TestAuth
     /// <summary>A random password that satisfies the policy.</summary>
     public static string NewPassword() => "Tq-" + Guid.NewGuid().ToString("N")[..16] + "-Zx";
 
-    public static AuthService CreateService(ManualClock? clock = null, PasswordHasher? hasher = null) =>
-        new(new UserRepository(), hasher ?? FastHasher(), new SessionContext(), clock);
+    public static AuthService CreateService(ManualClock? clock = null, PasswordHasher? hasher = null)
+    {
+        var session = new SessionContext();
+        return new(new UserRepository(), hasher ?? FastHasher(), session, new AuditTrail(new AuditLogRepository(), session, clock), clock);
+    }
 
     /// <summary>Creates the first administrator and signs in as that user.</summary>
     public static AuthService SignedInAdmin(string userName = "admin.test", string displayName = "Test Administrator")

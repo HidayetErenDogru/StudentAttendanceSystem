@@ -38,6 +38,14 @@ public sealed class TestDatabase : IDisposable
         cmd.ExecuteNonQuery();
     }
 
+    public string? ScalarText(string sql)
+    {
+        using var conn = Database.GetConnection();
+        conn.Open();
+        using var cmd = new SQLiteCommand(sql, conn);
+        return cmd.ExecuteScalar() as string;
+    }
+
     public long Scalar(string sql)
     {
         using var conn = Database.GetConnection();

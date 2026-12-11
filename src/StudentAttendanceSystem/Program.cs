@@ -47,8 +47,11 @@ namespace StudentAttendanceSystem
             Path.Combine(Path.GetDirectoryName(Data.Database.GetDatabasePath()) ?? AppContext.BaseDirectory, "preferences.json");
 
         /// <summary>Sign-in service with its own session. The hasher is a parameter so tests can use fewer iterations.</summary>
-        internal static AuthService CreateAuthService(PasswordHasher hasher) =>
-            new(new UserRepository(), hasher, new SessionContext());
+        internal static AuthService CreateAuthService(PasswordHasher hasher)
+        {
+            var session = new SessionContext();
+            return new(new UserRepository(), hasher, session, new AuditTrail(new AuditLogRepository(), session));
+        }
 
         /// <summary>
         /// Composition root: the only place that knows the concrete classes. Every other class
@@ -67,7 +70,7 @@ namespace StudentAttendanceSystem
             IUserRepository userRepository = new UserRepository();
 
             // Every service checks the signed-in user's permissions itself; the pages only hide what is not allowed.
-            var access = new Authorizer(userRepository, courseRepository, auth.Session);
+            var access = new Authorizer(userRepository, courseRepository, auth.Session, auth.Audit);
             var studentService = new StudentService(studentRepository, access);
             var courseService = new CourseService(courseRepository, access);
             var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository, access);

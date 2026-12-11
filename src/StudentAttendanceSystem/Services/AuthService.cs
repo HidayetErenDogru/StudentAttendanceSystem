@@ -40,10 +40,12 @@ namespace StudentAttendanceSystem.Services
         private readonly IUserRepository _users;
         private readonly PasswordHasher _hasher;
         private readonly SessionContext _session;
+        private readonly AuditTrail _audit;
         private readonly TimeProvider _clock;
 
-        public AuthService(IUserRepository users, PasswordHasher hasher, SessionContext session, TimeProvider? clock = null)
+        public AuthService(IUserRepository users, PasswordHasher hasher, SessionContext session, AuditTrail audit, TimeProvider? clock = null)
         {
+            _audit = audit ?? throw new ArgumentNullException(nameof(audit));
             _users = users ?? throw new ArgumentNullException(nameof(users));
             _hasher = hasher ?? throw new ArgumentNullException(nameof(hasher));
             _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -54,6 +56,13 @@ namespace StudentAttendanceSystem.Services
 
         /// <summary>The password hasher, shared with user management so both use the same settings.</summary>
         internal PasswordHasher Hasher => _hasher;
+
+        /// <summary>The audit trail, shared with the other services.</summary>
+        internal AuditTrail Audit => _audit;
+
+        /// <summary>An audit entry about the account (sign-in, password).</summary>
+        private void Log(UserAccount? user, AuditAction action, AuditOutcome outcome, string? details) =>
+            _audit.RecordFor(user?.UserID, user?.UserName, action, outcome, user == null ? null : "User", user?.UserID, details);
 
         private DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 
@@ -69,7 +78,10 @@ namespace StudentAttendanceSystem.Services
         public RecoveryCodeResult CreateFirstAdministrator(string? userName, string? displayName, string? password, string? confirmPassword)
         {
             if (!IsSetupRequired())
+            {
+                Log(null, AuditAction.FirstAdministratorCreated, AuditOutcome.Failure, "Refused: already set up");
                 return new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+            }
 
             string name = (userName ?? "").Trim();
             string display = (displayName ?? "").Trim();
@@ -90,9 +102,13 @@ namespace StudentAttendanceSystem.Services
                 CreatedAt = UtcNow,
             };
 
-            return _users.TryAddFirstUser(admin)
-                ? new(ServiceResult.Success(), code)
-                : new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+            if (!_users.TryAddFirstUser(admin))
+            {
+                Log(null, AuditAction.FirstAdministratorCreated, AuditOutcome.Failure, "Refused: already set up");
+                return new(ServiceResult.Invalid(["The application has already been set up. Please sign in."]), null);
+            }
+            Log(admin, AuditAction.FirstAdministratorCreated, AuditOutcome.Success, "Role: Admin");
+            return new(ServiceResult.Success(), code);
         }
 
         // ---- sign-in --------------------------------------------------------------------------
@@ -107,19 +123,30 @@ namespace StudentAttendanceSystem.Services
             if (user == null)
             {
                 _hasher.VerifyDummy(password);
+                // The typed name is not stored: it could be a mistyped password.
+                Log(null, AuditAction.SignIn, AuditOutcome.Failure, "Unknown user name");
                 return SignInResult.Failed(InvalidCredentials);
             }
 
             if (LockedMessage(user) is string locked)
+            {
+                Log(user, AuditAction.SignIn, AuditOutcome.Failure, "Account locked");
                 return SignInResult.Failed(locked);
+            }
 
             var check = _hasher.Verify(password, user.PasswordHash);
             if (check == PasswordVerification.Failed)
+            {
+                Log(user, AuditAction.SignIn, AuditOutcome.Failure, "Wrong password");
                 return SignInResult.Failed(RecordFailure(user) ?? InvalidCredentials);
+            }
 
             // Deactivated accounts get the same message as a wrong password.
             if (!user.IsActive)
+            {
+                Log(user, AuditAction.SignIn, AuditOutcome.Failure, "Account inactive");
                 return SignInResult.Failed(InvalidCredentials);
+            }
 
             if (check == PasswordVerification.SuccessRehashNeeded)
                 _users.SetPassword(user.UserID, _hasher.Hash(password), user.MustChangePassword);
@@ -127,10 +154,16 @@ namespace StudentAttendanceSystem.Services
             _users.RecordSuccessfulLogin(user.UserID, UtcNow);
             var session = new UserSession(user.UserID, user.UserName, user.DisplayName, user.Role);
             _session.Start(session);
+            Log(user, AuditAction.SignIn, AuditOutcome.Success, user.MustChangePassword ? "Password change required" : null);
             return new SignInResult(true, null, session, user.MustChangePassword);
         }
 
-        public void SignOut() => _session.End();
+        public void SignOut()
+        {
+            if (_session.User is { } user)
+                _audit.RecordFor(user.UserID, user.UserName, AuditAction.SignOut, AuditOutcome.Success, "User", user.UserID, null);
+            _session.End();
+        }
 
         // ---- password change and recovery ----------------------------------------------------
 
@@ -140,17 +173,28 @@ namespace StudentAttendanceSystem.Services
             var current = _session.RequireUser();
             var user = _users.GetById(current.UserID);
             if (user == null || !user.IsActive)
+            {
+                _audit.Record(AuditAction.PasswordChanged, AuditOutcome.Failure, "User", current.UserID, "Account no longer active");
                 return ServiceResult.NotFound("This account no longer exists.");
+            }
 
             if (_hasher.Verify(currentPassword ?? "", user.PasswordHash) == PasswordVerification.Failed)
+            {
+                Log(user, AuditAction.PasswordChanged, AuditOutcome.Failure, "Current password incorrect");
                 return ServiceResult.Invalid(["The current password is incorrect."]);
+            }
 
             var errors = ValidateNewPassword(newPassword, confirmPassword, user.UserName);
             if (errors.Count == 0 && newPassword == currentPassword)
                 errors.Add("The new password must be different from the current password.");
-            if (errors.Count > 0) return ServiceResult.Invalid(errors);
+            if (errors.Count > 0)
+            {
+                Log(user, AuditAction.PasswordChanged, AuditOutcome.Failure, "New password rejected by the password policy");
+                return ServiceResult.Invalid(errors);
+            }
 
             _users.SetPassword(user.UserID, _hasher.Hash(newPassword!), mustChangePassword: false);
+            Log(user, AuditAction.PasswordChanged, AuditOutcome.Success, user.MustChangePassword ? "Temporary password replaced" : null);
             return ServiceResult.Success();
         }
 
@@ -169,23 +213,35 @@ namespace StudentAttendanceSystem.Services
             if (user == null || user.RecoveryCodeHash == null)
             {
                 _hasher.VerifyDummy(code);
+                Log(null, AuditAction.PasswordRecovered, AuditOutcome.Failure, "Unknown user name or no recovery code");
                 return new(ServiceResult.Invalid([InvalidRecovery]), null);
             }
 
             if (LockedMessage(user) is string locked)
+            {
+                Log(user, AuditAction.PasswordRecovered, AuditOutcome.Failure, "Account locked");
                 return new(ServiceResult.Invalid([locked]), null);
+            }
 
             if (_hasher.Verify(code, user.RecoveryCodeHash) == PasswordVerification.Failed || !user.IsActive)
+            {
+                Log(user, AuditAction.PasswordRecovered, AuditOutcome.Failure, user.IsActive ? "Wrong recovery code" : "Account inactive");
                 return new(ServiceResult.Invalid([RecordFailure(user) ?? InvalidRecovery]), null);
+            }
 
             // The code is right: now the new password must follow the rules. Nothing is counted
             // as a failure from here on, so the user can simply try another password.
             var errors = ValidateNewPassword(newPassword, confirmPassword, user.UserName);
-            if (errors.Count > 0) return new(ServiceResult.Invalid(errors), null);
+            if (errors.Count > 0)
+            {
+                Log(user, AuditAction.PasswordRecovered, AuditOutcome.Failure, "New password rejected by the password policy");
+                return new(ServiceResult.Invalid(errors), null);
+            }
 
             string next = RecoveryCode.Generate();
             _users.SetPassword(user.UserID, _hasher.Hash(newPassword!), mustChangePassword: false);
             _users.SetRecoveryCodeHash(user.UserID, _hasher.Hash(RecoveryCode.Normalize(next)));
+            Log(user, AuditAction.PasswordRecovered, AuditOutcome.Success, "Password reset with the recovery code; new recovery code issued");
             return new(ServiceResult.Success(), next);
         }
 
@@ -226,6 +282,8 @@ namespace StudentAttendanceSystem.Services
             {
                 user.LockoutUntil = UtcNow + LockoutDuration;
                 _users.RecordFailedLogin(user.UserID, 0, user.LockoutUntil);
+                Log(user, AuditAction.AccountLocked, AuditOutcome.Failure,
+                    $"Locked for {LockoutDuration.TotalMinutes:0} minutes after {MaxFailedAttempts} failed attempts");
                 return LockedMessage(user);
             }
             _users.RecordFailedLogin(user.UserID, failed, null);

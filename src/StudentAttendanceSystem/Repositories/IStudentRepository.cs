@@ -9,6 +9,9 @@ namespace StudentAttendanceSystem.Repositories
         /// <summary>All students, ordered by full name.</summary>
         List<Student> GetAll();
 
+        /// <summary>The student, or null if they do not exist.</summary>
+        Student? GetById(int studentId);
+
         /// <summary>Students enrolled in at least one course of the instructor, ordered by full name.</summary>
         List<Student> GetByInstructor(int userId);
 

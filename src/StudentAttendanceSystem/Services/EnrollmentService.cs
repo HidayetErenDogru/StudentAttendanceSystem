@@ -42,7 +42,15 @@ namespace StudentAttendanceSystem.Services
         public void Save(int courseId, IEnumerable<int> studentIds)
         {
             _access.RequireCourse(Permission.ManageEnrollments, courseId);
-            _enrollments.SetEnrollments(courseId, studentIds);
+            var ids = studentIds.ToHashSet();
+            var before = _enrollments.GetEnrolledStudentIds(courseId);
+            _enrollments.SetEnrollments(courseId, ids);
+
+            var added = ids.Except(before).ToList();
+            var removed = before.Except(ids).ToList();
+            if (added.Count + removed.Count > 0)
+                _access.Audit.Record(AuditAction.EnrollmentsChanged, AuditOutcome.Success, "Course", courseId,
+                    $"Added students: {AuditTrail.Ids(added)}; removed students: {AuditTrail.Ids(removed)}");
         }
     }
 }

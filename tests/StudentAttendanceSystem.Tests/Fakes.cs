@@ -26,6 +26,8 @@ public sealed class FakeStudentRepository : IStudentRepository
     /// <summary>Students the fake instructor may see (set by the test).</summary>
     public HashSet<int> InstructorStudentIds { get; } = new();
 
+    public Student? GetById(int studentId) { Calls++; return Stored.FirstOrDefault(s => s.StudentID == studentId); }
+
     public List<Student> GetByInstructor(int userId) { Calls++; return Stored.Where(s => InstructorStudentIds.Contains(s.StudentID)).ToList(); }
 
     public void Add(Student student)
@@ -147,7 +149,7 @@ public static class TestAccess
         users.Add(account);
         var session = new SessionContext();
         session.Start(new UserSession(account.UserID, account.UserName, account.DisplayName, role));
-        return new Authorizer(users, courses ?? new FakeCourseRepository(), session);
+        return new Authorizer(users, courses ?? new FakeCourseRepository(), session, new AuditTrail(new FakeAuditLogRepository(), session));
     }
 
     /// <summary>The administrator of the test database, signed in (creates them if needed).</summary>
@@ -167,5 +169,32 @@ public static class TestAccess
     }
 
     /// <summary>The checks of the given session against the test database.</summary>
-    public static Authorizer For(SessionContext session) => new(new UserRepository(), new CourseRepository(), session);
+    public static Authorizer For(SessionContext session) =>
+        new(new UserRepository(), new CourseRepository(), session, new AuditTrail(new AuditLogRepository(), session));
+}
+
+/// <summary>An in-memory audit log with the same chaining as the real one.</summary>
+public sealed class FakeAuditLogRepository : IAuditLogRepository
+{
+    public List<AuditEntry> Stored { get; } = new();
+
+    /// <summary>Number of reads (Query, Count, ReadAll, GetUserNames).</summary>
+    public int Reads { get; private set; }
+
+    public AuditEntry Append(AuditRecord record)
+    {
+        long id = Stored.Count + 1;
+        string previous = Stored.Count == 0 ? AuditChain.Genesis : Stored[^1].Hash;
+        var entry = new AuditEntry(id, record.OccurredAtUtc, record.UserID, record.UserName, record.Action, record.Outcome,
+            record.EntityType, record.EntityID, record.Details, previous, AuditChain.Hash(id, previous, record));
+        Stored.Add(entry);
+        return entry;
+    }
+
+    public List<AuditEntry> Query(AuditFilter filter, int limit) { Reads++; return QueryCore(limit); }
+    private List<AuditEntry> QueryCore(int limit) => Stored.AsEnumerable().Reverse().Take(limit).ToList();
+    public int Count(AuditFilter filter) { Reads++; return Stored.Count; }
+    public IEnumerable<AuditEntry> ReadAll() { Reads++; return Stored; }
+    public List<string> GetUserNames() { Reads++; return GetUserNamesCore(); }
+    private List<string> GetUserNamesCore() => Stored.Where(e => e.UserName != null).Select(e => e.UserName!).Distinct().ToList();
 }

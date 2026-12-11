@@ -33,10 +33,10 @@ namespace StudentAttendanceSystem.Services
             _access.Require(Permission.ManageCourses);
             var course = Normalize(input);
             var errors = InputValidator.ValidateCourse(course);
-            if (errors.Count > 0) return ServiceResult.Invalid(errors);
+            if (errors.Count > 0) return Audited(AuditAction.CourseCreated, ServiceResult.Invalid(errors), null);
 
             _courses.Add(course);
-            return ServiceResult.Success();
+            return Audited(AuditAction.CourseCreated, ServiceResult.Success(), course.CourseID);
         }
 
         public ServiceResult Update(Course input)
@@ -44,11 +44,12 @@ namespace StudentAttendanceSystem.Services
             _access.Require(Permission.ManageCourses);
             var course = Normalize(input);
             var errors = InputValidator.ValidateCourse(course);
-            if (errors.Count > 0) return ServiceResult.Invalid(errors);
+            if (errors.Count > 0) return Audited(AuditAction.CourseUpdated, ServiceResult.Invalid(errors), course.CourseID);
 
+            var before = _courses.GetById(course.CourseID);
             return _courses.Update(course) == 0
-                ? ServiceResult.NotFound("This course no longer exists. The list has been refreshed.")
-                : ServiceResult.Success();
+                ? Audited(AuditAction.CourseUpdated, ServiceResult.NotFound("This course no longer exists. The list has been refreshed."), course.CourseID)
+                : Audited(AuditAction.CourseUpdated, ServiceResult.Success(), course.CourseID, ChangedFields(before, course));
         }
 
         /// <summary>How many attendance records would be deleted together with the course.</summary>
@@ -62,9 +63,28 @@ namespace StudentAttendanceSystem.Services
         public ServiceResult Delete(int courseId)
         {
             _access.Require(Permission.ManageCourses);
-            return _courses.Delete(courseId) == 0
+            return Audited(AuditAction.CourseDeleted, _courses.Delete(courseId) == 0
                 ? ServiceResult.NotFound("This course no longer exists. The list has been refreshed.")
-                : ServiceResult.Success();
+                : ServiceResult.Success(), courseId);
+        }
+
+        /// <summary>Writes the audit entry of a change and returns the result unchanged.</summary>
+        private ServiceResult Audited(AuditAction action, ServiceResult result, int? courseId, string? details = null)
+        {
+            _access.Audit.Record(action, AuditTrail.OutcomeOf(result), "Course", courseId > 0 ? courseId : null,
+                result.Succeeded ? details : AuditTrail.ReasonOf(result));
+            return result;
+        }
+
+        /// <summary>Names of the changed fields.</summary>
+        private static string ChangedFields(Course? before, Course after)
+        {
+            if (before == null) return "Fields changed";
+            var names = new List<string>();
+            if (before.CourseCode != after.CourseCode) names.Add("course code");
+            if (before.CourseName != after.CourseName) names.Add("course name");
+            if (before.InstructorName != after.InstructorName) names.Add("instructor name");
+            return names.Count == 0 ? "No fields changed" : "Changed: " + string.Join(", ", names);
         }
 
         /// <summary>

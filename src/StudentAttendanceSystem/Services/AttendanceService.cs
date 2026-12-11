@@ -82,6 +82,7 @@ namespace StudentAttendanceSystem.Services
             }).ToList();
 
             var changes = _attendance.SaveAttendance(records);
+            AuditChanges(sheet, changes);
 
             int courseId = sheet.Course.CourseID;
 
@@ -119,6 +120,26 @@ namespace StudentAttendanceSystem.Services
             }
 
             return new AttendanceSaveResult(records.Count, alert, notices);
+        }
+
+        /// <summary>
+        /// One entry for the records added and one for the records whose status changed, with
+        /// student IDs and statuses only. Saving an unchanged sheet again records nothing.
+        /// </summary>
+        private void AuditChanges(AttendanceSheet sheet, List<AttendanceChange> changes)
+        {
+            string day = sheet.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var created = changes.Where(c => c.PreviousStatus == null).ToList();
+            var changed = changes.Where(c => c.PreviousStatus != null && c.PreviousStatus != c.NewStatus).ToList();
+            if (created.Count > 0)
+                _access.Audit.Record(AuditAction.AttendanceCreated, AuditOutcome.Success, "Course", sheet.Course.CourseID,
+                    $"Lesson {day}: {created.Count} {(created.Count == 1 ? "record" : "records")} " +
+                    $"({created.Count(c => c.NewStatus == AttendanceStatus.Present)} present, {created.Count(c => c.NewStatus == AttendanceStatus.Absent)} absent, {created.Count(c => c.NewStatus == AttendanceStatus.Excused)} excused)");
+            if (changed.Count > 0)
+                _access.Audit.Record(AuditAction.AttendanceChanged, AuditOutcome.Success, "Course", sheet.Course.CourseID,
+                    $"Lesson {day}: " + string.Join(", ", changed.OrderBy(c => c.StudentID).Take(30)
+                        .Select(c => $"student {c.StudentID} {c.PreviousStatus} to {c.NewStatus}")) +
+                    (changed.Count > 30 ? $" and {changed.Count - 30} more" : ""));
         }
 
         public List<AttendanceHistoryItem> GetHistory(int courseId, DateTime? date)

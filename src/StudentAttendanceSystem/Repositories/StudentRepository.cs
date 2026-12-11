@@ -14,6 +14,9 @@ namespace StudentAttendanceSystem.Repositories
         public List<Student> GetAll() =>
             Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students ORDER BY FullName", null);
 
+        public Student? GetById(int studentId) =>
+            Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students WHERE StudentID = @user", studentId) is { Count: 1 } list ? list[0] : null;
+
         public List<Student> GetByInstructor(int userId) =>
             Query(@"SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students
                     WHERE StudentID IN (SELECT E.StudentID FROM Enrollments E
@@ -59,6 +62,7 @@ namespace StudentAttendanceSystem.Repositories
             using var cmd = new SQLiteCommand(sql, conn);
             AddStudentParameters(cmd, s);
             ExecuteTranslatingDuplicates(cmd, s);
+            s.StudentID = (int)conn.LastInsertRowId;
         }
 
         /// <returns>Number of rows updated (0 if the student no longer exists).</returns>

@@ -18,7 +18,45 @@ namespace StudentAttendanceSystem.Data
             new(3, "Add notification log", V3_AddNotificationLog),
             new(4, "Add user accounts", V4_AddUsers),
             new(5, "Assign courses to instructors and protect the last administrator", V5_InstructorsAndLastAdmin),
+            new(6, "Add the append-only audit log", V6_AddAuditLog),
         };
+
+        /// <summary>
+        /// Phase 8.3: the audit log. No foreign keys, so entries stay when users, students or
+        /// courses are deleted. Triggers refuse every UPDATE and DELETE, so entries can only be
+        /// added; each entry is chained to the previous one by a SHA-256 hash (see AuditChain).
+        /// </summary>
+        private static string? V6_AddAuditLog(SQLiteConnection conn, SQLiteTransaction tx)
+        {
+            Execute(conn, tx, @"
+CREATE TABLE AuditLog (
+    AuditID       INTEGER PRIMARY KEY,
+    OccurredAt    TEXT NOT NULL CHECK (OccurredAt LIKE '____-__-__T__:__:__.___Z'),
+    UserID        INTEGER,
+    UserName      TEXT CHECK (UserName IS NULL OR length(UserName) <= 32),
+    Action        TEXT NOT NULL CHECK (length(Action) BETWEEN 1 AND 40),
+    Outcome       TEXT NOT NULL CHECK (Outcome IN ('Success', 'Failure', 'Denied')),
+    EntityType    TEXT CHECK (EntityType IS NULL OR length(EntityType) <= 20),
+    EntityID      INTEGER,
+    Details       TEXT CHECK (Details IS NULL OR length(Details) <= 500),
+    PreviousHash  TEXT NOT NULL CHECK (length(PreviousHash) = 64),
+    Hash          TEXT NOT NULL UNIQUE CHECK (length(Hash) = 64)
+);");
+            Execute(conn, tx, "CREATE INDEX IX_AuditLog_OccurredAt ON AuditLog(OccurredAt);");
+            Execute(conn, tx, "CREATE INDEX IX_AuditLog_User ON AuditLog(UserName);");
+            // INSERT OR REPLACE deletes the conflicting row without firing DELETE triggers, so inserts
+            // are checked too: a new entry must come after the last one and continue its hash chain.
+            Execute(conn, tx, @"
+CREATE TRIGGER TR_AuditLog_AppendOnly BEFORE INSERT ON AuditLog
+WHEN NEW.AuditID IS NULL
+  OR NEW.AuditID <= IFNULL((SELECT MAX(AuditID) FROM AuditLog), 0)
+  OR EXISTS (SELECT 1 FROM AuditLog WHERE Hash = NEW.Hash)
+  OR NEW.PreviousHash IS NOT IFNULL((SELECT Hash FROM AuditLog ORDER BY AuditID DESC LIMIT 1), '" + Models.AuditChain.Genesis + @"')
+BEGIN SELECT RAISE(ABORT, 'AUDIT_LOG_IS_APPEND_ONLY'); END;");
+            Execute(conn, tx, "CREATE TRIGGER TR_AuditLog_NoUpdate BEFORE UPDATE ON AuditLog BEGIN SELECT RAISE(ABORT, 'AUDIT_LOG_IS_APPEND_ONLY'); END;");
+            Execute(conn, tx, "CREATE TRIGGER TR_AuditLog_NoDelete BEFORE DELETE ON AuditLog BEGIN SELECT RAISE(ABORT, 'AUDIT_LOG_IS_APPEND_ONLY'); END;");
+            return null;
+        }
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
         public static int Execute(SQLiteConnection conn, SQLiteTransaction tx, string sql)
