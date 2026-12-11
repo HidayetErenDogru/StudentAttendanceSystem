@@ -46,7 +46,7 @@ same way. Both events are written to the audit log.
 
 **Recovery key.** After signing in, an administrator is shown the recovery key until one
 confirms that it is stored ("Remind me later" is possible); it can be shown again from the
-*Audit Log* page. Every display is recorded in the audit log, the key itself never is.
+*Backup* page. Every display is recorded in the audit log, the key itself never is.
 Instructors can not see it.
 
 **Another computer.** DPAPI ties the key file to this computer. When the database is moved to
@@ -74,6 +74,43 @@ database: the application refuses to open the file instead.
    freed sectors).
 5. **Files that are not the database.** `preferences.json` (theme only) is not encrypted, and
    anything copied out of the program (screenshots, the clipboard) is outside its control.
+
+## Backup and restore
+
+Administrators back up and restore the database on the *Backup* page (permission
+`ManageBackups`; instructors do not see the page).
+
+- **What a backup is:** a copy of the whole database made with SQLite's online backup API,
+  encrypted with the database's key, in `Data\Backups\attendance-{UTC time}.backup`
+  (or a file the administrator chooses). Each backup is written to a temporary file, checked
+  (`integrity_check` and the row count of every table) and only then given its name. A
+  generated name never replaces an existing file.
+- **Automatic backups:** at start-up, when the newest automatic backup is at least a day old;
+  the newest 10 are kept, manual backups are never deleted. A failure does not stop the
+  application and is recorded in the audit log.
+- **Checking before restoring:** a file must open, pass the integrity check, contain the
+  application's tables and not come from a newer version. A backup encrypted with another
+  database's key (another installation) needs that database's recovery key; the restored data
+  is then encrypted with this database's key. An unencrypted copy from an earlier version can
+  be restored and is encrypted and upgraded.
+- **Restoring:** after a confirmation that names what the backup holds, the current database
+  is backed up (`-before-restore`), the backup is copied to a temporary file and checked again,
+  and only then replaces the database in one step. A refused or failed restore changes no data.
+  The user is signed out afterwards, because accounts may differ.
+- **Audit:** backups and restores, and failed attempts, are recorded. The restore entry is
+  written into the restored database's log and names the backup and the before-restore copy.
+
+Limits:
+
+1. **Restoring replaces the audit log too.** Entries written after the backup are only in the
+   before-restore copy. Restoring is an administrator's right, so an administrator can use it
+   to roll the log back; the before-restore copy keeps the evidence as long as it is kept.
+2. **Backups in `Data\Backups` are on the same disk.** They protect against mistakes, not
+   against a disk failure, theft or ransomware: copy backups to another drive regularly.
+3. **Backups are only as safe as the key.** Anyone with a backup and the recovery key can read
+   it; on this computer, any program can (see [Database encryption](#database-encryption)).
+4. **One application at a time.** Restoring while a second copy of the program has the same
+   database open is not supported.
 
 ## Audit log
 
@@ -138,7 +175,8 @@ ordinary file on the local disk:
    in the middle of the log. But the hashes are not secret (there is no key), so a determined
    attacker can recompute the chain after editing it, or **cut off the newest entries**. Neither
    leaves a trace that the application could detect on its own.
-3. **The whole file can be replaced** with an older copy or a backup, or deleted.
+3. **The whole file can be replaced** with an older copy or a backup, or deleted. Restoring a
+   backup in the application does the same, but is recorded (see [Backup and restore](#backup-and-restore)).
 4. **Encryption does not help on the computer itself.** The key is kept on the same computer
    (see [Database encryption](#database-encryption)), so anyone who can run programs there can
    open the database, change it and recompute the hash chain.

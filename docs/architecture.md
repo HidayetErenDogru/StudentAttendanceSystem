@@ -53,7 +53,7 @@ flowchart TB
 | **Forms** | Windows, pages, themed controls, dialogs. No SQL, no business rules. | Services, Models |
 | **Services** | Use cases and rules: validation, the absence limit, which notifications to send, dashboard statistics. | Repository interfaces, Models |
 | **Repositories** | SQL queries behind interfaces; one class per aggregate. | Data, Models |
-| **Data** | Connection string, encryption and its key (DPAPI key file, recovery key), schema creation, versioned migrations, demo data. | Microsoft.Data.Sqlite (SQLite3 Multiple Ciphers) |
+| **Data** | Connection string, encryption and its key (DPAPI key file, recovery key), backups and restore, schema creation, versioned migrations, demo data. | Microsoft.Data.Sqlite (SQLite3 Multiple Ciphers) |
 | **Models** | Plain records shared by all layers. | – |
 
 `Program.CreateMainForm` is the composition root: it creates the repositories, services and

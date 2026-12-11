@@ -95,8 +95,14 @@ tested application while keeping its original purpose, business rules and databa
 **Attendance history**
 - Every saved lesson of a course, filterable by date range, status and student
 
+**Backup and restore** *(administrators)*
+- *Back up now* or to a chosen file; an automatic backup once a day at start-up (newest 10 kept)
+- Every backup is encrypted and checked after writing; the list shows what each one holds
+- Restoring checks the file, backs up the current database first and replaces it in one step;
+  backups of another installation need its recovery key
+
 **Interface**
-- Left navigation menu, `Ctrl+1` … `Ctrl+6` to switch pages
+- Left navigation menu, `Ctrl+1` … `Ctrl+9` to switch pages (the pages of the user's role)
 - Light and dark theme (follows Windows on first start, then remembered)
 - Per-monitor high-DPI support and layouts that adapt to the window size
 - Friendly error, success and confirmation messages; *Cancel* is the default for destructive actions
@@ -256,12 +262,13 @@ dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
 - **Data location:** the database is created as `Data\attendance.db` next to the program, with
   its key file `Data\attendance.db.key` and the theme choice `Data\preferences.json`. Close the
   program and delete the `Data` folder to start again with the demo data.
+- **Backups:** `Data\Backups`, see the *Backup* page. Copy them to another drive regularly.
 - **Recovery key:** after the first sign-in, an administrator is shown the database recovery
   key. Store it away from the computer: it is the only way to open the database on another
-  computer or after Windows is reinstalled. It can be shown again on the *Audit Log* page.
+  computer or after Windows is reinstalled. It can be shown again on the *Backup* page.
 - **Demo data:** a new database contains 10 students and 4 courses. All names and phone
   numbers are fictional (phone numbers use the `0555 000 00xx` range).
-- **Keyboard:** `Ctrl+1` … `Ctrl+6` pages · on *Take Attendance* `P` / `A` / `E` mark the
+- **Keyboard:** `Ctrl+1` … `Ctrl+9` pages · on *Take Attendance* `P` / `A` / `E` mark the
   selected students, `Space` cycles the status · `Esc` closes dialogs.
 
 ## Testing
