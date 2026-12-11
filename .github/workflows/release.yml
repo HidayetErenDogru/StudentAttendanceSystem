@@ -54,7 +54,7 @@ jobs:
             --configuration Release --runtime win-x64 --self-contained false `
             -p:Version=$version -p:DebugType=None -p:ContinuousIntegrationBuild=true `
             --output publish/StudentAttendanceSystem
-          Copy-Item README.md, docs/RELEASE-NOTES.md, THIRD-PARTY-NOTICES.txt publish/StudentAttendanceSystem/
+          Copy-Item LICENSE, README.md, docs/RELEASE-NOTES.md, THIRD-PARTY-NOTICES.txt publish/StudentAttendanceSystem/
           Compress-Archive publish/StudentAttendanceSystem/* "StudentAttendanceSystem-$version-win-x64.zip"
           (Get-FileHash "StudentAttendanceSystem-$version-win-x64.zip" -Algorithm SHA256).Hash.ToLower() +
             "  StudentAttendanceSystem-$version-win-x64.zip" | Out-File -Encoding ascii SHA256SUMS.txt

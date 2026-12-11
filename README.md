@@ -13,9 +13,10 @@
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4">
   <img alt="WinForms" src="https://img.shields.io/badge/UI-WinForms-0078D4">
   <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-003B57">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-740%20passing-2EA44F">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-744%20passing-2EA44F">
   <img alt="Line coverage" src="https://img.shields.io/badge/line%20coverage-88%25-2EA44F">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
 <p align="center">
@@ -56,7 +57,7 @@ tested application while keeping its original purpose, business rules and databa
   through constructors, enforced by architecture tests;
 - a versioned database schema with automatic, backed-up upgrades of existing databases;
 - user accounts with roles, an encrypted database, backups and a tamper-evident audit log;
-- 740 automated tests running against temporary databases, including UI tests of the real window;
+- 744 automated tests running against temporary databases, including UI tests of the real window;
 - a modern single-window interface in English, Turkish and Dutch, with a dashboard, light and
   dark themes and high-DPI support;
 - continuous integration with GitHub Actions and a packaged Windows release.
@@ -221,8 +222,11 @@ temporary database.
 | CI / CD | GitHub Actions on `windows-latest` |
 
 The application uses four runtime NuGet packages: `Microsoft.Data.Sqlite.Core`,
-`SQLite3MC.PCLRaw.bundle`, `ClosedXML` and `PDFsharp-MigraDoc`. Their dependencies are MIT
-licensed except `SixLabors.Fonts` 1.0 (Apache-2.0, used by ClosedXML to measure column widths).
+`SQLite3MC.PCLRaw.bundle`, `ClosedXML` and `PDFsharp-MigraDoc`. With their dependencies they
+are MIT licensed, except `SQLitePCLRaw.core` and `SixLabors.Fonts` 1.0 (used by ClosedXML to
+measure column widths), which are Apache-2.0. `PdfSharp.WPFonts.dll`, which comes with PDFsharp and
+holds Microsoft's Segoe WP fonts without a stated license, is left out of the build: the PDF
+reports use the fonts of Windows.
 
 ## Architecture
 
@@ -431,7 +435,7 @@ dotnet test StudentAttendanceSystem.sln --collect "Code Coverage;Format=cobertur
 
 | | Result |
 |---|---|
-| Tests | **740 passed**, 0 failed, 0 skipped |
+| Tests | **744 passed**, 0 failed, 0 skipped |
 | Build | 0 errors, 0 warnings (`-warnaserror` in CI) |
 | Line coverage | **88.3 %** of the application (Debug build) |
 | Branch coverage | **75.7 %** (Debug build) |
@@ -465,6 +469,7 @@ What the tests cover:
 | Start-up, data folder and demo data | `DataFolderTests`, `DemoDataTests` |
 | Volume: 5,000 students and 500,000 attendance records (dashboard, lists, saving, reports, backup) | `VolumeTests` |
 | Workflows (pinned actions, release version check), package vulnerability check, Dependabot | `DependencySecurityTests`, `WorkflowTests` |
+| MIT license, licenses and notices of every shipped library, release package contents | `LicenseTests` |
 | Regressions of fixed defects | `RegressionTests` |
 | User interface (real window, layout at minimum size, themes, texts, tables) | `FormSmokeTests` |
 
@@ -504,6 +509,9 @@ src/StudentAttendanceSystem/
 tests/StudentAttendanceSystem.Tests/   xUnit tests (temporary databases, UI tests)
 docs/                     architecture, release notes, screenshots, logo
 .github/workflows/        CI and release pipelines
+LICENSE                   MIT License
+THIRD-PARTY-NOTICES.txt   licenses of the included libraries
+global.json               minimum .NET SDK
 ```
 
 ## Known limitations
@@ -550,8 +558,8 @@ docs/                     architecture, release notes, screenshots, logo
 
 ## License
 
-No license has been chosen yet. Until a license file is added, all rights are reserved.
+Licensed under the [MIT License](LICENSE).
 
-The third-party libraries the application uses keep their own licenses (MIT and Apache-2.0);
-their notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which is also part
-of the release package.
+The third-party libraries the application uses keep their own licenses (MIT and Apache-2.0,
+both compatible with the MIT License); their notices are in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Both files are part of the release package.

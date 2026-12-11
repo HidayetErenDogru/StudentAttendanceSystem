@@ -1,31 +1,39 @@
 Third-party software notices
 ============================
 
-Student Attendance Management System includes the following third-party components.
-Each is distributed under the license named below; the license texts follow the list.
+Student Attendance Management System is licensed under the MIT License (see LICENSE). It
+includes the following third-party components. Each is distributed under the license named
+below; the license texts follow the list.
 
-Component                                         Version  License     Copyright / authors
-------------------------------------------------  -------  ----------  -------------------------------------------------
+Component (NuGet package)                          Version  License     Copyright / authors
+-------------------------------------------------  -------  ----------  -------------------------------------------------
 ClosedXML (github.com/ClosedXML/ClosedXML)         0.105.1  MIT         Jan Havlíček, Francois Botha, Aleksei Pankratev,
                                                                         Manuel de Leon, Amir Ghezelbash
 ClosedXML.Parser                                   2.0.0    MIT         Jan Havlíček
-DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework
-                                                   3.1.1    MIT         © Microsoft Corporation
+DocumentFormat.OpenXml                             3.1.1    MIT         © Microsoft Corporation
+DocumentFormat.OpenXml.Framework                   3.1.1    MIT         © Microsoft Corporation
 ExcelNumberFormat (github.com/andersnm/ExcelNumberFormat)
                                                    1.1.0    MIT         ExcelNumberFormat developers
 Microsoft.Data.Sqlite.Core                         11.0.1   MIT         © Microsoft Corporation
-Microsoft.Extensions.DependencyInjection.Abstractions 8.0.2 MIT        .NET Foundation and Contributors
+Microsoft.Extensions.DependencyInjection.Abstractions
+                                                   8.0.2    MIT         .NET Foundation and Contributors
 Microsoft.Extensions.Logging.Abstractions          8.0.3    MIT         .NET Foundation and Contributors
-PDFsharp, PDFsharp-MigraDoc (MigraDoc)             6.2.4    MIT         © empira (PDFsharp Team)
+PDFsharp                                           6.2.4    MIT         © empira (PDFsharp Team)
+PDFsharp-MigraDoc (MigraDoc)                       6.2.4    MIT         © empira (PDFsharp Team)
 RBush.Signed                                       4.0.0    MIT         Copyright © 2017-2024 Turning Code, LLC (and others)
 SixLabors.Fonts                                    1.0.0    Apache-2.0  Copyright © Six Labors and contributors
-SQLite3MC.PCLRaw.bundle, .lib, .provider           2.8.0    MIT         Copyright (c) 2023-2026 Ulrich Telle, et al.
-  (includes SQLite3 Multiple Ciphers, sqlite3mc.dll; SQLite itself is in the public domain)
-SQLitePCLRaw.core, SQLitePCLRaw.batteries_v2       3.0.5    Apache-2.0  Copyright 2014-2025 SourceGear, LLC (Eric Sink)
+SQLite3MC.PCLRaw.bundle                            2.8.0    MIT         Copyright (c) 2023-2026 Ulrich Telle, et al.
+SQLite3MC.PCLRaw.lib                               2.8.0    MIT         Copyright (c) 2023-2026 Ulrich Telle, et al.
+SQLite3MC.PCLRaw.provider                          2.8.0    MIT         Copyright (c) 2023-2026 Ulrich Telle, et al.
+  (SQLite3 Multiple Ciphers 2.8.0 as sqlite3mc.dll, and the SQLitePCLRaw.batteries_v2.dll built
+  for it; SQLite itself, version 3.54.1, is in the public domain)
+SQLitePCLRaw.core                                  3.0.5    Apache-2.0  Copyright 2014-2025 SourceGear, LLC (Eric Sink)
+
+PdfSharp.WPFonts.dll, part of the PDFsharp package, is left out: it contains Microsoft's Segoe WP
+fonts, for which PDFsharp names no license, and the application uses the fonts of Windows.
 
 The application icon, logo and charts are drawn by the application itself; no third-party
 images or fonts are included.
-
 
 MIT License
 ===========

@@ -71,6 +71,11 @@ automatically at the first start, after a backup copy.
 The full list of limitations is in the *Known limitations* section of `README.md`, and the
 security model in `docs/SECURITY.md` of the source repository.
 
+## License
+
+The application is licensed under the MIT License (`LICENSE` in the package). The third-party
+components it includes keep their own licenses, listed in `THIRD-PARTY-NOTICES.txt`.
+
 ## Checksums
 
 `SHA256SUMS.txt` contains the SHA-256 hash of the zip file.

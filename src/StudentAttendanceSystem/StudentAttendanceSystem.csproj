@@ -45,4 +45,17 @@
     <PackageReference Include="SQLite3MC.PCLRaw.bundle" Version="2.8.0" />
   </ItemGroup>
 
+  <!--
+    PdfSharp.WPFonts.dll, part of the PDFsharp package, embeds Microsoft's Segoe WP fonts from an old
+    Windows Phone SDK. PDFsharp names no license for them and advises against using them in production.
+    The application uses the Windows fonts (Arial) and never loads that assembly, so it is not shipped.
+    Only PDFsharp's sample and test helpers (PdfSharp.Snippets, PdfSharp.Quality) refer to it.
+  -->
+  <Target Name="LeaveOutSegoeWPFonts" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)" Condition="'%(Filename)' == 'PdfSharp.WPFonts'" />
+      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="'%(Filename)' == 'PdfSharp.WPFonts'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
