@@ -16,17 +16,20 @@ namespace StudentAttendanceSystem.Services
         private readonly IAttendanceRepository _attendance;
         private readonly INotificationLogRepository _notificationLog;
         private readonly INotificationSender _notifications;
+        private readonly Authorizer _access;
 
         public AttendanceService(
             IEnrollmentRepository enrollments,
             IAttendanceRepository attendance,
             INotificationLogRepository notificationLog,
-            INotificationSender notifications)
+            INotificationSender notifications,
+            Authorizer access)
         {
             _enrollments = enrollments ?? throw new ArgumentNullException(nameof(enrollments));
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
             _notificationLog = notificationLog ?? throw new ArgumentNullException(nameof(notificationLog));
             _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
+            _access = access ?? throw new ArgumentNullException(nameof(access));
         }
 
         /// <summary>
@@ -36,6 +39,7 @@ namespace StudentAttendanceSystem.Services
         public AttendanceSheet LoadSheet(Course course, DateTime date)
         {
             ArgumentNullException.ThrowIfNull(course);
+            _access.RequireCourse(Permission.TakeAttendance, course.CourseID);
 
             var existing = _attendance.GetStatusesByCourseAndDate(course.CourseID, date.Date);
 
@@ -59,6 +63,15 @@ namespace StudentAttendanceSystem.Services
         public AttendanceSaveResult Save(AttendanceSheet sheet)
         {
             ArgumentNullException.ThrowIfNull(sheet);
+            var user = _access.RequireCourse(Permission.TakeAttendance, sheet.Course.CourseID);
+            if (_access.CourseScope(user) != null)
+            {
+                // Instructors may only record students of the lesson: enrolled, or already on its saved sheet.
+                var allowed = _enrollments.GetEnrolledStudentIds(sheet.Course.CourseID);
+                allowed.UnionWith(_attendance.GetStatusesByCourseAndDate(sheet.Course.CourseID, sheet.Date).Keys);
+                if (sheet.Entries.Any(e => !allowed.Contains(e.StudentID)))
+                    throw new AccessDeniedException("The sheet contains students who do not take this course.");
+            }
 
             var records = sheet.Entries.Select(e => new AttendanceRecord
             {
@@ -108,14 +121,23 @@ namespace StudentAttendanceSystem.Services
             return new AttendanceSaveResult(records.Count, alert, notices);
         }
 
-        public List<AttendanceHistoryItem> GetHistory(int courseId, DateTime? date) =>
-            _attendance.GetHistory(courseId, date?.Date);
+        public List<AttendanceHistoryItem> GetHistory(int courseId, DateTime? date)
+        {
+            _access.RequireCourse(Permission.ViewHistory, courseId);
+            return _attendance.GetHistory(courseId, date?.Date);
+        }
 
         /// <summary>Absences the student may still have in the course (negative once the limit is passed).</summary>
-        public int GetRemainingAbsenceRight(int studentId, int courseId) =>
-            AbsencePolicy.RemainingAbsences(_attendance.GetAbsenceCountByStudentAndCourse(studentId, courseId));
+        public int GetRemainingAbsenceRight(int studentId, int courseId)
+        {
+            _access.RequireCourse(Permission.ViewHistory, courseId);
+            return AbsencePolicy.RemainingAbsences(_attendance.GetAbsenceCountByStudentAndCourse(studentId, courseId));
+        }
 
-        public bool IsFailedDueToAbsenteeism(int studentId, int courseId) =>
-            AbsencePolicy.IsFailed(_attendance.GetAbsenceCountByStudentAndCourse(studentId, courseId));
+        public bool IsFailedDueToAbsenteeism(int studentId, int courseId)
+        {
+            _access.RequireCourse(Permission.ViewHistory, courseId);
+            return AbsencePolicy.IsFailed(_attendance.GetAbsenceCountByStudentAndCourse(studentId, courseId));
+        }
     }
 }

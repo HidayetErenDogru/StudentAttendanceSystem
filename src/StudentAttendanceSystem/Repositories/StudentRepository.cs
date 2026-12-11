@@ -11,15 +11,25 @@ namespace StudentAttendanceSystem.Repositories
         /// <summary>Tables with a StudentID foreign key (fixed names, never user input).</summary>
         private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications" };
 
-        public List<Student> GetAll()
+        public List<Student> GetAll() =>
+            Query("SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students ORDER BY FullName", null);
+
+        public List<Student> GetByInstructor(int userId) =>
+            Query(@"SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students
+                    WHERE StudentID IN (SELECT E.StudentID FROM Enrollments E
+                                        JOIN Courses C ON C.CourseID = E.CourseID
+                                        WHERE C.InstructorUserID = @user)
+                    ORDER BY FullName", userId);
+
+        private static List<Student> Query(string sql, int? userId)
         {
             var list = new List<Student>();
 
             using var conn = Database.GetConnection();
             conn.Open();
-            string sql = "SELECT StudentID, StudentNumber, FullName, Department, ClassLevel, PhoneNumber FROM Students ORDER BY FullName";
 
             using var cmd = new SQLiteCommand(sql, conn);
+            if (userId != null) cmd.Parameters.AddWithValue("@user", userId.Value);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {

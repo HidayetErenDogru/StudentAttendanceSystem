@@ -17,9 +17,9 @@ public class RegressionTests : IDisposable
 
     private readonly TestDatabase _db = new();
     private readonly FakeNotificationSender _sender = new();
-    private readonly StudentService _students = new(new StudentRepository());
-    private readonly CourseService _courses = new(new CourseRepository());
-    private readonly EnrollmentService _enrollments = new(new EnrollmentRepository(), new StudentRepository());
+    private readonly StudentService _students = new(new StudentRepository(), TestAccess.DatabaseAdmin());
+    private readonly CourseService _courses = new(new CourseRepository(), TestAccess.DatabaseAdmin());
+    private readonly EnrollmentService _enrollments = new(new EnrollmentRepository(), new StudentRepository(), TestAccess.DatabaseAdmin());
     private readonly AttendanceService _attendance;
 
     public RegressionTests() => _attendance = TestData.CreateAttendanceService(_sender);

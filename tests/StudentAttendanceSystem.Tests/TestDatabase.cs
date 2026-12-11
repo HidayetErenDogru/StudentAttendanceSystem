@@ -75,8 +75,8 @@ public static class TestData
 
     /// <summary>The attendance service wired to the real repositories and the given sender.</summary>
     public static StudentAttendanceSystem.Services.AttendanceService CreateAttendanceService(
-        StudentAttendanceSystem.Services.INotificationSender sender) =>
-        new(new EnrollmentRepository(), new AttendanceRepository(), new NotificationLogRepository(), sender);
+        StudentAttendanceSystem.Services.INotificationSender sender, StudentAttendanceSystem.Services.Authorizer? access = null) =>
+        new(new EnrollmentRepository(), new AttendanceRepository(), new NotificationLogRepository(), sender, access ?? TestAccess.DatabaseAdmin());
 
     /// <summary>Enrolls the students in the course (keeps students who are already enrolled).</summary>
     public static void Enroll(int courseId, params int[] studentIds)

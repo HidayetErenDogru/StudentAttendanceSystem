@@ -10,11 +10,11 @@ public class StudentServiceTests
     private readonly FakeStudentRepository _repo = new();
     private readonly StudentService _service;
 
-    public StudentServiceTests() => _service = new StudentService(_repo);
+    public StudentServiceTests() => _service = new StudentService(_repo, TestAccess.FakeAdmin());
 
     [Fact]
     public void Constructor_requires_a_repository() =>
-        Assert.Throws<ArgumentNullException>(() => new StudentService(null!));
+        Assert.Throws<ArgumentNullException>(() => new StudentService(null!, TestAccess.FakeAdmin()));
 
     [Theory]
     [InlineData("", "Name", "Student Number is required.")]
@@ -109,7 +109,7 @@ public class CourseServiceTests
     private readonly FakeCourseRepository _repo = new();
     private readonly CourseService _service;
 
-    public CourseServiceTests() => _service = new CourseService(_repo);
+    public CourseServiceTests() => _service = new CourseService(_repo, TestAccess.FakeAdmin(_repo));
 
     [Fact]
     public void Add_requires_a_course_name()

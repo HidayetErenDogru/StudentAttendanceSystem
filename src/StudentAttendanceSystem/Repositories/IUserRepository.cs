@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using StudentAttendanceSystem.Models;
 
 namespace StudentAttendanceSystem.Repositories
@@ -32,6 +33,32 @@ namespace StudentAttendanceSystem.Repositories
         void SetPassword(int userId, string passwordHash, bool mustChangePassword);
 
         void SetRecoveryCodeHash(int userId, string? recoveryCodeHash);
+
+        /// <summary>Every account, ordered by display name.</summary>
+        List<UserAccount> GetAll();
+
+        int CountActiveAdministrators();
+
+        /// <returns>Number of rows updated (0 if the account no longer exists).</returns>
+        /// <exception cref="LastAdministratorException">The change would leave no active administrator.</exception>
+        int Update(int userId, string displayName, UserRole role, bool isActive);
+
+        /// <summary>Deletes the account; its courses become unassigned.</summary>
+        /// <returns>Number of rows deleted (0 if the account no longer exists).</returns>
+        /// <exception cref="LastAdministratorException">The account is the last active administrator.</exception>
+        int Delete(int userId);
+    }
+
+    /// <summary>
+    /// Thrown when the database refuses a change that would leave no active administrator
+    /// (the last line of defence behind the check in <c>UserService</c>).
+    /// </summary>
+    public sealed class LastAdministratorException : Exception
+    {
+        public LastAdministratorException(Exception inner)
+            : base("At least one active administrator account is required.", inner)
+        {
+        }
     }
 
     /// <summary>Thrown when a user name is already taken.</summary>

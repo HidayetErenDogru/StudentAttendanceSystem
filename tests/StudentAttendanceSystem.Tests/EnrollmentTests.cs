@@ -20,7 +20,7 @@ public class EnrollmentTests : IDisposable
 
     public EnrollmentTests()
     {
-        _service = new EnrollmentService(_repo, new StudentRepository());
+        _service = new EnrollmentService(_repo, new StudentRepository(), TestAccess.DatabaseAdmin());
         _course = TestData.AddCourse("C1", "Course One");
         _otherCourse = TestData.AddCourse("C2", "Course Two");
         _zeynep = TestData.AddStudent("3", "Zeynep");

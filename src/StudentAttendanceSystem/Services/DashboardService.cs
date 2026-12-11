@@ -67,10 +67,12 @@ namespace StudentAttendanceSystem.Services
         public const int WeekCount = 8;
 
         private readonly IDashboardRepository _repository;
+        private readonly Authorizer _access;
 
-        public DashboardService(IDashboardRepository repository)
+        public DashboardService(IDashboardRepository repository, Authorizer access)
         {
             _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+            _access = access ?? throw new ArgumentNullException(nameof(access));
         }
 
         /// <summary>Share of records marked Present; <c>null</c> when nothing was recorded yet.</summary>
@@ -119,10 +121,13 @@ namespace StudentAttendanceSystem.Services
 
         public DashboardSummary GetSummary()
         {
-            var totals = _repository.GetTotals();
+            // Instructors only see the statistics of the courses assigned to them.
+            var user = _access.Require(Permission.ViewDashboard);
+            int? scope = _access.CourseScope(user);
+            var totals = _repository.GetTotals(scope);
 
             // Students who have at most one absence right left in a course.
-            var rows = _repository.GetStudentsWithAbsences(AbsencePolicy.MaxAllowedAbsences - 1)
+            var rows = _repository.GetStudentsWithAbsences(AbsencePolicy.MaxAllowedAbsences - 1, scope)
                 .Select(a => (Row: a, Risk: RiskFor(a.Absences)))
                 .Where(x => x.Risk != null)
                 .ToList();
@@ -136,7 +141,7 @@ namespace StudentAttendanceSystem.Services
             var riskStudents = rows.Where(x => x.Risk != AbsenceRisk.Failed).Select(x => x.Row.StudentID).Distinct().Count();
             var failedStudents = rows.Where(x => x.Risk == AbsenceRisk.Failed).Select(x => x.Row.StudentID).Distinct().Count();
 
-            var courses = _repository.GetCourseTotals().Select(c =>
+            var courses = _repository.GetCourseTotals(scope).Select(c =>
             {
                 int records = c.Present + c.Absent + c.Excused;
                 return new CourseOverview(c.CourseID, c.CourseCode, c.CourseName, c.InstructorName,
@@ -144,7 +149,7 @@ namespace StudentAttendanceSystem.Services
                     riskByCourse.TryGetValue(c.CourseID, out int n) ? n : 0);
             }).ToList();
 
-            var recent = _repository.GetRecentLessons(RecentLessonCount)
+            var recent = _repository.GetRecentLessons(RecentLessonCount, scope)
                 .Select(l => new RecentLesson(l.CourseName, DateTime.ParseExact(l.AttendanceDate, "yyyy-MM-dd",
                     System.Globalization.CultureInfo.InvariantCulture), l.Present, l.Absent, l.Excused))
                 .ToList();
@@ -158,7 +163,7 @@ namespace StudentAttendanceSystem.Services
                 courses,
                 atRisk,
                 recent,
-                Weeks(_repository.GetDailyTotals(), WeekCount));
+                Weeks(_repository.GetDailyTotals(scope), WeekCount));
         }
     }
 }

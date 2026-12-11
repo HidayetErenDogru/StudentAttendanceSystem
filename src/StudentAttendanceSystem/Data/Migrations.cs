@@ -17,6 +17,7 @@ namespace StudentAttendanceSystem.Data
             new(2, "Add course enrollments", V2_AddEnrollments),
             new(3, "Add notification log", V3_AddNotificationLog),
             new(4, "Add user accounts", V4_AddUsers),
+            new(5, "Assign courses to instructors and protect the last administrator", V5_InstructorsAndLastAdmin),
         };
 
         /// <summary>Runs one SQL statement inside a migration's transaction.</summary>
@@ -151,6 +152,27 @@ CREATE TABLE Users (
     CreatedAt           TEXT NOT NULL,
     LastLoginAt         TEXT
 );");
+            return null;
+        }
+
+        /// <summary>
+        /// Phase 8.2: a course can be assigned to an instructor account (instructors only see their
+        /// own courses). Existing courses stay unassigned until an administrator assigns them.
+        /// The triggers keep at least one active administrator, even against direct SQL changes.
+        /// </summary>
+        private static string? V5_InstructorsAndLastAdmin(SQLiteConnection conn, SQLiteTransaction tx)
+        {
+            Execute(conn, tx, "ALTER TABLE Courses ADD COLUMN InstructorUserID INTEGER REFERENCES Users(UserID) ON DELETE SET NULL;");
+            Execute(conn, tx, "CREATE INDEX IX_Courses_Instructor ON Courses(InstructorUserID);");
+
+            const string lastAdmin = @"
+    WHEN OLD.Role = 'Admin' AND OLD.IsActive = 1
+     AND (SELECT COUNT(*) FROM Users WHERE Role = 'Admin' AND IsActive = 1) = 0
+BEGIN
+    SELECT RAISE(ABORT, 'LAST_ACTIVE_ADMIN');
+END;";
+            Execute(conn, tx, "CREATE TRIGGER TR_Users_KeepLastAdmin_Update AFTER UPDATE OF Role, IsActive ON Users" + lastAdmin);
+            Execute(conn, tx, "CREATE TRIGGER TR_Users_KeepLastAdmin_Delete AFTER DELETE ON Users" + lastAdmin);
             return null;
         }
     }

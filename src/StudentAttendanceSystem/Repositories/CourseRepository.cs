@@ -11,15 +11,22 @@ namespace StudentAttendanceSystem.Repositories
         /// <summary>Tables with a CourseID foreign key (fixed names, never user input).</summary>
         private static readonly string[] DependentTables = { "Attendance", "Enrollments", "Notifications" };
 
-        public List<Course> GetAll()
+        private const string Columns = "CourseID, CourseCode, CourseName, InstructorName, InstructorUserID";
+
+        public List<Course> GetAll() => Query($"SELECT {Columns} FROM Courses ORDER BY CourseName", null);
+
+        public Course? GetById(int courseId) =>
+            Query($"SELECT {Columns} FROM Courses WHERE CourseID = @id", courseId) is { Count: 1 } list ? list[0] : null;
+
+        private static List<Course> Query(string sql, int? courseId)
         {
             var list = new List<Course>();
 
             using var conn = Database.GetConnection();
             conn.Open();
-            string sql = "SELECT CourseID, CourseCode, CourseName, InstructorName FROM Courses ORDER BY CourseName";
 
             using var cmd = new SQLiteCommand(sql, conn);
+            if (courseId != null) cmd.Parameters.AddWithValue("@id", courseId.Value);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
@@ -28,7 +35,8 @@ namespace StudentAttendanceSystem.Repositories
                     CourseID = reader.GetInt32(0),
                     CourseCode = reader.IsDBNull(1) ? null : reader.GetString(1),
                     CourseName = reader.GetString(2),
-                    InstructorName = reader.IsDBNull(3) ? null : reader.GetString(3)
+                    InstructorName = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    InstructorUserID = reader.IsDBNull(4) ? null : reader.GetInt32(4)
                 };
                 list.Add(c);
             }
@@ -78,6 +86,36 @@ namespace StudentAttendanceSystem.Repositories
             using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Attendance WHERE CourseID = @id;", conn);
             cmd.Parameters.AddWithValue("@id", courseId);
             return Convert.ToInt32(cmd.ExecuteScalar());
+        }
+
+        public void AssignToInstructor(int userId, IReadOnlyCollection<int> courseIds, string instructorName)
+        {
+            using var conn = Database.GetConnection();
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                using (var clear = new SQLiteCommand("UPDATE Courses SET InstructorUserID = NULL WHERE InstructorUserID = @user;", conn, tx))
+                {
+                    clear.Parameters.AddWithValue("@user", userId);
+                    clear.ExecuteNonQuery();
+                }
+                foreach (int courseId in courseIds)
+                {
+                    using var assign = new SQLiteCommand(
+                        "UPDATE Courses SET InstructorUserID = @user, InstructorName = @name WHERE CourseID = @course;", conn, tx);
+                    assign.Parameters.AddWithValue("@user", userId);
+                    assign.Parameters.AddWithValue("@name", instructorName);
+                    assign.Parameters.AddWithValue("@course", courseId);
+                    assign.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
         }
 
         /// <summary>

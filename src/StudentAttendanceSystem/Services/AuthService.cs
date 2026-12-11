@@ -52,6 +52,9 @@ namespace StudentAttendanceSystem.Services
 
         public SessionContext Session => _session;
 
+        /// <summary>The password hasher, shared with user management so both use the same settings.</summary>
+        internal PasswordHasher Hasher => _hasher;
+
         private DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 
         /// <summary>True until the first administrator has been created.</summary>

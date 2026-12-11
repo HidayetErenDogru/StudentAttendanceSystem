@@ -9,6 +9,9 @@ namespace StudentAttendanceSystem.Repositories
         /// <summary>All students, ordered by full name.</summary>
         List<Student> GetAll();
 
+        /// <summary>Students enrolled in at least one course of the instructor, ordered by full name.</summary>
+        List<Student> GetByInstructor(int userId);
+
         /// <exception cref="DuplicateStudentNumberException">The student number is already in use.</exception>
         void Add(Student student);
 

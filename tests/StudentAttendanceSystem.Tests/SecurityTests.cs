@@ -41,9 +41,10 @@ public class SecurityTests
     }
 
     [Fact]
-    public void No_account_is_created_anywhere_except_through_first_run_setup()
+    public void Accounts_are_created_only_by_first_run_setup_and_user_management()
     {
-        // Seed data and migrations must not add users; only AuthService creates accounts.
+        // Seed data and migrations must not add users; only AuthService (first administrator) and
+        // UserService (administrators only, checked by the Authorizer) create accounts.
         var offenders = AppSources()
             .Where(f => Regex.IsMatch(f.Code, @"INSERT\s+INTO\s+Users", RegexOptions.IgnoreCase)
                         && !f.File.EndsWith("UserRepository.cs", StringComparison.Ordinal))
@@ -52,10 +53,17 @@ public class SecurityTests
         Assert.Empty(offenders);
 
         var callers = AppSources()
-            .Where(f => Regex.IsMatch(f.Code, @"\.(TryAddFirstUser|Add)\(\s*(admin|user)\b"))
+            .Where(f => Regex.IsMatch(f.Code, @"_users\.(TryAddFirstUser|Add)\("))
             .Select(f => f.File)
             .ToList();
-        Assert.Equal(["Services" + Path.DirectorySeparatorChar + "AuthService.cs"], callers);
+        Assert.Equal(["Services" + Path.DirectorySeparatorChar + "AuthService.cs", "Services" + Path.DirectorySeparatorChar + "UserService.cs"], callers.Order());
+
+        // User management starts every operation with the administrator check.
+        string users = AppSources().Single(f => f.File.EndsWith("UserService.cs", StringComparison.Ordinal)).Code;
+        users = users[users.IndexOf("public class UserService", StringComparison.Ordinal)..];
+        int publicMethods = Regex.Matches(users, @"\n        public (?!const|UserService\()[^\n]*\(").Count;
+        Assert.Equal(7, publicMethods);
+        Assert.Equal(publicMethods, Regex.Matches(users, @"_access\.Require\(Permission\.ManageUsers\)").Count);
     }
 
     [Fact]

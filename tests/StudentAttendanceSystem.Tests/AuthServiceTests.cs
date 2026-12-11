@@ -424,9 +424,9 @@ public class AuthServiceTests : IDisposable
     }
 
     [Fact]
-    public void New_database_is_at_version_4_with_a_users_table()
+    public void New_database_is_at_the_latest_version_with_a_users_table()
     {
-        Assert.Equal(4, Migrations.All.Count);
+        Assert.Equal(5, Migrations.All.Count);
         Assert.Equal(Migrations.All.Count, _db.Scalar("PRAGMA user_version;"));
         Assert.Equal(1, _db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Users';"));
     }
@@ -441,7 +441,7 @@ public class AuthServiceTests : IDisposable
         var report = Database.InitializeDatabase(seedDemoData: false);
 
         Assert.Equal(0, report.FromVersion);
-        Assert.Equal(4, report.ToVersion);
+        Assert.Equal(Migrations.All.Count, report.ToVersion);
         Assert.NotNull(report.BackupPath);
         Assert.Equal(0, legacy.Scalar("SELECT COUNT(*) FROM Users;"));
         Assert.Equal(1, legacy.Scalar("SELECT COUNT(*) FROM Students;"));

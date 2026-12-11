@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data.SQLite;
 using System.Globalization;
 using StudentAttendanceSystem.Data;
@@ -80,6 +81,35 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
             Execute("UPDATE Users SET RecoveryCodeHash = @recovery WHERE UserID = @id;", userId,
                 ("@recovery", (object?)recoveryCodeHash ?? DBNull.Value));
 
+        public List<UserAccount> GetAll()
+        {
+            var list = new List<UserAccount>();
+            using var conn = Database.GetConnection();
+            conn.Open();
+            using var cmd = new SQLiteCommand($"SELECT {Columns} FROM Users ORDER BY DisplayName COLLATE NOCASE, UserName;", conn);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) list.Add(Map(reader));
+            return list;
+        }
+
+        public int CountActiveAdministrators()
+        {
+            using var conn = Database.GetConnection();
+            conn.Open();
+            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Users WHERE Role = 'Admin' AND IsActive = 1;", conn);
+            return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+
+        public int Update(int userId, string displayName, UserRole role, bool isActive) =>
+            Execute("UPDATE Users SET DisplayName = @display, Role = @role, IsActive = @active WHERE UserID = @id;", userId,
+                ("@display", displayName), ("@role", role.ToString()), ("@active", isActive ? 1 : 0));
+
+        public int Delete(int userId) =>
+            Execute("DELETE FROM Users WHERE UserID = @id;", userId);
+
+        /// <summary>Error raised by the V5 triggers that keep one active administrator.</summary>
+        private const string LastAdminTrigger = "LAST_ACTIVE_ADMIN";
+
         private static void AddParameters(SQLiteCommand cmd, UserAccount user)
         {
             cmd.Parameters.AddWithValue("@name", user.UserName);
@@ -92,14 +122,21 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
             cmd.Parameters.AddWithValue("@created", ToDb(user.CreatedAt));
         }
 
-        private static void Execute(string sql, int userId, params (string Name, object Value)[] parameters)
+        private static int Execute(string sql, int userId, params (string Name, object Value)[] parameters)
         {
             using var conn = Database.GetConnection();
             conn.Open();
             using var cmd = new SQLiteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@id", userId);
             foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
-            cmd.ExecuteNonQuery();
+            try
+            {
+                return cmd.ExecuteNonQuery();
+            }
+            catch (SQLiteException ex) when (ex.Message.Contains(LastAdminTrigger, StringComparison.Ordinal))
+            {
+                throw new LastAdministratorException(ex);
+            }
         }
 
         private static UserAccount? QuerySingle(string sql, object value)
@@ -109,9 +146,11 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
             using var cmd = new SQLiteCommand(sql, conn);
             cmd.Parameters.AddWithValue("@value", value);
             using var reader = cmd.ExecuteReader();
-            if (!reader.Read()) return null;
+            return reader.Read() ? Map(reader) : null;
+        }
 
-            return new UserAccount
+        private static UserAccount Map(SQLiteDataReader reader) =>
+            new UserAccount
             {
                 UserID = reader.GetInt32(0),
                 UserName = reader.GetString(1),
@@ -126,7 +165,6 @@ VALUES (@name, @display, @role, @hash, @active, @mustChange, @recovery, @created
                 CreatedAt = FromDb(reader.GetString(10)) ?? DateTime.MinValue,
                 LastLoginAt = FromDb(reader.IsDBNull(11) ? null : reader.GetString(11)),
             };
-        }
 
         private static object ToDb(DateTime? utc) =>
             utc is DateTime t ? (t.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : t.ToUniversalTime()).ToString(TimeFormat, CultureInfo.InvariantCulture) : DBNull.Value;

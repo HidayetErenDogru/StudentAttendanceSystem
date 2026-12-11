@@ -14,9 +14,9 @@ public class StudentCourseScenarioTests : IDisposable
     private static readonly DateTime Day = new(2026, 2, 2);
 
     private readonly TestDatabase _db = new();
-    private readonly StudentService _students = new(new StudentRepository());
-    private readonly CourseService _courses = new(new CourseRepository());
-    private readonly EnrollmentService _enrollments = new(new EnrollmentRepository(), new StudentRepository());
+    private readonly StudentService _students = new(new StudentRepository(), TestAccess.DatabaseAdmin());
+    private readonly CourseService _courses = new(new CourseRepository(), TestAccess.DatabaseAdmin());
+    private readonly EnrollmentService _enrollments = new(new EnrollmentRepository(), new StudentRepository(), TestAccess.DatabaseAdmin());
 
     public void Dispose() => _db.Dispose();
 
@@ -216,8 +216,8 @@ public class StudentCourseScenarioTests : IDisposable
     [Fact]
     public void Enrollment_service_requires_its_repositories()
     {
-        Assert.Throws<ArgumentNullException>(() => new EnrollmentService(null!, new StudentRepository()));
-        Assert.Throws<ArgumentNullException>(() => new EnrollmentService(new EnrollmentRepository(), null!));
-        Assert.Throws<ArgumentNullException>(() => new CourseService(null!));
+        Assert.Throws<ArgumentNullException>(() => new EnrollmentService(null!, new StudentRepository(), TestAccess.FakeAdmin()));
+        Assert.Throws<ArgumentNullException>(() => new EnrollmentService(new EnrollmentRepository(), null!, TestAccess.FakeAdmin()));
+        Assert.Throws<ArgumentNullException>(() => new CourseService(null!, TestAccess.FakeAdmin()));
     }
 }

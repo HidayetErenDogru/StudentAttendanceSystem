@@ -12,7 +12,7 @@ public class DashboardServiceTests : IDisposable
     private static readonly DateTime Monday = new(2026, 3, 2);
 
     private readonly TestDatabase _db = new();
-    private readonly DashboardService _service = new(new DashboardRepository());
+    private readonly DashboardService _service = new(new DashboardRepository(), TestAccess.DatabaseAdmin());
 
     public void Dispose() => _db.Dispose();
 
@@ -127,7 +127,7 @@ public class DashboardServiceTests : IDisposable
 
     [Fact]
     public void Service_requires_a_repository() =>
-        Assert.Throws<ArgumentNullException>(() => new DashboardService(null!));
+        Assert.Throws<ArgumentNullException>(() => new DashboardService(null!, TestAccess.FakeAdmin()));
 }
 
 public class PreferencesTests : IDisposable
@@ -239,7 +239,7 @@ public class WeeklyAttendanceTests
     public void Summary_weeks_come_from_the_saved_attendance()
     {
         using var db = new TestDatabase(seedDemoData: true);
-        var attendance = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), new NotificationLogRepository(), new FakeNotificationSender());
+        var attendance = new AttendanceService(new EnrollmentRepository(), new AttendanceRepository(), new NotificationLogRepository(), new FakeNotificationSender(), TestAccess.DatabaseAdmin());
         var course = new CourseRepository().GetAll()[0];
         foreach (var date in new[] { new DateTime(2026, 3, 10), new DateTime(2026, 3, 24) })
         {
@@ -248,7 +248,7 @@ public class WeeklyAttendanceTests
             attendance.Save(sheet);
         }
 
-        var weeks = new DashboardService(new DashboardRepository()).GetSummary().Weeks;
+        var weeks = new DashboardService(new DashboardRepository(), TestAccess.DatabaseAdmin()).GetSummary().Weeks;
 
         Assert.Equal(3, weeks.Count);
         Assert.Equal((9, 1), (weeks[0].Present, weeks[0].Absent));

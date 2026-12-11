@@ -64,12 +64,16 @@ namespace StudentAttendanceSystem
             IDashboardRepository dashboardRepository = new DashboardRepository();
             INotificationSender notifications = new SimulatedNotificationSender();
 
-            var studentService = new StudentService(studentRepository);
-            var courseService = new CourseService(courseRepository);
-            var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository);
+            IUserRepository userRepository = new UserRepository();
+
+            // Every service checks the signed-in user's permissions itself.
+            var access = new Authorizer(userRepository, courseRepository, auth.Session);
+            var studentService = new StudentService(studentRepository, access);
+            var courseService = new CourseService(courseRepository, access);
+            var enrollmentService = new EnrollmentService(enrollmentRepository, studentRepository, access);
             var attendanceService = new AttendanceService(
-                enrollmentRepository, attendanceRepository, notificationLogRepository, notifications);
-            var dashboardService = new DashboardService(dashboardRepository);
+                enrollmentRepository, attendanceRepository, notificationLogRepository, notifications, access);
+            var dashboardService = new DashboardService(dashboardRepository, access);
 
             var pages = new PageFactory(studentService, courseService, enrollmentService, attendanceService, dashboardService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
