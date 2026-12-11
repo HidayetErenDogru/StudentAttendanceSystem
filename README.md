@@ -132,12 +132,14 @@ temporary database containing the fictional demo data.
 |---|---|
 | Language / runtime | C# 14, .NET 10 (LTS), nullable reference types enabled |
 | User interface | Windows Forms with custom themed controls (no third-party UI library) |
-| Database | SQLite via `System.Data.SQLite.Core` 1.0.119 |
+| Database | SQLite through `Microsoft.Data.Sqlite.Core` 11.0, with the SQLite3 Multiple Ciphers native library (`SQLite3MC.PCLRaw.bundle` 2.8) for encryption |
+| Key protection | Windows DPAPI (`System.Security.Cryptography.ProtectedData`, part of the Windows Desktop runtime) |
 | Charts, icons, logo | Drawn with GDI+ and the Windows icon font – no chart package |
 | Tests | xUnit 2.9, Microsoft.NET.Test.Sdk, built-in Microsoft code coverage |
 | CI / CD | GitHub Actions on `windows-latest` |
 
-The application uses exactly one runtime NuGet package (`System.Data.SQLite.Core`).
+The application uses two runtime NuGet packages: `Microsoft.Data.Sqlite.Core` and
+`SQLite3MC.PCLRaw.bundle`.
 
 ## Architecture
 
@@ -212,6 +214,10 @@ erDiagram
 - The schema version is kept in `PRAGMA user_version`. Older databases are upgraded
   automatically at start-up, **after a backup copy** (`attendance.db.v{n}-{timestamp}.bak`)
   is written next to the database.
+- The file is **encrypted** (ChaCha20-Poly1305). Its key is kept in `attendance.db.key`,
+  protected by Windows DPAPI for this computer; administrators keep a recovery key that opens
+  the database on another computer. A database from an earlier version is encrypted at the
+  first start. Details and limits: [docs/SECURITY.md](docs/SECURITY.md#database-encryption).
 
 ## Getting started
 
@@ -247,9 +253,12 @@ dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
 
 ## Using the application
 
-- **Data location:** the database is created as `Data\attendance.db` next to the program,
-  the theme choice as `Data\preferences.json`. Close the program and delete the `Data`
-  folder to start again with the demo data.
+- **Data location:** the database is created as `Data\attendance.db` next to the program, with
+  its key file `Data\attendance.db.key` and the theme choice `Data\preferences.json`. Close the
+  program and delete the `Data` folder to start again with the demo data.
+- **Recovery key:** after the first sign-in, an administrator is shown the database recovery
+  key. Store it away from the computer: it is the only way to open the database on another
+  computer or after Windows is reinstalled. It can be shown again on the *Audit Log* page.
 - **Demo data:** a new database contains 10 students and 4 courses. All names and phone
   numbers are fictional (phone numbers use the `0555 000 00xx` range).
 - **Keyboard:** `Ctrl+1` … `Ctrl+6` pages · on *Take Attendance* `P` / `A` / `E` mark the
@@ -336,6 +345,9 @@ docs/                     architecture, release notes, screenshots, logo
   multi-user access. Sign-in, roles and the audit log protect the data inside the application,
   but not against someone who can edit the database file directly: see
   [docs/SECURITY.md](docs/SECURITY.md#limitations-direct-access-to-the-sqlite-file).
+- **Encryption protects copies, not this computer.** The key is protected for the computer
+  (DPAPI, every Windows account), so a copy taken elsewhere is unreadable, but programs on the
+  computer itself can open the database. The recovery key can not be changed in the application.
 - **Windows only.** WinForms runs on Windows 10 / 11; the release needs the .NET 10 Desktop
   Runtime (a self-contained package is possible but not provided).
 - **English interface.** Texts and date formats are English on every Windows language;

@@ -53,7 +53,7 @@ flowchart TB
 | **Forms** | Windows, pages, themed controls, dialogs. No SQL, no business rules. | Services, Models |
 | **Services** | Use cases and rules: validation, the absence limit, which notifications to send, dashboard statistics. | Repository interfaces, Models |
 | **Repositories** | SQL queries behind interfaces; one class per aggregate. | Data, Models |
-| **Data** | Connection string, schema creation, versioned migrations, demo data. | System.Data.SQLite |
+| **Data** | Connection string, encryption and its key (DPAPI key file, recovery key), schema creation, versioned migrations, demo data. | Microsoft.Data.Sqlite (SQLite3 Multiple Ciphers) |
 | **Models** | Plain records shared by all layers. | – |
 
 `Program.CreateMainForm` is the composition root: it creates the repositories, services and
@@ -159,6 +159,8 @@ migrations in order, each in its own transaction, and copies the database first
 | 4 | `Users` table – accounts with PBKDF2 password hashes, lockout and recovery codes |
 | 5 | `Courses.InstructorUserID` – courses assigned to instructors; triggers that keep the last active administrator |
 | 6 | `AuditLog` – append-only audit log (triggers refuse UPDATE and DELETE), entries chained by SHA-256 hashes; see [SECURITY.md](SECURITY.md) |
+
+The database file is encrypted independently of the schema version (see [SECURITY.md](SECURITY.md#database-encryption)): a file left unencrypted by an earlier version is encrypted before any migration runs, so every backup that follows is encrypted as well.
 
 ## Business rules
 

@@ -20,6 +20,60 @@ with an SQLite database file; every statement below should be read with that in 
   their next action.
 - The last active administrator can not be demoted, deactivated or deleted (service rule and
   database trigger).
+- Only administrators can see the database recovery key (permission `ManageDatabaseSecurity`).
+
+## Database encryption
+
+The database file `attendance.db` is encrypted with
+[SQLite3 Multiple Ciphers](https://utelle.github.io/SQLite3MultipleCiphers/) (cipher
+ChaCha20-Poly1305). Without the key the file can not be read: it does not even start with the
+SQLite header, and no names, numbers or table definitions appear in it.
+
+| | |
+|---|---|
+| Key | 256 random bits (`RandomNumberGenerator`), one per database, used directly as a raw key (no password, no key derivation) |
+| Where the key is kept | `attendance.db.key` next to the database: JSON holding the key **protected by Windows DPAPI** with the computer's key (`LocalMachine` scope) and application-specific entropy. The key never appears there in clear text |
+| Recovery key | The same key in 11 groups of five characters (Crockford base32, no I, L, O or U, with a 15-bit checksum that catches typing mistakes). Shown to administrators only |
+| Integrity | Every page carries a Poly1305 tag: a changed byte is reported as an error, not read silently |
+| Backups | Schema-upgrade backups (`*.bak`) are copied with the same key, so they are encrypted too |
+
+**Start-up.** A new database is created encrypted. A database left unencrypted by an earlier
+version is encrypted on the first start: the key file is written first, the work is done on a
+copy (`PRAGMA rekey`), the copy is checked (`integrity_check` and the row count of every table)
+and only then replaces the original. If anything fails, the original is left untouched and
+the next start tries again. Unencrypted `*.bak` files next to the database are encrypted the
+same way. Both events are written to the audit log.
+
+**Recovery key.** After signing in, an administrator is shown the recovery key until one
+confirms that it is stored ("Remind me later" is possible); it can be shown again from the
+*Audit Log* page. Every display is recorded in the audit log, the key itself never is.
+Instructors can not see it.
+
+**Another computer.** DPAPI ties the key file to this computer. When the database is moved to
+another computer, Windows is reinstalled or the key file is lost, the application starts with
+*Unlock the database* and asks for the recovery key; with the right one it stores the key for
+the new computer. A missing, unreadable or wrong key never leads to a new key or an empty
+database: the application refuses to open the file instead.
+
+### What encryption does not protect against
+
+1. **Anyone who can use this computer.** `LocalMachine` scope (chosen so that every Windows
+   account on the computer can run the program) means that *any* program running on this
+   computer, under any account, can unprotect the key file. Encryption protects copies of the
+   database taken elsewhere (a stolen disk or laptop backup, a file sent by mistake, a copy on a
+   USB stick) – not the database on the computer itself. NTFS permissions on the folder remain
+   the protection there.
+2. **Administrators of the computer and malware running as the user** can read the key from the
+   key file or from the memory of the running program.
+3. **The recovery key is the master key.** Whoever has it and a copy of the database can read
+   everything. Keep it away from the computer (printed in a safe, or in a password manager).
+   It can not be changed from the application (re-keying is not implemented); if it leaks,
+   export the data and start a new database.
+4. **Old unencrypted copies.** Encrypting an existing database does not erase copies made
+   before (older backups elsewhere, and file contents that SSDs or the file system may keep in
+   freed sectors).
+5. **Files that are not the database.** `preferences.json` (theme only) is not encrypted, and
+   anything copied out of the program (screenshots, the clipboard) is outside its control.
 
 ## Audit log
 
@@ -85,8 +139,9 @@ ordinary file on the local disk:
    attacker can recompute the chain after editing it, or **cut off the newest entries**. Neither
    leaves a trace that the application could detect on its own.
 3. **The whole file can be replaced** with an older copy or a backup, or deleted.
-4. **The file is not encrypted** (planned for Phase 8.4). Anyone who can read it can read the
-   log and every other table.
+4. **Encryption does not help on the computer itself.** The key is kept on the same computer
+   (see [Database encryption](#database-encryption)), so anyone who can run programs there can
+   open the database, change it and recompute the hash chain.
 5. **The clock is the computer's clock.** Times are only as trustworthy as the system time.
 6. **The application has no protection against an administrator of the computer.** Windows
    administrators can read, copy and replace any file.
