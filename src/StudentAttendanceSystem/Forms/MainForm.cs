@@ -17,14 +17,17 @@ namespace StudentAttendanceSystem.Forms
         public const string AppTitle = "Student Attendance Management System";
 
         private readonly PreferencesService _preferences;
+        private readonly AuthService _auth;
         private readonly Dictionary<PageKey, Page> _pages = new();
         private readonly Dictionary<PageKey, NavButton> _nav = new();
         private readonly Panel _content;
 
-        public MainForm(PageFactory pages, PreferencesService preferences)
+        public MainForm(PageFactory pages, PreferencesService preferences, AuthService auth)
         {
             ArgumentNullException.ThrowIfNull(pages);
             _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
+            _auth = auth ?? throw new ArgumentNullException(nameof(auth));
+            User = auth.Session.RequireUser();
 
             SuspendLayout();
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -59,6 +62,23 @@ namespace StudentAttendanceSystem.Forms
         public IReadOnlyDictionary<PageKey, Page> Pages => _pages;
         public IReadOnlyDictionary<PageKey, NavButton> NavButtons => _nav;
         public NavButton ThemeButton { get; private set; } = null!;
+
+        /// <summary>The signed-in user this window was opened for.</summary>
+        public Models.UserSession User { get; }
+
+        public NavButton ChangePasswordButton { get; private set; } = null!;
+        public NavButton SignOutButton { get; private set; } = null!;
+
+        /// <summary>True when the window closed because the user signed out (the sign-in window comes back).</summary>
+        public bool SignedOut { get; private set; }
+
+        /// <summary>Opens the change-password window; returns true when the password was changed. Replaceable in tests.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<IWin32Window, AuthService, bool> ChangePassword { get; set; } = (owner, auth) =>
+        {
+            using var form = new ChangePasswordForm(auth);
+            return form.ShowDialog(owner) == DialogResult.OK;
+        };
 
         public T Page<T>() where T : Page => _pages.Values.OfType<T>().Single();
 
@@ -106,10 +126,68 @@ namespace StudentAttendanceSystem.Forms
             sidebar.Controls.Add(menu);
             sidebar.Controls.Add(section);
             sidebar.Controls.Add(brand);
+            sidebar.Controls.Add(BuildAccountPanel());
             sidebar.Controls.Add(footer);
             sidebar.Controls.Add(themeHost);
             UpdateThemeButton();
             return sidebar;
+        }
+
+        /// <summary>
+        /// Who is signed in (name and role) with two icon buttons, change password and sign out,
+        /// in two short rows above the theme switch, so the menu still fits at the minimum window size.
+        /// </summary>
+        private Control BuildAccountPanel()
+        {
+            var row = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 68, ColumnCount = 3, RowCount = 2, Padding = new Padding(8, 4, 8, 4) };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+            row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            string role = User.IsAdmin ? "Administrator" : "Instructor";
+            var name = new TextLabel(User.DisplayName, TextStyle.Strong) { Dock = DockStyle.Fill, AutoSize = false, AutoEllipsis = true, Margin = new Padding(16, 0, 4, 0), TextAlign = ContentAlignment.BottomLeft };
+            var detail = new TextLabel(role, TextStyle.Small) { Dock = DockStyle.Fill, AutoSize = false, AutoEllipsis = true, Margin = new Padding(16, 0, 4, 0), TextAlign = ContentAlignment.MiddleLeft };
+            UserLabel = name;
+            RoleLabel = detail;
+
+            ChangePasswordButton = new NavButton("Change password", Glyphs.Lock) { IconOnly = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+            ChangePasswordButton.Click += (s, e) => OpenChangePassword();
+            SignOutButton = new NavButton("Sign out", Glyphs.SignOut) { IconOnly = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+            SignOutButton.Click += (s, e) => SignOut();
+
+            _tips.SetToolTip(name, $"{User.DisplayName} ({User.UserName}) · {role}");
+            _tips.SetToolTip(ChangePasswordButton, "Change password");
+            _tips.SetToolTip(SignOutButton, "Sign out");
+
+            row.Controls.Add(name, 0, 0);
+            row.SetColumnSpan(name, 3);
+            row.Controls.Add(detail, 0, 1);
+            row.Controls.Add(ChangePasswordButton, 1, 1);
+            row.Controls.Add(SignOutButton, 2, 1);
+            _tips.SetToolTip(detail, $"{User.DisplayName} ({User.UserName}) · {role}");
+            return row;
+        }
+
+        private readonly ThemedToolTip _tips = new();
+
+        public TextLabel RoleLabel { get; private set; } = null!;
+
+        public TextLabel UserLabel { get; private set; } = null!;
+
+        private void OpenChangePassword()
+        {
+            if (ChangePassword(this, _auth))
+                CurrentPage?.Toast.Show(MessageKind.Success, "Your password was changed.");
+        }
+
+        /// <summary>Closes the window and returns to the sign-in window (unless the current page keeps unsaved work).</summary>
+        public void SignOut()
+        {
+            SignedOut = true;
+            Close();
+            if (!IsDisposed && Visible) SignedOut = false;     // the page asked to stay
         }
 
         protected override void OnLoad(EventArgs e)
@@ -200,7 +278,11 @@ namespace StudentAttendanceSystem.Forms
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) Theme.Changed -= Theme_Changed;
+            if (disposing)
+            {
+                Theme.Changed -= Theme_Changed;
+                _tips.Dispose();
+            }
             base.Dispose(disposing);
         }
 

@@ -307,6 +307,9 @@ namespace StudentAttendanceSystem.Forms
         public const string Calendar = "";
         public const string Chart = "";
         public const string ChevronDown = "";
+        public const string User = "\uE77B";
+        public const string Lock = "\uE72E";
+        public const string SignOut = "\uE7E8";
 
         public static string For(MessageKind kind) => kind switch
         {

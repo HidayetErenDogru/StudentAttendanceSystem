@@ -37,21 +37,24 @@ namespace StudentAttendanceSystem
             var preferences = new JsonPreferencesRepository(PreferencesPath());
             Theme.Set(new PreferencesService(preferences).GetTheme(Theme.SystemTheme()));
 
-            Application.Run(CreateMainForm(new ThemedDialogs(), preferences));
+            // Sign-in comes first: the main window only opens for a signed-in user.
+            var auth = CreateAuthService(new PasswordHasher());
+            Application.Run(new AppShell(auth, () => CreateMainForm(new ThemedDialogs(), preferences, auth)));
         }
 
         /// <summary>User preferences are kept next to the database file.</summary>
         internal static string PreferencesPath() =>
             Path.Combine(Path.GetDirectoryName(Data.Database.GetDatabasePath()) ?? AppContext.BaseDirectory, "preferences.json");
 
-        internal static MainForm CreateMainForm() =>
-            CreateMainForm(new ThemedDialogs(), new JsonPreferencesRepository(PreferencesPath()));
+        /// <summary>Sign-in service with its own session. The hasher is a parameter so tests can use fewer iterations.</summary>
+        internal static AuthService CreateAuthService(PasswordHasher hasher) =>
+            new(new UserRepository(), hasher, new SessionContext());
 
         /// <summary>
         /// Composition root: the only place that knows the concrete classes. Every other class
         /// receives its dependencies through its constructor (Forms -> Services -> Repositories).
         /// </summary>
-        internal static MainForm CreateMainForm(IUserDialogs dialogs, IPreferencesRepository preferences)
+        internal static MainForm CreateMainForm(IUserDialogs dialogs, IPreferencesRepository preferences, AuthService auth)
         {
             IStudentRepository studentRepository = new StudentRepository();
             ICourseRepository courseRepository = new CourseRepository();
@@ -69,7 +72,7 @@ namespace StudentAttendanceSystem
             var dashboardService = new DashboardService(dashboardRepository);
 
             var pages = new PageFactory(studentService, courseService, enrollmentService, attendanceService, dashboardService, dialogs);
-            return new MainForm(pages, new PreferencesService(preferences));
+            return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)

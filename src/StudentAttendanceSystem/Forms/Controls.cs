@@ -416,6 +416,13 @@ namespace StudentAttendanceSystem.Forms
             set { _selected = value; AccessibleDescription = value ? "Current page" : null; Invalidate(); }
         }
 
+        /// <summary>Shows only the icon, centred (the text stays the accessible name and tooltip).</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool IconOnly { get; set; }
+
+        /// <summary>Clicks the item from code (keyboard handling and tests), like Button.PerformClick.</summary>
+        public void PerformClick() => OnClick(EventArgs.Empty);
+
         public void ApplyTheme(Palette palette) => Invalidate();
 
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -440,7 +447,7 @@ namespace StudentAttendanceSystem.Forms
             g.Clear(Draw.BackOf(this));
 
             int h = Font.Height;
-            var box = new Rectangle(h / 2, 2, Width - h, Height - 4);
+            var box = IconOnly ? new Rectangle(1, 2, Width - 2, Height - 4) : new Rectangle(h / 2, 2, Width - h, Height - 4);
             if (_selected || _hover)
                 Draw.RoundedBox(g, box, Math.Max(4, h / 3), _selected ? p.AccentSoft : p.SidebarHover);
             if (_selected)
@@ -456,6 +463,11 @@ namespace StudentAttendanceSystem.Forms
             }
 
             var fore = _selected ? p.AccentText : p.Text;
+            if (IconOnly)
+            {
+                Draw.Glyph(g, Glyph, Theme.Icons, fore, box);
+                return;
+            }
             int x = box.X + h;
             Draw.Glyph(g, Glyph, Theme.Icons, fore, new Rectangle(x, 0, h + 2, Height));
             TextRenderer.DrawText(g, Text, _selected ? Theme.BodyBold : Font, new Rectangle(x + h * 2, 0, Width - x - h * 2, Height), fore,

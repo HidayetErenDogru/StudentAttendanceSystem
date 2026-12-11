@@ -69,7 +69,7 @@ public class UiTests : IDisposable
 
     private MainForm Open(Size? size = null)
     {
-        var form = Program.CreateMainForm(_dialogs, new JsonPreferencesRepository(_prefs));
+        var form = Program.CreateMainForm(_dialogs, new JsonPreferencesRepository(_prefs), TestAuth.SignedInAdmin());
         form.StartPosition = FormStartPosition.Manual;
         form.Location = new Point(-30000, -30000);
         form.ShowInTaskbar = false;

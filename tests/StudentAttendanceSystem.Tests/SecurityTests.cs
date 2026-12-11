@@ -1,0 +1,102 @@
+﻿using System.Text.RegularExpressions;
+using StudentAttendanceSystem.Forms;
+using StudentAttendanceSystem.Services;
+using Xunit;
+
+namespace StudentAttendanceSystem.Tests;
+
+/// <summary>Checks of the source code itself: no built-in credentials, no secrets, no password logging.</summary>
+public class SecurityTests
+{
+    /// <summary>All C# files of the application (not the tests).</summary>
+    private static List<(string File, string Code)> AppSources()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "StudentAttendanceSystem.sln")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        string src = Path.Combine(dir!.FullName, "src", "StudentAttendanceSystem");
+        return Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                     && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .Select(f => (Path.GetRelativePath(src, f), File.ReadAllText(f)))
+            .ToList();
+    }
+
+    [Fact]
+    public void Source_contains_no_hard_coded_passwords_keys_or_tokens()
+    {
+        // An assignment of a non-empty literal to anything called password, secret, key or token,
+        // or a password inside a connection string.
+        var assignment = new Regex(
+            @"(?i)\b\w*(password|passwd|pwd|secret|api_?key|token)\w*\s*(=|:)\s*""[^""\r\n]+""");
+        var connectionPassword = new Regex(@"(?i)""[^""\r\n]*\b(Password|Pwd)\s*=[^""\r\n]*""");
+
+        var offenders = AppSources()
+            .SelectMany(f => assignment.Matches(f.Code).Concat(connectionPassword.Matches(f.Code))
+                .Select(m => $"{f.File}: {m.Value}"))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void No_account_is_created_anywhere_except_through_first_run_setup()
+    {
+        // Seed data and migrations must not add users; only AuthService creates accounts.
+        var offenders = AppSources()
+            .Where(f => Regex.IsMatch(f.Code, @"INSERT\s+INTO\s+Users", RegexOptions.IgnoreCase)
+                        && !f.File.EndsWith("UserRepository.cs", StringComparison.Ordinal))
+            .Select(f => f.File)
+            .ToList();
+        Assert.Empty(offenders);
+
+        var callers = AppSources()
+            .Where(f => Regex.IsMatch(f.Code, @"\.(TryAddFirstUser|Add)\(\s*(admin|user)\b"))
+            .Select(f => f.File)
+            .ToList();
+        Assert.Equal(["Services" + Path.DirectorySeparatorChar + "AuthService.cs"], callers);
+    }
+
+    [Fact]
+    public void Nothing_is_written_to_logs_or_the_console()
+    {
+        var offenders = AppSources()
+            .Where(f => Regex.IsMatch(f.Code, @"\b(Console\.Write|Debug\.Write|Trace\.Write|File\.AppendAllText)"))
+            .Select(f => f.File)
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Every_password_field_is_masked_and_can_not_be_copied()
+    {
+        Sta.Run(() =>
+        {
+            var auth = TestAuth.CreateService();
+            var forms = new AccountForm[]
+            {
+                new SetupForm(auth), new LoginForm(auth), new ChangePasswordForm(auth), new RecoveryForm(auth)
+            };
+            try
+            {
+                foreach (var form in forms)
+                {
+                    var passwordBoxes = Sta.All<InputBox>(form).Where(i => (i.AccessibleName ?? "").Contains("password", StringComparison.OrdinalIgnoreCase)).ToList();
+                    Assert.NotEmpty(passwordBoxes);
+                    Assert.All(passwordBoxes, i =>
+                    {
+                        Assert.True(i.Box.UseSystemPasswordChar, $"{form.GetType().Name}: {i.AccessibleName}");
+                        Assert.False(i.Box.ShortcutsEnabled);
+                        Assert.True(i.Box.MaxLength <= PasswordPolicy.MaximumLength);
+                    });
+                }
+            }
+            finally
+            {
+                foreach (var form in forms) form.Dispose();
+            }
+        });
+    }
+}
