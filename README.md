@@ -102,6 +102,13 @@ tested application while keeping its original purpose, business rules and databa
 **Attendance history**
 - Every saved lesson of a course, filterable by date range, status and student
 
+**Reports**
+- Student attendance summary, course attendance summary and attendance records for any period,
+  for one course or all courses (instructors: their own courses)
+- Shown on screen first, then exported as an **Excel** workbook (typed numbers, percentages and
+  dates, filters), a **PDF** document (landscape A4, header on every page) or a **CSV** file
+- Exports are audited; CSV text that spreadsheets would run as a formula is neutralised
+
 **Backup and restore** *(administrators)*
 - *Back up now* or to a chosen file; an automatic backup once a day at start-up (newest 10 kept)
 - Every backup is encrypted and checked after writing; the list shows what each one holds
@@ -109,7 +116,7 @@ tested application while keeping its original purpose, business rules and databa
   backups of another installation need its recovery key
 
 **Interface**
-- Left navigation menu, `Ctrl+1` … `Ctrl+9` and `Ctrl+0` to switch pages (the pages of the user's role)
+- Left navigation menu, `Ctrl+1` … `Ctrl+9` and `Ctrl+0` to switch pages (the pages of the user's role; the first ten items)
 - Light and dark theme (follows Windows on first start, then remembered)
 - Per-monitor high-DPI support and layouts that adapt to the window size
 - Friendly error, success and confirmation messages; *Cancel* is the default for destructive actions
@@ -147,12 +154,14 @@ temporary database containing the fictional demo data.
 | User interface | Windows Forms with custom themed controls (no third-party UI library) |
 | Database | SQLite through `Microsoft.Data.Sqlite.Core` 11.0, with the SQLite3 Multiple Ciphers native library (`SQLite3MC.PCLRaw.bundle` 2.8) for encryption |
 | Key protection | Windows DPAPI (`System.Security.Cryptography.ProtectedData`, part of the Windows Desktop runtime) |
+| Reports | `ClosedXML` 0.105 (Excel, MIT) and `PDFsharp-MigraDoc` 6.2.4 (PDF, MIT – pinned: PDFsharp 6.5 and later are AGPL-3.0) |
 | Charts, icons, logo | Drawn with GDI+ and the Windows icon font – no chart package |
 | Tests | xUnit 2.9, Microsoft.NET.Test.Sdk, built-in Microsoft code coverage |
 | CI / CD | GitHub Actions on `windows-latest` |
 
-The application uses two runtime NuGet packages: `Microsoft.Data.Sqlite.Core` and
-`SQLite3MC.PCLRaw.bundle`.
+The application uses four runtime NuGet packages: `Microsoft.Data.Sqlite.Core`,
+`SQLite3MC.PCLRaw.bundle`, `ClosedXML` and `PDFsharp-MigraDoc`. Their dependencies are MIT
+licensed except `SixLabors.Fonts` 1.0 (Apache-2.0, used by ClosedXML to measure column widths).
 
 ## Architecture
 
@@ -337,6 +346,7 @@ What the tests cover:
 | Architecture rules (layer dependencies, no SQL in forms) | `ArchitectureTests` |
 | Repositories and SQL constraints | `StudentRepositoryTests`, `CourseRepositoryTests`, `AttendanceRepositoryTests`, `AttendanceUpsertTests`, `EnrollmentTests`, `HistoryTests`, `ForeignKeyAndDeleteTests` |
 | Schema, migrations, backups, legacy databases | `DatabaseTests`, `DatabaseIntegrityTests`, `SchemaMigratorTests`, `OrphanCleanupMigrationTests`, `CompatibilityTests`, `DbDateTests` |
+| Reports | `ReportTests` |
 | Business rules and notifications | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `OutboxTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
 | Regressions of fixed defects | `RegressionTests` |
 | User interface (real window, layout at minimum size, themes, texts) | `FormSmokeTests` |
@@ -359,6 +369,7 @@ src/StudentAttendanceSystem/
 ├── Program.cs            entry point and composition root
 ├── Forms/                main window, pages, themed controls, charts, dialogs, logo
 ├── Services/             use cases and business rules
+├── Reports/              Excel, PDF and CSV report writers
 ├── Repositories/         repository interfaces and SQLite / JSON implementations
 ├── Models/               plain data records
 ├── Data/                 connection, schema, migrations, demo data

@@ -21,6 +21,8 @@ with an SQLite database file; every statement below should be read with that in 
 - The last active administrator can not be demoted, deactivated or deleted (service rule and
   database trigger).
 - Only administrators can see the database recovery key (permission `ManageDatabaseSecurity`).
+- Reports (permission `ExportReports`): administrators report on every course, instructors on
+  their own courses only; asking for another course is refused and audited as `AccessDenied`.
 - Only administrators can see and manage the notification outbox (permission `ManageNotifications`).
   It holds student names, phone numbers and absence messages; sent and cancelled messages are
   deleted after 180 days, failed and waiting ones are kept until an administrator handles them.
@@ -127,6 +129,7 @@ Limits:
 | Attendance | records created (counts per status) and statuses changed (student ID, old and new status) |
 | Users | created, updated, role changed, activated, deactivated, password reset, deleted, courses assigned |
 | Notifications | an administrator retried or cancelled a message (outbox ID) |
+| Reports | every export: report, format, number of rows, period and course ID (never names or the file path) |
 | Access | every refused permission check (`AccessDenied`), with the permission and the course concerned |
 | The log | each integrity check and its result |
 
@@ -199,6 +202,19 @@ Recommended measures for real use:
 - For stronger guarantees, entries would have to leave the computer as they are written (to a
   central log server or a write-once store), or the chain head would have to be signed with a
   key the users do not have. Both are beyond the scope of this local application.
+
+## Exported reports
+
+An exported report is an ordinary file outside the encrypted database: whoever has the file can
+read the names and attendance in it. Store and share it like any other personal data, and delete
+it when it is no longer needed.
+
+- Files are written next to the chosen name first and then moved into place, so a failed export
+  never leaves half a report or damages an existing file.
+- **CSV formula injection:** text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return
+  gets a leading apostrophe, so a spreadsheet shows it instead of running it as a formula. Excel
+  files store such text as text, never as a formula.
+- The Excel and PDF files name the application as their author, not the Windows user.
 
 ## Reporting a problem
 
