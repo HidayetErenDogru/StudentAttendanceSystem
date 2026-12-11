@@ -13,7 +13,7 @@
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4">
   <img alt="WinForms" src="https://img.shields.io/badge/UI-WinForms-0078D4">
   <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-003B57">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-658%20passing-2EA44F">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-661%20passing-2EA44F">
   <img alt="Line coverage" src="https://img.shields.io/badge/line%20coverage-88%25-2EA44F">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
 </p>
@@ -56,7 +56,7 @@ tested application while keeping its original purpose, business rules and databa
   through constructors, enforced by architecture tests;
 - a versioned database schema with automatic, backed-up upgrades of existing databases;
 - user accounts with roles, an encrypted database, backups and a tamper-evident audit log;
-- 658 automated tests running against temporary databases, including UI tests of the real window;
+- 661 automated tests running against temporary databases, including UI tests of the real window;
 - a modern single-window interface in English, Turkish and Dutch, with a dashboard, light and
   dark themes and high-DPI support;
 - continuous integration with GitHub Actions and a packaged Windows release.
@@ -411,7 +411,7 @@ dotnet test StudentAttendanceSystem.sln --collect "Code Coverage;Format=cobertur
 
 | | Result |
 |---|---|
-| Tests | **658 passed**, 0 failed, 0 skipped |
+| Tests | **661 passed**, 0 failed, 0 skipped |
 | Build | 0 errors, 0 warnings (`-warnaserror` in CI) |
 | Line coverage | **88.2 %** of the application (Debug build) |
 | Branch coverage | **75.5 %** (Debug build) |
