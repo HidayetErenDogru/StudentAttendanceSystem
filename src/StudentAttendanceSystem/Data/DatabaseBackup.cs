@@ -46,7 +46,9 @@ namespace StudentAttendanceSystem.Data
         /// <summary>
         /// Backs up the database to <paramref name="destination"/> (default: the backup folder). The
         /// copy is written to a temporary file, checked (integrity and the row count of every table)
-        /// and only then moved to its name; an existing file of that name is replaced.
+        /// and only then moved to its name; an existing file of that name is replaced. Only a name ending
+        /// in <c>.backup</c> is accepted, so a chosen file can never replace the key file, the
+        /// preferences or any other file.
         /// </summary>
         public static BackupInfo Create(BackupKind kind, DateTime nowUtc, string? destination = null)
         {
@@ -54,6 +56,8 @@ namespace StudentAttendanceSystem.Data
             destination = Path.GetFullPath(destination ?? UniquePath(Folder(), DefaultFileName(kind, nowUtc)));
             if (string.Equals(destination, Path.GetFullPath(Database.GetDatabasePath()), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("A backup can not replace the database itself.");
+            if (!destination.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"A backup file name must end in {Extension}, so that it can not replace another file.");
             Directory.CreateDirectory(Path.GetDirectoryName(destination) ?? ".");
 
             string temp = destination + ".writing";

@@ -97,6 +97,36 @@ public class BackupTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Admin().CreateBackup(_db.Path));      // never over the database
     }
 
+    /// <summary>
+    /// Regression (audit D5): only the database itself was refused as a destination, so "back up to
+    /// a file" could replace the key file (the database could then only be opened with the recovery
+    /// key), the preferences or any document. Only names ending in .backup are accepted now.
+    /// </summary>
+    [Theory]
+    [InlineData("key")]
+    [InlineData("preferences.json")]
+    [InlineData("report.xlsx")]
+    public void A_backup_never_replaces_a_file_that_is_not_a_backup(string target)
+    {
+        string folder = Path.Combine(TestDatabase.TempFolder, $"targets-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = target == "key" ? Database.KeyFilePath(_db.Path) : Path.Combine(folder, target);
+            if (target != "key") File.WriteAllText(path, "someone's file");
+            string before = Hash(path);
+
+            var error = Assert.Throws<InvalidOperationException>(() => Admin().CreateBackup(path));
+
+            Assert.Contains("must end in .backup", error.Message);
+            Assert.Equal(before, Hash(path));
+            Assert.False(File.Exists(path + ".writing"));
+            Assert.Equal("Failed: InvalidOperationException", Assert.Single(Entries(AuditAction.BackupCreated)).Details);
+            Assert.Equal(10, new StudentRepository().GetAll().Count);       // the database still opens with its key
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [Fact]
     public void A_failed_backup_is_audited_and_reported()
     {
@@ -257,7 +287,7 @@ public class BackupTests : IDisposable
                 using (var c = new SqliteConnection(DatabaseEncryption.ConnectionString(file, null))) { c.Open(); new SqliteCommand("CREATE TABLE Invoices (x);", c).ExecuteNonQuery(); }
                 break;
             case "newer":
-                var made = Admin().CreateBackup(Path.ChangeExtension(file, ".tmpbackup"));
+                var made = Admin().CreateBackup(Path.ChangeExtension(file, ".newer.backup"));
                 using (var c = new SqliteConnection(Database.ConnectionStringFor(made.Path))) { c.Open(); new SqliteCommand($"PRAGMA user_version = {Migrations.All.Count + 1};", c).ExecuteNonQuery(); }
                 File.Move(made.Path, file, overwrite: true);
                 break;
