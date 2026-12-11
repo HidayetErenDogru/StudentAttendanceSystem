@@ -49,7 +49,7 @@ CREATE TABLE Attendance (
     /// <summary>Runs SQL with a plain connection (no foreign key enforcement), like the old app.</summary>
     public void Execute(string sql)
     {
-        using var conn = new SqliteConnection($"Data Source={Path};Pooling=False;Foreign Keys=False");
+        using var conn = new SqliteConnection(TestSql.ConnectionString(Path));
         conn.Open();
         using var cmd = new SqliteCommand(sql, conn);
         cmd.ExecuteNonQuery();
@@ -57,7 +57,7 @@ CREATE TABLE Attendance (
 
     public static long Scalar(string path, string sql)
     {
-        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
+        using var conn = new SqliteConnection(TestSql.ConnectionString(path));
         conn.Open();
         using var cmd = new SqliteCommand(sql, conn);
         return Convert.ToInt64(cmd.ExecuteScalar());
@@ -69,7 +69,7 @@ CREATE TABLE Attendance (
     public static List<long> AttendanceIds(string path)
     {
         var ids = new List<long>();
-        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
+        using var conn = new SqliteConnection(TestSql.ConnectionString(path));
         conn.Open();
         using var cmd = new SqliteCommand("SELECT AttendanceID FROM Attendance ORDER BY AttendanceID;", conn);
         using var reader = cmd.ExecuteReader();
@@ -83,14 +83,6 @@ CREATE TABLE Attendance (
     public void Dispose()
     {
         Database.UseDatabasePath(null);
-        SqliteConnection.ClearAllPools();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        try
-        {
-            foreach (var backup in Backups()) File.Delete(backup);
-            File.Delete(Path);
-        }
-        catch (IOException) { /* best effort */ }
+        TestSql.DeleteDatabaseFiles(Path);
     }
 }

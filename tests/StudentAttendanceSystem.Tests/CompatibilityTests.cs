@@ -61,7 +61,7 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
 
         // Build the legacy file with a plain connection, the way the old app did
         // (no foreign key enforcement), before the app's Database class sees it.
-        using (var conn = new SqliteConnection($"Data Source={_path};Pooling=False;Foreign Keys=False"))
+        using (var conn = new SqliteConnection(TestSql.ConnectionString(_path)))
         {
             conn.Open();
             using var cmd = new SqliteCommand(LegacySchema, conn);
@@ -75,21 +75,12 @@ VALUES (1, 1, '2025-03-14', 'Present', NULL),
     public void Dispose()
     {
         Database.UseDatabasePath(null);
-        SqliteConnection.ClearAllPools();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        try
-        {
-            File.Delete(_path);
-            foreach (var backup in Directory.GetFiles(TestDatabase.TempFolder, Path.GetFileName(_path) + ".*.bak"))
-                File.Delete(backup);
-        }
-        catch (IOException) { /* best effort */ }
+        TestSql.DeleteDatabaseFiles(_path);
     }
 
     private static long Count(string path, string sql)
     {
-        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
+        using var conn = new SqliteConnection(TestSql.ConnectionString(path));
         conn.Open();
         using var cmd = new SqliteCommand(sql, conn);
         return Convert.ToInt64(cmd.ExecuteScalar());

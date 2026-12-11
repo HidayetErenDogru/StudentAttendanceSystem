@@ -57,10 +57,7 @@ public sealed class TestDatabase : IDisposable
     public void Dispose()
     {
         Database.UseDatabasePath(null);
-        SqliteConnection.ClearAllPools();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        try { File.Delete(Path); } catch (IOException) { /* best effort */ }
+        TestSql.DeleteDatabaseFiles(Path);
     }
 }
 

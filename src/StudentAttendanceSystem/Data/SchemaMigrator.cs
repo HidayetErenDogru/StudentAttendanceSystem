@@ -14,6 +14,12 @@ namespace StudentAttendanceSystem.Data
     public sealed record MigrationReport(int FromVersion, int ToVersion, string? BackupPath, IReadOnlyList<string> Notes)
     {
         public bool Upgraded => ToVersion > FromVersion;
+
+        /// <summary>The file was unencrypted (left by an earlier version) and has been encrypted.</summary>
+        public bool EncryptedExistingDatabase { get; init; }
+
+        /// <summary>Unencrypted backups next to the database that have been encrypted.</summary>
+        public int EncryptedBackups { get; init; }
     }
 
     /// <summary>Thrown when the database file was written by a newer version of the application.</summary>
@@ -98,14 +104,18 @@ namespace StudentAttendanceSystem.Data
             return new MigrationReport(from, LatestVersion, backupPath, notes);
         }
 
-        /// <summary>Copies the database with SQLite's online backup API (consistent even while open).</summary>
+        /// <summary>
+        /// Copies the database with SQLite's online backup API (consistent even while open). The copy
+        /// uses the connection's own settings, so an encrypted database gives an encrypted backup.
+        /// </summary>
         private static string Backup(SqliteConnection conn, string databasePath, int version)
         {
             string folder = Path.GetDirectoryName(Path.GetFullPath(databasePath)) ?? ".";
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
             string backupPath = Path.Combine(folder, $"{Path.GetFileName(databasePath)}.v{version}-{stamp}.bak");
 
-            using var target = new SqliteConnection(Database.ConnectionStringFor(backupPath));
+            var settings = new SqliteConnectionStringBuilder(conn.ConnectionString) { DataSource = backupPath };
+            using var target = new SqliteConnection(settings.ToString());
             target.Open();
             conn.BackupDatabase(target);
             return backupPath;

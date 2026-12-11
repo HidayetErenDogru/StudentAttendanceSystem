@@ -15,7 +15,7 @@ public class SchemaMigratorTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         _path = Path.Combine(_folder, "test.db");
-        _conn = new SqliteConnection($"Data Source={_path};Pooling=False;Foreign Keys=False");
+        _conn = new SqliteConnection(TestSql.ConnectionString(_path));
         _conn.Open();
         Exec("CREATE TABLE T (Id INTEGER PRIMARY KEY, Name TEXT); INSERT INTO T (Name) VALUES ('kept');");
     }
@@ -118,7 +118,7 @@ public class SchemaMigratorTests : IDisposable
 
         Assert.NotNull(report.BackupPath);
         Assert.Matches(@"test\.db\.v0-\d{8}-\d{6}-\d{3}\.bak$", report.BackupPath);
-        using var backup = new SqliteConnection($"Data Source={report.BackupPath};Pooling=False;Foreign Keys=False");
+        using var backup = new SqliteConnection(TestSql.ConnectionString(report.BackupPath));
         backup.Open();
         using var cmd = new SqliteCommand("SELECT Name FROM T;", backup);
         Assert.Equal("kept", cmd.ExecuteScalar());                  // backup holds the data from before the upgrade

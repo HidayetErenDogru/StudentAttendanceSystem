@@ -4,10 +4,18 @@ using System.IO;
 
 namespace StudentAttendanceSystem.Data
 {
+    /// <summary>
+    /// The database file and its encryption. The file is encrypted with SQLite3 Multiple Ciphers
+    /// (ChaCha20-Poly1305) using a random 256-bit key. The key is kept next to the database in
+    /// <c>attendance.db.key</c>, protected by Windows DPAPI for this computer; an administrator
+    /// keeps the same key as a recovery key, which opens the database on another computer.
+    /// </summary>
     public static class Database
     {
         private static readonly string DbFileName = "attendance.db";
         private static string? _databasePathOverride;
+        private static IKeyProtector _protector = DpapiKeyProtector.LocalMachine;
+        private static byte[]? _key;
 
         /// <summary>
         /// Points the application at a different database file (used by automated tests).
@@ -16,6 +24,14 @@ namespace StudentAttendanceSystem.Data
         public static void UseDatabasePath(string? path)
         {
             _databasePathOverride = path;
+            _key = null;
+        }
+
+        /// <summary>Replaces DPAPI (tests simulate "another computer" with it). Null restores DPAPI.</summary>
+        public static void UseKeyProtector(IKeyProtector? protector)
+        {
+            _protector = protector ?? DpapiKeyProtector.LocalMachine;
+            _key = null;
         }
 
         public static string GetDatabasePath()
@@ -32,35 +48,108 @@ namespace StudentAttendanceSystem.Data
             return Path.Combine(dataFolder, DbFileName);
         }
 
+        /// <summary>The key file of a database: <c>attendance.db.key</c> next to <c>attendance.db</c>.</summary>
+        public static string KeyFilePath(string databasePath) => databasePath + ".key";
+
+        private static DatabaseKeyStore KeyStore() => new(KeyFilePath(GetDatabasePath()), _protector);
+
         public static string GetConnectionString() => ConnectionStringFor(GetDatabasePath());
 
         /// <summary>
-        /// Connection string for a database file. Foreign keys are enforced on every connection.
-        /// Pooling is off: each repository call opens and closes its own connection, and a closed
-        /// connection must not keep the file locked (backups, tests that delete their files).
+        /// Connection string for a file encrypted with the current database's key. Foreign keys
+        /// are enforced unless turned off. Pooling is off: each repository call opens and closes
+        /// its own connection, and a closed connection must not keep the file locked.
         /// </summary>
-        public static string ConnectionStringFor(string path) => new SqliteConnectionStringBuilder
-        {
-            DataSource = path,
-            ForeignKeys = true,
-            Pooling = false
-        }.ToString();
+        public static string ConnectionStringFor(string path, bool foreignKeys = true) =>
+            DatabaseEncryption.ConnectionString(path, CurrentKey(), foreignKeys);
 
         public static SqliteConnection GetConnection()
         {
             return new SqliteConnection(GetConnectionString());
         }
 
+        /// <summary>The key of the current database: read from the key file the first time.</summary>
+        /// <exception cref="DatabaseLockedException">The key file is missing or can not be read here.</exception>
+        private static byte[] CurrentKey()
+        {
+            if (_key != null) return _key;
+            _key = KeyStore().TryLoad(out var problem) ?? throw new DatabaseLockedException(problem);
+            return _key;
+        }
+
+        // ---- recovery key ----------------------------------------------------------------------
+
+        /// <summary>The recovery key of the open database (the database key in a form to write down).</summary>
+        public static string GetRecoveryKey() => DatabaseKey.ToRecoveryKey(CurrentKey());
+
+        public static bool IsRecoveryKeyConfirmed() => KeyStore().IsRecoveryKeyConfirmed();
+
+        /// <summary>An administrator confirmed that the recovery key is stored in a safe place.</summary>
+        public static void ConfirmRecoveryKey()
+        {
+            CurrentKey();
+            KeyStore().SetRecoveryKeyConfirmed();
+        }
+
         /// <summary>
-        /// Creates the original tables if needed, upgrades the schema to the latest version
-        /// (backing up an existing file first) and optionally adds demo data to an empty database.
+        /// Opens a database whose key file is missing or can not be read on this computer with the
+        /// recovery key. On success the key is stored for this computer (protected) and true is returned;
+        /// nothing is written when the recovery key is invalid or does not open the database.
         /// </summary>
+        public static bool UnlockWithRecoveryKey(string? recoveryKey)
+        {
+            var key = DatabaseKey.TryParseRecoveryKey(recoveryKey);
+            string path = GetDatabasePath();
+            if (key == null || DatabaseEncryption.Probe(path) != DatabaseFileState.Encrypted || !DatabaseEncryption.KeyOpens(path, key))
+                return false;
+            KeyStore().Save(key, recoveryKeyConfirmed: true);   // the administrator has it: they just typed it
+            _key = key;
+            return true;
+        }
+
+        // ---- opening and upgrading ---------------------------------------------------------------
+
+        /// <summary>
+        /// Opens the database, creating it encrypted if it does not exist and encrypting it (and the
+        /// backups next to it) if an earlier version left it unencrypted. Then creates the original
+        /// tables if needed, upgrades the schema to the latest version (backing up an existing file
+        /// first) and optionally adds demo data to an empty database.
+        /// </summary>
+        /// <exception cref="DatabaseLockedException">The database is encrypted and its key is missing, unreadable or wrong.</exception>
         public static MigrationReport InitializeDatabase(bool seedDemoData = true)
         {
             string dbPath = GetDatabasePath();
+            var store = KeyStore();
+            var state = DatabaseEncryption.Probe(dbPath);
+            var stored = store.TryLoad(out var problem);
+            bool encryptedExisting = false;
 
-            // Opening the connection creates a missing file.
-            bool hadData = File.Exists(dbPath) && new FileInfo(dbPath).Length > 0;
+            if (state == DatabaseFileState.Encrypted)
+            {
+                if (stored == null) throw new DatabaseLockedException(problem);
+                if (!DatabaseEncryption.KeyOpens(dbPath, stored)) throw new DatabaseLockedException(KeyProblem.WrongKey);
+                _key = stored;
+            }
+            else
+            {
+                if (stored == null && problem == KeyProblem.Unreadable)
+                    throw new DatabaseLockedException(problem);     // never overwrite a key file we can not read
+                if (stored == null)
+                {
+                    // The key file is written before anything is encrypted with the key.
+                    stored = DatabaseKey.Generate();
+                    store.Save(stored, recoveryKeyConfirmed: false);
+                }
+                _key = stored;
+                if (state == DatabaseFileState.Plaintext)
+                {
+                    DatabaseEncryption.EncryptFile(dbPath, stored);
+                    encryptedExisting = true;
+                }
+            }
+            int encryptedBackups = DatabaseEncryption.EncryptPlaintextBackups(dbPath, _key);
+
+            bool hadData = state is DatabaseFileState.Plaintext or DatabaseFileState.Encrypted;
 
             using var conn = GetConnection();
             conn.Open();
@@ -107,6 +196,7 @@ CREATE TABLE IF NOT EXISTS Attendance (
 
             // Bring the original (version 0) schema up to date.
             var report = new SchemaMigrator(Migrations.All).Migrate(conn, dbPath, backupBeforeUpgrade: hadData);
+            report = report with { EncryptedExistingDatabase = encryptedExisting, EncryptedBackups = encryptedBackups };
 
             // Seed initial data if tables are empty
             if (seedDemoData && !IsSeeded(conn))

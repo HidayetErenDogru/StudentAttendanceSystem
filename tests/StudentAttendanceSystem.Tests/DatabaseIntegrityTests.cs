@@ -22,7 +22,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     private static List<string> Schema(string path)
     {
         var items = new List<string>();
-        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
+        using var conn = new SqliteConnection(TestSql.ConnectionString(path));
         conn.Open();
         using var cmd = new SqliteCommand(
             "SELECT type || ' ' || name || ': ' || sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name;", conn);
@@ -39,7 +39,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     {
         Assert.Equal(Migrations.All.Count, LegacyDatabase.Scalar(path, "PRAGMA user_version;"));
         Assert.Equal(0, LegacyDatabase.Scalar(path, "SELECT COUNT(*) FROM pragma_foreign_key_check;"));
-        using var conn = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=False");
+        using var conn = new SqliteConnection(TestSql.ConnectionString(path));
         conn.Open();
         using var cmd = new SqliteCommand("PRAGMA integrity_check;", conn);
         Assert.Equal("ok", cmd.ExecuteScalar());
@@ -69,7 +69,8 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
     public void Database_left_at_an_intermediate_version_upgrades_to_the_latest(int stoppedAt)
     {
         using var legacy = new LegacyDatabase(LegacyData);
-        using (var conn = Database.GetConnection())
+        // An earlier (unencrypted) version of the application stopped after migration {stoppedAt}.
+        using (var conn = new SqliteConnection(DatabaseEncryption.ConnectionString(legacy.Path, null)))
         {
             conn.Open();
             new SchemaMigrator(Migrations.All.Take(stoppedAt).ToList()).Migrate(conn, legacy.Path, backupBeforeUpgrade: false);
@@ -78,6 +79,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         var report = Database.InitializeDatabase(seedDemoData: false);
 
         Assert.Equal(stoppedAt, report.FromVersion);
+        Assert.True(report.EncryptedExistingDatabase);
         Assert.Equal(Migrations.All.Count, report.ToVersion);
         Assert.Equal(2, legacy.Scalar("SELECT COUNT(*) FROM Enrollments;"));
         Assert.Equal(1, legacy.Scalar("SELECT COUNT(*) FROM Notifications WHERE Kind='StudentAbsence';"));
@@ -143,10 +145,7 @@ INSERT INTO Attendance (StudentID, CourseID, AttendanceDate, Status) VALUES
         finally
         {
             Database.UseDatabasePath(null);
-            SqliteConnection.ClearAllPools();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            File.Delete(path);
+            TestSql.DeleteDatabaseFiles(path);
         }
     }
 
