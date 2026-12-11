@@ -21,6 +21,9 @@ with an SQLite database file; every statement below should be read with that in 
 - The last active administrator can not be demoted, deactivated or deleted (service rule and
   database trigger).
 - Only administrators can see the database recovery key (permission `ManageDatabaseSecurity`).
+- Only administrators can see and manage the notification outbox (permission `ManageNotifications`).
+  It holds student names, phone numbers and absence messages; sent and cancelled messages are
+  deleted after 180 days, failed and waiting ones are kept until an administrator handles them.
 
 ## Database encryption
 
@@ -123,6 +126,7 @@ Limits:
 | Data | students, courses: created, updated (names of the changed fields), deleted; enrollments: students added and removed |
 | Attendance | records created (counts per status) and statuses changed (student ID, old and new status) |
 | Users | created, updated, role changed, activated, deactivated, password reset, deleted, courses assigned |
+| Notifications | an administrator retried or cancelled a message (outbox ID) |
 | Access | every refused permission check (`AccessDenied`), with the permission and the course concerned |
 | The log | each integrity check and its result |
 

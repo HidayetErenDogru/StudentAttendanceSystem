@@ -26,7 +26,7 @@ flowchart TB
     end
 
     subgraph Repos["Repositories (data access)"]
-        Interfaces["IStudentRepository · ICourseRepository<br/>IEnrollmentRepository · IAttendanceRepository<br/>INotificationLogRepository · IDashboardRepository<br/>IPreferencesRepository"]
+        Interfaces["IStudentRepository · ICourseRepository<br/>IEnrollmentRepository · IAttendanceRepository<br/>INotificationOutboxRepository · IDashboardRepository<br/>IPreferencesRepository"]
         Impl["SQLite implementations<br/>JsonPreferencesRepository"]
     end
 
@@ -63,8 +63,19 @@ services). Tests use the same root with a temporary database and fake dialogs.
 ## Saving attendance
 
 Saving one lesson is a single transaction. Notifications are planned from the changes that
-were actually saved, and a notification log makes sure every student gets at most one SMS
+were actually saved, and the `Notifications` table makes sure every student gets at most one SMS
 and the instructor at most one alert per lesson, even when a status is changed back and forth.
+
+Each notification goes through an **outbox** (transactional outbox pattern): it is written to
+`Outbox` in the same transaction as its once-per-lesson record, and only then sent. Sending is
+`NotificationDispatcher`: it claims due messages under a write lock (`BEGIN IMMEDIATE`, status
+`Sending` with a 2-minute lease), sends them and marks each one `Sent`, or `Pending` with the
+next attempt time (1, 5, 15, 60 minutes), or `Failed` after 5 attempts or a permanent error
+(`NotificationDeliveryException` with `Permanent`). A message whose lease runs out (the program
+stopped while sending) is claimed again, so delivery is *at least once*. The lesson's messages
+are sent right after saving; the main window sends what is due every minute and at start-up;
+administrators manage the outbox on the *Notifications* page (`NotificationService`, permission
+`ManageNotifications`; retry and cancel are audited).
 
 ```mermaid
 sequenceDiagram
@@ -72,7 +83,7 @@ sequenceDiagram
     participant Page as AttendancePage
     participant Service as AttendanceService
     participant Repo as AttendanceRepository
-    participant Log as NotificationLogRepository
+    participant Outbox as NotificationOutboxRepository
     participant Sender as INotificationSender (simulated)
 
     Instructor->>Page: Mark absent / excused, Save
@@ -80,8 +91,10 @@ sequenceDiagram
     Service->>Repo: Save statuses (one transaction, upsert per student)
     Repo-->>Service: Changed rows + absence counts
     Service->>Service: AbsenceNotificationPlanner<br/>(new absences, ≥ 3 absent → instructor alert)
-    Service->>Log: Record notifications not sent before
+    Service->>Outbox: EnqueueOnce (once-per-lesson record + outbox row, one transaction)
+    Service->>Outbox: ClaimDue (this lesson's messages)
     Service->>Sender: Send SMS texts and instructor alert
+    Service->>Outbox: MarkSent, or MarkAttemptFailed (retry later)
     Service-->>Page: AttendanceSaveResult (saved records, notices)
     Page-->>Instructor: One summary window for all notifications
 ```
@@ -159,6 +172,7 @@ migrations in order, each in its own transaction, and copies the database first
 | 4 | `Users` table – accounts with PBKDF2 password hashes, lockout and recovery codes |
 | 5 | `Courses.InstructorUserID` – courses assigned to instructors; triggers that keep the last active administrator |
 | 6 | `AuditLog` – append-only audit log (triggers refuse UPDATE and DELETE), entries chained by SHA-256 hashes; see [SECURITY.md](SECURITY.md) |
+| 7 | `Outbox` – notification outbox: text, phone number, status, attempts, next attempt and last error of every SMS and instructor alert |
 
 The database file is encrypted independently of the schema version (see [SECURITY.md](SECURITY.md#database-encryption)): a file left unencrypted by an earlier version is encrypted before any migration runs, so every backup that follows is encrypted as well.
 

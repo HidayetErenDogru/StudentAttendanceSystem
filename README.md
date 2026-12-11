@@ -24,7 +24,7 @@
 
 > [!IMPORTANT]
 > **SMS sending is simulated.** The application never sends real SMS or any other message.
-> Notification texts are shown in the application and stored in a local log only.
+> Notification texts are shown in the application and kept in a local outbox only.
 
 ---
 
@@ -89,8 +89,15 @@ tested application while keeping its original purpose, business rules and databa
 - After each new absence the student receives an SMS with the number of absences left,
   a final warning, or a failure notice *(simulated)*
 - When **3 or more** students miss the same lesson, the instructor receives an alert *(simulated)*
-- A notification log guarantees at most one SMS per student and one alert per lesson,
+- A notification is created at most once per student (SMS) and once per lesson (instructor alert),
   even if a status is changed back and forth
+
+**Notification outbox** *(administrators)*
+- Every SMS and alert is written to an outbox first, then sent; nothing is lost when sending fails
+- Temporary failures are retried after 1, 5, 15 and 60 minutes (5 attempts); permanent ones
+  (e.g. a rejected phone number) fail at once
+- The *Notifications* page lists every message with its status, attempts and last error;
+  *Send now*, *Retry selected* and *Cancel selected*; waiting messages are sent every minute
 
 **Attendance history**
 - Every saved lesson of a course, filterable by date range, status and student
@@ -102,7 +109,7 @@ tested application while keeping its original purpose, business rules and databa
   backups of another installation need its recovery key
 
 **Interface**
-- Left navigation menu, `Ctrl+1` … `Ctrl+9` to switch pages (the pages of the user's role)
+- Left navigation menu, `Ctrl+1` … `Ctrl+9` and `Ctrl+0` to switch pages (the pages of the user's role)
 - Light and dark theme (follows Windows on first start, then remembered)
 - Per-monitor high-DPI support and layouts that adapt to the window size
 - Friendly error, success and confirmation messages; *Cancel* is the default for destructive actions
@@ -178,6 +185,8 @@ erDiagram
     Courses  ||--o{ Attendance : "records"
     Courses  ||--o{ Notifications : "for lesson of"
     Students |o--o{ Notifications : "receives SMS"
+    Courses  ||--o{ Outbox : "for lesson of"
+    Students |o--o{ Outbox : "SMS to"
 
     Students {
         INTEGER StudentID PK
@@ -213,10 +222,25 @@ erDiagram
         INTEGER StudentID FK
         TEXT SentAt
     }
+    Outbox {
+        INTEGER OutboxID PK
+        TEXT Kind
+        INTEGER CourseID FK
+        TEXT AttendanceDate
+        INTEGER StudentID FK
+        TEXT Body
+        TEXT Status
+        INTEGER Attempts
+        TEXT NextAttemptAt
+        TEXT LastError
+    }
 ```
 
 - One status per student, course and day: `UNIQUE(StudentID, CourseID, AttendanceDate)`.
 - Foreign keys are enforced; deletes remove dependent rows in one transaction.
+- `Notifications` makes each notification unique per lesson; `Outbox` holds its text, phone
+  number and delivery state (`Pending`, `Sending`, `Sent`, `Failed`, `Cancelled`). Sent and
+  cancelled messages are deleted after 180 days.
 - The schema version is kept in `PRAGMA user_version`. Older databases are upgraded
   automatically at start-up, **after a backup copy** (`attendance.db.v{n}-{timestamp}.bak`)
   is written next to the database.
@@ -268,7 +292,7 @@ dotnet publish src/StudentAttendanceSystem/StudentAttendanceSystem.csproj `
   computer or after Windows is reinstalled. It can be shown again on the *Backup* page.
 - **Demo data:** a new database contains 10 students and 4 courses. All names and phone
   numbers are fictional (phone numbers use the `0555 000 00xx` range).
-- **Keyboard:** `Ctrl+1` … `Ctrl+9` pages · on *Take Attendance* `P` / `A` / `E` mark the
+- **Keyboard:** `Ctrl+1` … `Ctrl+9`, `Ctrl+0` pages · on *Take Attendance* `P` / `A` / `E` mark the
   selected students, `Space` cycles the status · `Esc` closes dialogs.
 
 ## Testing
@@ -313,7 +337,7 @@ What the tests cover:
 | Architecture rules (layer dependencies, no SQL in forms) | `ArchitectureTests` |
 | Repositories and SQL constraints | `StudentRepositoryTests`, `CourseRepositoryTests`, `AttendanceRepositoryTests`, `AttendanceUpsertTests`, `EnrollmentTests`, `HistoryTests`, `ForeignKeyAndDeleteTests` |
 | Schema, migrations, backups, legacy databases | `DatabaseTests`, `DatabaseIntegrityTests`, `SchemaMigratorTests`, `OrphanCleanupMigrationTests`, `CompatibilityTests`, `DbDateTests` |
-| Business rules and notifications | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
+| Business rules and notifications | `AttendanceServiceTests`, `AttendanceScenarioTests`, `NotificationTests`, `OutboxTests`, `ValidationTests`, `StudentServiceTests`, `StudentCourseScenarioTests`, `DashboardServiceTests` |
 | Regressions of fixed defects | `RegressionTests` |
 | User interface (real window, layout at minimum size, themes, texts) | `FormSmokeTests` |
 
@@ -347,7 +371,12 @@ docs/                     architecture, release notes, screenshots, logo
 ## Known limitations
 
 - **SMS and instructor alerts are simulated.** There is no SMS gateway; integrating one
-  would mean implementing `INotificationSender`.
+  would mean implementing `INotificationSender`. A real gateway should throw
+  `NotificationDeliveryException` with `permanent: true` for errors that retrying cannot fix.
+- **Notifications are sent at least once, not exactly once.** If the program stops between
+  sending a message and marking it as sent, the message is sent again after 2 minutes. Saving
+  the attendance and creating its notifications are two transactions: if the program stops
+  between them, that lesson's notifications are not created.
 - **Local database.** The SQLite file lives next to the program; there is no network or
   multi-user access. Sign-in, roles and the audit log protect the data inside the application,
   but not against someone who can edit the database file directly: see
