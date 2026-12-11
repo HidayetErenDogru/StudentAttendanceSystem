@@ -89,13 +89,14 @@ public class UiTests : IDisposable
     // ---- main window and navigation ---------------------------------------------------------
 
     [Fact]
-    public void Main_window_opens_on_the_dashboard_with_a_menu_of_six_pages()
+    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_seven_pages()
     {
         Sta.Run(() =>
         {
             using var form = Open();
 
-            Assert.Equal(6, form.NavButtons.Count);
+            Assert.Equal(7, form.NavButtons.Count);
+            Assert.Contains(PageKey.Users, form.NavButtons.Keys);
             Assert.IsType<DashboardPage>(form.CurrentPage);
             Assert.True(form.NavButtons[PageKey.Dashboard].Selected);
             Assert.Equal("Dashboard - Student Attendance Management System", form.Text);
@@ -186,7 +187,7 @@ public class UiTests : IDisposable
             using var form = Open();
             var page = form.Page<DashboardPage>();
             Assert.Equal(("10", "4", "–", "0"), (page.Students.Value, page.Courses.Value, page.Rate.Value, page.Sms.Value));
-            Assert.Equal("40 enrollments in all courses", page.Students.Detail);
+            Assert.Equal("40 enrollments in 4 courses", page.Students.Detail);
             Assert.Equal("SMS SIMULATED", page.Sms.Caption);
             Assert.Empty(page.AttendanceChart.Weeks);
 

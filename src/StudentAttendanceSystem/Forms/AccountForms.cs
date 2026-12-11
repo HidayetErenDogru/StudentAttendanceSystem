@@ -364,9 +364,17 @@ namespace StudentAttendanceSystem.Forms
     public sealed class RecoveryCodeForm : AccountForm
     {
         public RecoveryCodeForm(string code)
-            : base("Recovery code", "If you forget your password, this code lets you choose a new one. " +
-                                    "It is shown only now. Write it down or store it in a password manager, away from this computer.")
+            : this(code, "Recovery code", "If you forget your password, this code lets you choose a new one. " +
+                                          "It is shown only now. Write it down or store it in a password manager, away from this computer.",
+                   "I have stored the recovery code in a safe place", "Recovery code")
         {
+        }
+
+        /// <summary>Shows a one-time secret (a recovery code or a temporary password) that must be stored before closing.</summary>
+        public RecoveryCodeForm(string code, string title, string description, string confirmText, string codeName)
+            : base(title, description)
+        {
+            _codeName = codeName;
             CodeBox = new TextBox
             {
                 Text = code,
@@ -376,11 +384,11 @@ namespace StudentAttendanceSystem.Forms
                 TextAlign = HorizontalAlignment.Center,
                 Width = FieldWidth,
                 Margin = new Padding(0, 0, 0, 12),
-                AccessibleName = "Recovery code"
+                AccessibleName = codeName
             };
             AddControl(CodeBox);
 
-            Stored = new CheckBox { Text = "I have stored the recovery code in a safe place", AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
+            Stored = new CheckBox { Text = confirmText, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
             AddControl(Stored);
 
             var copy = new AppButton("Copy", ButtonKind.Secondary);
@@ -392,6 +400,8 @@ namespace StudentAttendanceSystem.Forms
             ActiveControl = Stored;
         }
 
+        private readonly string _codeName;
+
         public TextBox CodeBox { get; }
         public CheckBox Stored { get; }
         public AppButton ContinueButton { get; }
@@ -402,7 +412,7 @@ namespace StudentAttendanceSystem.Forms
             if (!Stored.Checked && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
-                ShowError("Confirm that you have stored the recovery code before you continue.");
+                ShowError($"Confirm that you have stored the {_codeName.ToLowerInvariant()} before you continue.");
             }
             base.OnFormClosing(e);
         }

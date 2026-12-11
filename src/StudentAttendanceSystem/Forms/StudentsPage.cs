@@ -10,7 +10,7 @@ namespace StudentAttendanceSystem.Forms
     {
         private readonly StudentService _service;
 
-        public StudentsPage(StudentService service, IUserDialogs dialogs)
+        public StudentsPage(StudentService service, IUserDialogs dialogs, bool readOnly = false)
             : base(PageKey.Students, "Students", "Add, edit and remove students. Search by number, name, department or phone.", dialogs,
                 "student",
                 new[]
@@ -24,6 +24,7 @@ namespace StudentAttendanceSystem.Forms
                 "Search students", "All departments")
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
+            if (readOnly) MakeReadOnly("Students of your courses. Only an administrator can add, change or remove students.");
         }
 
         protected override List<Student> LoadAll() => _service.GetAll();

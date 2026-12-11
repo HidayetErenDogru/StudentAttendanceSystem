@@ -21,6 +21,7 @@ namespace StudentAttendanceSystem.Forms
         private List<T> _all = new();
         private string[] _loadedValues = Array.Empty<string>();
         private bool _suppressSelection;
+        private readonly TextLabel _requiredNote;
 
         protected ManagementPage(PageKey key, string title, string subtitle, IUserDialogs dialogs,
             string noun, IEnumerable<EditorField<T>> fields, string searchPlaceholder, string? filterAllText = null)
@@ -121,7 +122,8 @@ namespace StudentAttendanceSystem.Forms
             CancelButton.Click += (s, e) => CancelEditing();
             EditorButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
             EditorButtons.Controls.AddRange(new Control[] { SaveButton, CancelButton });
-            editor.Controls.Add(new TextLabel("* Required", TextStyle.Small) { Margin = new Padding(0, 0, 0, 4) });
+            _requiredNote = new TextLabel("* Required", TextStyle.Small) { Margin = new Padding(0, 0, 0, 4) };
+            editor.Controls.Add(_requiredNote);
 
             // The fields scroll on small windows; the buttons stay visible below them.
             var editorLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 2 };
@@ -206,6 +208,26 @@ namespace StudentAttendanceSystem.Forms
         public AppButton DeleteButton { get; }
         protected FlowLayoutPanel EditorButtons { get; }
 
+        /// <summary>True when the user may only look at the items (see <see cref="MakeReadOnly"/>).</summary>
+        public bool IsReadOnly { get; private set; }
+
+        /// <summary>
+        /// Turns the page into a read-only view for users who may see the items but not change
+        /// them. The services refuse changes anyway; this only hides what would be refused.
+        /// </summary>
+        protected void MakeReadOnly(string subtitle)
+        {
+            IsReadOnly = true;
+            Subtitle.Text = subtitle;
+            NewButton.Visible = false;
+            SaveButton.Visible = false;
+            CancelButton.Visible = false;
+            // The note stays as the last row, so the free space goes below it and not between the fields.
+            _requiredNote.Text = "Read only. Only an administrator can make changes.";
+            foreach (var input in Inputs) input.Box.ReadOnly = true;
+            ShowInEditor(Editing);
+        }
+
         /// <summary>The item being edited, or null while adding a new one.</summary>
         public T? Editing { get; private set; }
 
@@ -283,7 +305,7 @@ namespace StudentAttendanceSystem.Forms
                 ? $"{shown.Count} of {_all.Count} {Noun}s"
                 : $"{_all.Count} {NotificationText.Plural(_all.Count, Noun, Noun + "s")}";
             Grid.EmptyText = _all.Count == 0
-                ? $"No {Noun}s yet. Use \"New {Noun}\" to add the first one."
+                ? (IsReadOnly ? $"No {Noun}s to show yet." : $"No {Noun}s yet. Use \"New {Noun}\" to add the first one.")
                 : $"No {Noun}s match the search.";
         }
 
@@ -328,13 +350,23 @@ namespace StudentAttendanceSystem.Forms
                 Inputs[i].Value = item == null ? "" : _fields[i].Read(item) ?? "";
             _loadedValues = CurrentValues();
 
-            EditorTitle.Text = item == null ? $"New {Noun}" : $"Edit {Noun}";
-            EditorHint.Text = item == null
-                ? $"Fill in the details and select \"Add {Noun}\"."
-                : $"Editing {DisplayName(item)}. Select another row to switch, or \"New {Noun}\" to add one.";
+            if (IsReadOnly)
+            {
+                EditorTitle.Text = $"{Capitalized} details";
+                EditorHint.Text = item == null
+                    ? $"Select a {Noun} in the list to see the details."
+                    : $"{DisplayName(item)}. You can view this {Noun} but not change it.";
+            }
+            else
+            {
+                EditorTitle.Text = item == null ? $"New {Noun}" : $"Edit {Noun}";
+                EditorHint.Text = item == null
+                    ? $"Fill in the details and select \"Add {Noun}\"."
+                    : $"Editing {DisplayName(item)}. Select another row to switch, or \"New {Noun}\" to add one.";
+            }
             SaveButton.Text = item == null ? $"Add {Noun}" : "Save changes";
             CancelButton.Text = item == null ? "Clear" : "Discard changes";
-            DeleteButton.Visible = item != null;
+            DeleteButton.Visible = item != null && !IsReadOnly;
             HideErrors();
             OnEditorChanged(item);
             EditorButtons.PerformLayout();
@@ -354,6 +386,7 @@ namespace StudentAttendanceSystem.Forms
 
         public void StartNew()
         {
+            if (IsReadOnly) return;
             if (Editing == null && !IsDirty) { Inputs[0].Box.Focus(); return; }
             if (IsDirty && !ConfirmDiscard($"this {Noun}")) return;
             _suppressSelection = true;
@@ -392,6 +425,7 @@ namespace StudentAttendanceSystem.Forms
 
         public void SaveEditor()
         {
+            if (IsReadOnly) return;
             var item = Build(Editing == null ? 0 : IdOf(Editing), CurrentValues());
             bool adding = Editing == null;
             ServiceResult? result = null;
@@ -451,7 +485,7 @@ namespace StudentAttendanceSystem.Forms
 
         public void DeleteSelected()
         {
-            if (Editing == null) return;
+            if (Editing == null || IsReadOnly) return;
             var item = Editing;
             int id = IdOf(item);
             int records = 0;

@@ -94,13 +94,14 @@ namespace StudentAttendanceSystem.Forms
                 (PageKey.Enrollments, "Enrollments", Glyphs.Enrollments),
                 (PageKey.Attendance, "Take Attendance", Glyphs.Attendance),
                 (PageKey.History, "Attendance History", Glyphs.History),
-            };
+                (PageKey.Users, "Users", Glyphs.Users),
+            }.Where(item => _pages.ContainsKey(item.Key)).ToArray();
 
             var menu = new Panel { Dock = DockStyle.Top, Height = items.Length * 44 + 8, Padding = new Padding(8, 0, 8, 0) };
             for (int i = items.Length - 1; i >= 0; i--)     // Dock.Top stacks the last added on top
             {
                 var (key, text, glyph) = items[i];
-                var button = new NavButton(text, glyph) { Height = 44, AccessibleDescription = $"Ctrl+{i + 1}" };
+                var button = new NavButton(text, glyph) { Height = 44, Shortcut = $"Ctrl+{i + 1}" };
                 button.Click += (s, e) => Navigate(key);
                 _nav[key] = button;
                 menu.Controls.Add(button);
@@ -201,7 +202,7 @@ namespace StudentAttendanceSystem.Forms
                                 Math.Max(MinimumSize.Height, Math.Min(Height, area.Height * 95 / 100)));
                 CenterToScreen();
             }
-            if (CurrentPage == null) Navigate(PageKey.Dashboard);
+            if (CurrentPage == null && _pages.Count > 0) Navigate(_pages.Keys.Min());
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -213,7 +214,8 @@ namespace StudentAttendanceSystem.Forms
         /// <summary>Shows a page if the current page agrees to be left. Returns false when the user stays.</summary>
         public bool Navigate(PageKey key, object? argument = null)
         {
-            var target = _pages[key];
+            // Pages the user may not open are not created, so they can not be reached by a link either.
+            if (!_pages.TryGetValue(key, out var target)) return false;
             if (CurrentPage != null && CurrentPage != target && !CurrentPage.CanLeave())
                 return false;
 
@@ -231,19 +233,18 @@ namespace StudentAttendanceSystem.Forms
             return true;
         }
 
-        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
+            HandleShortcut(keyData) || base.ProcessCmdKey(ref msg, keyData);
+
+        /// <summary>Ctrl+1 to Ctrl+N open the menu items in their order (only the items of the user's role).</summary>
+        public bool HandleShortcut(Keys keyData)
         {
-            if ((keyData & Keys.Modifiers) == Keys.Control)
-            {
-                int index = (keyData & Keys.KeyCode) - Keys.D1;
-                var keys = _nav.Keys.OrderBy(k => (int)k).ToList();
-                if (index >= 0 && index < keys.Count)
-                {
-                    Navigate(keys[index]);
-                    return true;
-                }
-            }
-            return base.ProcessCmdKey(ref msg, keyData);
+            if ((keyData & Keys.Modifiers) != Keys.Control) return false;
+            int index = (keyData & Keys.KeyCode) - Keys.D1;
+            var keys = _nav.Keys.OrderBy(k => (int)k).ToList();
+            if (index < 0 || index >= keys.Count) return false;
+            Navigate(keys[index]);
+            return true;
         }
 
         public void ToggleTheme()

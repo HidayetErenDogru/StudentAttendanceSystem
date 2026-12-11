@@ -413,7 +413,24 @@ namespace StudentAttendanceSystem.Forms
         public bool Selected
         {
             get => _selected;
-            set { _selected = value; AccessibleDescription = value ? "Current page" : null; Invalidate(); }
+            set { _selected = value; UpdateDescription(); Invalidate(); }
+        }
+
+        /// <summary>Keyboard shortcut announced by screen readers, e.g. "Ctrl+3".</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string? Shortcut
+        {
+            get => _shortcut;
+            set { _shortcut = value; UpdateDescription(); }
+        }
+
+        private string? _shortcut;
+
+        private void UpdateDescription()
+        {
+            var parts = new[] { _selected ? "Current page" : null, _shortcut }.Where(p => p != null);
+            string text = string.Join(", ", parts);
+            AccessibleDescription = text.Length == 0 ? null : text;
         }
 
         /// <summary>Shows only the icon, centred (the text stays the accessible name and tooltip).</summary>

@@ -156,7 +156,7 @@ namespace StudentAttendanceSystem.Forms
             Summary = summary!;
             var t = summary!.Totals;
 
-            Students.SetValue(t.Students.ToString(), $"{t.Enrollments} {NotificationText.Plural(t.Enrollments, "enrollment", "enrollments")} in all courses");
+            Students.SetValue(t.Students.ToString(), $"{t.Enrollments} {NotificationText.Plural(t.Enrollments, "enrollment", "enrollments")} in {t.Courses} {NotificationText.Plural(t.Courses, "course", "courses")}");
             Courses.SetValue(t.Courses.ToString(), $"{t.Lessons} {NotificationText.Plural(t.Lessons, "lesson", "lessons")} recorded");
             Rate.SetValue(summary.AttendanceRate is double r ? Percent(r) : "–",
                 summary.Records == 0 ? "No attendance recorded yet" : $"{t.Present} present of {summary.Records} records");

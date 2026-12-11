@@ -9,8 +9,9 @@ namespace StudentAttendanceSystem.Forms
     public sealed class CoursesPage : ManagementPage<Course>
     {
         private readonly CourseService _service;
+        private readonly bool _canManageEnrollments;
 
-        public CoursesPage(CourseService service, IUserDialogs dialogs)
+        public CoursesPage(CourseService service, IUserDialogs dialogs, bool readOnly = false, bool canManageEnrollments = true)
             : base(PageKey.Courses, "Courses", "Add, edit and remove courses, and choose which students take each course.", dialogs,
                 "course",
                 new[]
@@ -31,13 +32,15 @@ namespace StudentAttendanceSystem.Forms
             };
             EditorButtons.Controls.Add(EnrollmentButton);
             EnrollmentButton.Visible = false;
+            _canManageEnrollments = canManageEnrollments;
+            if (readOnly) MakeReadOnly("The courses assigned to you. Only an administrator can add, change or remove courses.");
         }
 
         public AppButton EnrollmentButton { get; }
 
         protected override void OnEditorChanged(Course? item)
         {
-            if (EnrollmentButton != null) EnrollmentButton.Visible = item != null;
+            if (EnrollmentButton != null) EnrollmentButton.Visible = item != null && _canManageEnrollments;
         }
 
         protected override List<Course> LoadAll() => _service.GetAll();

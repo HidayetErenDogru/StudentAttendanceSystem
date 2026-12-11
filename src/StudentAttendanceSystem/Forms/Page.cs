@@ -11,7 +11,8 @@ namespace StudentAttendanceSystem.Forms
         Courses,
         Enrollments,
         Attendance,
-        History
+        History,
+        Users
     }
 
     /// <summary>A page asks the main window to show another page (optionally with an argument, e.g. a course ID).</summary>

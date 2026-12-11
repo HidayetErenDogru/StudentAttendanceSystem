@@ -66,7 +66,7 @@ namespace StudentAttendanceSystem
 
             IUserRepository userRepository = new UserRepository();
 
-            // Every service checks the signed-in user's permissions itself.
+            // Every service checks the signed-in user's permissions itself; the pages only hide what is not allowed.
             var access = new Authorizer(userRepository, courseRepository, auth.Session);
             var studentService = new StudentService(studentRepository, access);
             var courseService = new CourseService(courseRepository, access);
@@ -74,8 +74,9 @@ namespace StudentAttendanceSystem
             var attendanceService = new AttendanceService(
                 enrollmentRepository, attendanceRepository, notificationLogRepository, notifications, access);
             var dashboardService = new DashboardService(dashboardRepository, access);
+            var userService = new UserService(userRepository, courseRepository, auth.Hasher, access);
 
-            var pages = new PageFactory(studentService, courseService, enrollmentService, attendanceService, dashboardService, dialogs);
+            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 
