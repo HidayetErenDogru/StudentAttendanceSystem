@@ -20,6 +20,8 @@ namespace StudentAttendanceSystem.Forms
         private readonly AuthService _auth;
         private readonly Dictionary<PageKey, Page> _pages = new();
         private readonly Dictionary<PageKey, NavButton> _nav = new();
+        private Panel? _menu;
+        private Control? _sidebar;
         private readonly Panel _content;
 
         public MainForm(PageFactory pages, PreferencesService preferences, AuthService auth)
@@ -95,9 +97,13 @@ namespace StudentAttendanceSystem.Forms
                 (PageKey.Attendance, "Take Attendance", Glyphs.Attendance),
                 (PageKey.History, "Attendance History", Glyphs.History),
                 (PageKey.Users, "Users", Glyphs.Users),
+                (PageKey.AuditLog, "Audit Log", Glyphs.AuditLog),
             }.Where(item => _pages.ContainsKey(item.Key)).ToArray();
 
             var menu = new Panel { Dock = DockStyle.Top, Height = items.Length * 44 + 8, Padding = new Padding(8, 0, 8, 0) };
+            _menu = menu;
+            _sidebar = sidebar;
+            sidebar.Resize += (s, e) => FitMenu();
             for (int i = items.Length - 1; i >= 0; i--)     // Dock.Top stacks the last added on top
             {
                 var (key, text, glyph) = items[i];
@@ -204,6 +210,33 @@ namespace StudentAttendanceSystem.Forms
             }
             if (CurrentPage == null && _pages.Count > 0) Navigate(_pages.Keys.Min());
         }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            FitMenu();
+        }
+
+        /// <summary>
+        /// Menu items are 44 (logical) pixels high, or down to 36 when the window is too low for
+        /// all of them: the account panel with sign-out at the bottom must never be covered.
+        /// </summary>
+        private void FitMenu()
+        {
+            if (_menu == null || _sidebar == null || _nav.Count == 0 || !IsHandleCreated) return;
+            int others = _sidebar.Controls.Cast<Control>().Where(c => c != _menu && c.Visible).Sum(c => c.Height);
+            int free = _sidebar.ClientSize.Height - _sidebar.Padding.Vertical - others - LogicalToDeviceUnits(8);
+            int item = Math.Clamp(free / _nav.Count, LogicalToDeviceUnits(36), LogicalToDeviceUnits(44));
+            foreach (var button in _nav.Values) button.Height = item;
+            _menu.Height = item * _nav.Count + LogicalToDeviceUnits(8);
+        }
+
+        /// <summary>Height of a menu item now (for tests).</summary>
+        public int MenuItemHeight => _nav.Values.FirstOrDefault()?.Height ?? 0;
+
+        /// <summary>True if the account panel (name, password, sign-out) is fully below the menu.</summary>
+        public bool AccountPanelVisible =>
+            _menu != null && SignOutButton.Parent is Control account && account.Top >= _menu.Bottom;
 
         protected override void OnHandleCreated(EventArgs e)
         {

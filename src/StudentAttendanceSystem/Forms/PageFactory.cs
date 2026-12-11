@@ -18,10 +18,11 @@ namespace StudentAttendanceSystem.Forms
         private readonly AttendanceService _attendance;
         private readonly DashboardService _dashboard;
         private readonly UserService _users;
+        private readonly AuditLogService _auditLog;
         private readonly IUserDialogs _dialogs;
 
         public PageFactory(Authorizer access, StudentService students, CourseService courses, EnrollmentService enrollments,
-            AttendanceService attendance, DashboardService dashboard, UserService users, IUserDialogs dialogs)
+            AttendanceService attendance, DashboardService dashboard, UserService users, AuditLogService auditLog, IUserDialogs dialogs)
         {
             _access = access ?? throw new ArgumentNullException(nameof(access));
             _students = students ?? throw new ArgumentNullException(nameof(students));
@@ -30,6 +31,7 @@ namespace StudentAttendanceSystem.Forms
             _attendance = attendance ?? throw new ArgumentNullException(nameof(attendance));
             _dashboard = dashboard ?? throw new ArgumentNullException(nameof(dashboard));
             _users = users ?? throw new ArgumentNullException(nameof(users));
+            _auditLog = auditLog ?? throw new ArgumentNullException(nameof(auditLog));
             _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         }
 
@@ -43,6 +45,7 @@ namespace StudentAttendanceSystem.Forms
         public AttendancePage CreateAttendance() => new(_courses, _attendance, _dialogs);
         public HistoryPage CreateHistory() => new(_courses, _attendance, _dialogs);
         public UsersPage CreateUsers() => new(_users, _access.CurrentUser().UserID, _dialogs);
+        public AuditLogPage CreateAuditLog() => new(_auditLog, _dialogs);
 
         /// <summary>The pages the signed-in user may open, in menu order.</summary>
         public IReadOnlyList<Page> CreateAll()
@@ -55,6 +58,7 @@ namespace StudentAttendanceSystem.Forms
             if (_access.Can(Permission.TakeAttendance)) pages.Add(CreateAttendance());
             if (_access.Can(Permission.ViewHistory)) pages.Add(CreateHistory());
             if (_access.Can(Permission.ManageUsers)) pages.Add(CreateUsers());
+            if (_access.Can(Permission.ViewAuditLog)) pages.Add(CreateAuditLog());
             return pages;
         }
     }

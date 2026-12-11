@@ -28,6 +28,9 @@ namespace StudentAttendanceSystem.Forms
             AttendanceStatus.Present => (p.PresentBack, p.PresentFore),
             AttendanceStatus.Absent => (p.AbsentBack, p.AbsentFore),
             AttendanceStatus.Excused => (p.ExcusedBack, p.ExcusedFore),
+            nameof(AuditOutcome.Success) => (p.PresentBack, p.PresentFore),
+            nameof(AuditOutcome.Failure) => (p.ExcusedBack, p.ExcusedFore),
+            nameof(AuditOutcome.Denied) => (p.AbsentBack, p.AbsentFore),
             _ => (p.SurfaceAlt, p.TextMuted)
         };
     }

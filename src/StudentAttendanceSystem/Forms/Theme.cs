@@ -311,6 +311,7 @@ namespace StudentAttendanceSystem.Forms
         public const string Lock = "\uE72E";
         public const string SignOut = "\uE7E8";
         public const string Users = "\uE716";
+        public const string AuditLog = "\uE9D9";
 
         public static string For(MessageKind kind) => kind switch
         {

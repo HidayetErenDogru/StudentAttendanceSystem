@@ -35,6 +35,9 @@ public static class Sta
         Exception? error = null;
         var thread = new Thread(() =>
         {
+            // An exception in an event handler must fail the test. Without this, Windows Forms
+            // shows its modal "unhandled exception" window (off-screen) and the test run hangs.
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, threadScope: true);
             try { action(); }
             catch (Exception ex) { error = ex; }
         });
@@ -89,13 +92,13 @@ public class UiTests : IDisposable
     // ---- main window and navigation ---------------------------------------------------------
 
     [Fact]
-    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_seven_pages()
+    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_eight_pages()
     {
         Sta.Run(() =>
         {
             using var form = Open();
 
-            Assert.Equal(7, form.NavButtons.Count);
+            Assert.Equal(8, form.NavButtons.Count);
             Assert.Contains(PageKey.Users, form.NavButtons.Keys);
             Assert.IsType<DashboardPage>(form.CurrentPage);
             Assert.True(form.NavButtons[PageKey.Dashboard].Selected);

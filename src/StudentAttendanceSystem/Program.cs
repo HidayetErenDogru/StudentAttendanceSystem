@@ -78,8 +78,9 @@ namespace StudentAttendanceSystem
                 enrollmentRepository, attendanceRepository, notificationLogRepository, notifications, access);
             var dashboardService = new DashboardService(dashboardRepository, access);
             var userService = new UserService(userRepository, courseRepository, auth.Hasher, access);
+            var auditLogService = new AuditLogService(new AuditLogRepository(), access);
 
-            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, dialogs);
+            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 
