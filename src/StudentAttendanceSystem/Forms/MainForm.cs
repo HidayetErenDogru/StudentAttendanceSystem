@@ -23,6 +23,7 @@ namespace StudentAttendanceSystem.Forms
         private readonly List<PageKey> _menuOrder = new();
         private Panel? _menu;
         private Control? _sidebar;
+        private Control? _menuHeading;
         private readonly Panel _content;
         private readonly DatabaseSecurityService _security;
         private readonly NotificationService _notifications;
@@ -140,6 +141,7 @@ namespace StudentAttendanceSystem.Forms
                 (PageKey.Enrollments, "Enrollments", Glyphs.Enrollments),
                 (PageKey.Attendance, "Take Attendance", Glyphs.Attendance),
                 (PageKey.History, "Attendance History", Glyphs.History),
+                (PageKey.Reports, "Reports", Glyphs.Reports),
                 (PageKey.Users, "Users", Glyphs.Users),
                 (PageKey.Notifications, "Notifications", Glyphs.Notifications),
                 (PageKey.AuditLog, "Audit Log", Glyphs.AuditLog),
@@ -161,6 +163,7 @@ namespace StudentAttendanceSystem.Forms
             }
 
             var section = new TextLabel("MENU", TextStyle.Small) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(24, 6, 0, 0), Font = Theme.SmallBold };
+            _menuHeading = section;
 
             var brand = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(24, 4, 16, 12) };
             var brandTitle = new TextLabel("Attendance", TextStyle.Heading) { Dock = DockStyle.Top, AutoSize = false, Height = 28, Padding = new Padding(40, 0, 0, 0) };
@@ -268,12 +271,18 @@ namespace StudentAttendanceSystem.Forms
         /// Menu items are 44 (logical) pixels high, or down to 32 when the window is too low for
         /// all of them: the account panel with sign-out at the bottom must never be covered.
         /// </summary>
+        /// <summary>Smallest menu item height (logical pixels) before the account panel would be covered.</summary>
+        public const int MinMenuItemHeight = 28;
+
         private void FitMenu()
         {
             if (_menu == null || _sidebar == null || _nav.Count == 0 || !IsHandleCreated) return;
-            int others = _sidebar.Controls.Cast<Control>().Where(c => c != _menu && c.Visible).Sum(c => c.Height);
-            int free = _sidebar.ClientSize.Height - _sidebar.Padding.Vertical - others - LogicalToDeviceUnits(8);
-            int item = Math.Clamp(free / _nav.Count, LogicalToDeviceUnits(32), LogicalToDeviceUnits(44));
+            int Free() => _sidebar.ClientSize.Height - _sidebar.Padding.Vertical - LogicalToDeviceUnits(8)
+                - _sidebar.Controls.Cast<Control>().Where(c => c != _menu && c.Visible).Sum(c => c.Height);
+            // Short windows: the "MENU" heading goes first, then items shrink to 28 px (comfortable is 32 to 44).
+            if (_menuHeading != null)
+                _menuHeading.Visible = (Free() + (_menuHeading.Visible ? 0 : _menuHeading.Height)) / _nav.Count >= LogicalToDeviceUnits(32);
+            int item = Math.Clamp(Free() / _nav.Count, LogicalToDeviceUnits(MinMenuItemHeight), LogicalToDeviceUnits(44));
             foreach (var button in _nav.Values) button.Height = item;
             _menu.Height = item * _nav.Count + LogicalToDeviceUnits(8);
         }

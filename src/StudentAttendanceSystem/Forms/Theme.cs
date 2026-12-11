@@ -312,6 +312,7 @@ namespace StudentAttendanceSystem.Forms
         public const string Key = "\uE8D7";
         public const string Backup = "\uE777";
         public const string Notifications = "\uE715";
+        public const string Reports = "\uE9F9";
         public const string SignOut = "\uE7E8";
         public const string Users = "\uE716";
         public const string AuditLog = "\uE9D9";

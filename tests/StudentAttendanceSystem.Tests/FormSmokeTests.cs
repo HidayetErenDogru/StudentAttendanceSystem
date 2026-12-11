@@ -92,16 +92,18 @@ public class UiTests : IDisposable
     // ---- main window and navigation ---------------------------------------------------------
 
     [Fact]
-    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_ten_pages()
+    public void Administrator_window_opens_on_the_dashboard_with_a_menu_of_eleven_pages()
     {
         Sta.Run(() =>
         {
             using var form = Open();
 
-            Assert.Equal(10, form.NavButtons.Count);
+            Assert.Equal(11, form.NavButtons.Count);
             Assert.Contains(PageKey.Users, form.NavButtons.Keys);
             Assert.Contains(PageKey.Notifications, form.NavButtons.Keys);
-            Assert.Equal("Ctrl+0", form.NavButtons[PageKey.Backup].Shortcut);
+            Assert.Equal("Ctrl+0", form.NavButtons[PageKey.AuditLog].Shortcut);
+            Assert.Equal("", form.NavButtons[PageKey.Backup].Shortcut);           // only ten digits
+            Assert.Contains(PageKey.Reports, form.NavButtons.Keys);
             Assert.Contains(PageKey.Backup, form.NavButtons.Keys);
             Assert.IsType<DashboardPage>(form.CurrentPage);
             Assert.True(form.NavButtons[PageKey.Dashboard].Selected);

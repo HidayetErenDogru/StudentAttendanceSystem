@@ -4,6 +4,7 @@ using System.Threading;
 using System.Windows.Forms;
 using StudentAttendanceSystem.Forms;
 using StudentAttendanceSystem.Repositories;
+using StudentAttendanceSystem.Reports;
 using StudentAttendanceSystem.Services;
 
 namespace StudentAttendanceSystem
@@ -126,8 +127,10 @@ namespace StudentAttendanceSystem
             var securityService = new DatabaseSecurityService(new DatabaseKeyRepository(), access);
             var backupService = new BackupService(new BackupRepository(), access);
             var notificationService = new NotificationService(outboxRepository, notifications, access);
+            var reportService = new ReportService(new ReportRepository(), access,
+                new IReportWriter[] { new ExcelReportWriter(), new PdfReportWriter(), new CsvReportWriter() });
 
-            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, backupService, notificationService, dialogs);
+            var pages = new PageFactory(access, studentService, courseService, enrollmentService, attendanceService, dashboardService, userService, auditLogService, securityService, backupService, notificationService, reportService, dialogs);
             return new MainForm(pages, new PreferencesService(preferences), auth);
         }
 

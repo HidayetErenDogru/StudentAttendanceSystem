@@ -113,9 +113,9 @@ public class AuditLogPageTests : IDisposable
         {
             using var form = Open(TestAuth.SignedInAdmin());
             Assert.True(form.Pages.ContainsKey(PageKey.AuditLog));
-            Assert.Equal("Ctrl+9", form.NavButtons[PageKey.AuditLog].Shortcut);
+            Assert.Equal("Ctrl+0", form.NavButtons[PageKey.AuditLog].Shortcut);
 
-            Assert.True(form.HandleShortcut(Keys.Control | Keys.D9));
+            Assert.True(form.HandleShortcut(Keys.Control | Keys.D0));
             var page = Assert.IsType<AuditLogPage>(form.CurrentPage);
             Application.DoEvents();
 
@@ -127,18 +127,18 @@ public class AuditLogPageTests : IDisposable
     }
 
     [Fact]
-    public void Ten_menu_items_never_cover_the_account_panel_with_sign_out()
+    public void Eleven_menu_items_never_cover_the_account_panel_with_sign_out()
     {
         Sta.Run(() =>
         {
             using var form = Open(TestAuth.SignedInAdmin());
-            Assert.Equal(10, form.NavButtons.Count);
+            Assert.Equal(11, form.NavButtons.Count);
             foreach (var size in new[] { form.MinimumSize, new Size(form.MinimumSize.Width, form.MinimumSize.Height + 60), new Size(1400, 1000) })
             {
                 form.Size = size;
                 Application.DoEvents();
                 Assert.True(form.AccountPanelVisible, $"Account panel covered at {size}");
-                Assert.InRange(form.MenuItemHeight, form.LogicalToDeviceUnits(32), form.LogicalToDeviceUnits(44));
+                Assert.InRange(form.MenuItemHeight, form.LogicalToDeviceUnits(MainForm.MinMenuItemHeight), form.LogicalToDeviceUnits(44));
                 Assert.True(form.SignOutButton.Visible);
             }
         });

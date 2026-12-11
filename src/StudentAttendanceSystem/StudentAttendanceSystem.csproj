@@ -35,7 +35,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.1" />
+    <!-- Pinned: 6.2.4 is the last MIT version; PDFsharp 6.5 and later are AGPL-3.0. -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
     <PackageReference Include="SQLite3MC.PCLRaw.bundle" Version="2.8.0" />
   </ItemGroup>
 

@@ -35,7 +35,9 @@ namespace StudentAttendanceSystem.Services
         /// <summary>Back up the database and restore a backup.</summary>
         ManageBackups,
         /// <summary>See the notification outbox, send due messages, retry and cancel messages.</summary>
-        ManageNotifications
+        ManageNotifications,
+        /// <summary>Create and export reports (instructors: of their own courses).</summary>
+        ExportReports
     }
 
     /// <summary>The fixed role-to-permission map. Administrators can do everything.</summary>
@@ -50,7 +52,8 @@ namespace StudentAttendanceSystem.Services
                 Permission.ViewStudents,
                 Permission.ViewCourses,
                 Permission.TakeAttendance,
-                Permission.ViewHistory
+                Permission.ViewHistory,
+                Permission.ExportReports
             }
         };
 

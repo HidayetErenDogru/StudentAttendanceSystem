@@ -22,10 +22,11 @@ namespace StudentAttendanceSystem.Forms
         private readonly DatabaseSecurityService _security;
         private readonly BackupService _backups;
         private readonly NotificationService _notifications;
+        private readonly ReportService _reports;
         private readonly IUserDialogs _dialogs;
 
         public PageFactory(Authorizer access, StudentService students, CourseService courses, EnrollmentService enrollments,
-            AttendanceService attendance, DashboardService dashboard, UserService users, AuditLogService auditLog, DatabaseSecurityService security, BackupService backups, NotificationService notifications, IUserDialogs dialogs)
+            AttendanceService attendance, DashboardService dashboard, UserService users, AuditLogService auditLog, DatabaseSecurityService security, BackupService backups, NotificationService notifications, ReportService reports, IUserDialogs dialogs)
         {
             _access = access ?? throw new ArgumentNullException(nameof(access));
             _students = students ?? throw new ArgumentNullException(nameof(students));
@@ -38,6 +39,7 @@ namespace StudentAttendanceSystem.Forms
             _security = security ?? throw new ArgumentNullException(nameof(security));
             _backups = backups ?? throw new ArgumentNullException(nameof(backups));
             _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
+            _reports = reports ?? throw new ArgumentNullException(nameof(reports));
             _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         }
 
@@ -58,6 +60,7 @@ namespace StudentAttendanceSystem.Forms
         public AuditLogPage CreateAuditLog() => new(_auditLog, _dialogs);
         public BackupPage CreateBackup() => new(_backups, _security, _dialogs);
         public NotificationsPage CreateNotifications() => new(_notifications, _dialogs);
+        public ReportsPage CreateReports() => new(_reports, _courses, _dialogs);
 
         /// <summary>The pages the signed-in user may open, in menu order.</summary>
         public IReadOnlyList<Page> CreateAll()
@@ -69,6 +72,7 @@ namespace StudentAttendanceSystem.Forms
             if (_access.Can(Permission.ManageEnrollments)) pages.Add(CreateEnrollments());
             if (_access.Can(Permission.TakeAttendance)) pages.Add(CreateAttendance());
             if (_access.Can(Permission.ViewHistory)) pages.Add(CreateHistory());
+            if (_access.Can(Permission.ExportReports)) pages.Add(CreateReports());
             if (_access.Can(Permission.ManageUsers)) pages.Add(CreateUsers());
             if (_access.Can(Permission.ManageNotifications)) pages.Add(CreateNotifications());
             if (_access.Can(Permission.ViewAuditLog)) pages.Add(CreateAuditLog());

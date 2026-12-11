@@ -465,14 +465,14 @@ public class OutboxTests : IDisposable
         Sta.Run(() =>
         {
             using var form = OpenAdminWindow();
-            foreach (var (key, button) in form.NavButtons)
+            foreach (var (key, button) in form.NavButtons.Where(b => b.Value.Shortcut != ""))
             {
                 var shortcut = Assert.IsType<string>(button.Shortcut);
                 var digit = shortcut[^1];
                 Assert.True(form.HandleShortcut(Keys.Control | (Keys.D0 + (digit - '0'))), shortcut);
                 Assert.Equal(key, form.CurrentPage!.Key);
             }
-            Assert.Equal(10, form.NavButtons.Values.Select(b => b.Shortcut).Distinct().Count());
+            Assert.Equal(10, form.NavButtons.Values.Select(b => b.Shortcut).Where(s => s != "").Distinct().Count());
         });
     }
 

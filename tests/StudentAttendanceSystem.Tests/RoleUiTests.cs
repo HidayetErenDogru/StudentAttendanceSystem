@@ -58,7 +58,7 @@ public class RoleUiTests : IDisposable
             var (auth, _) = SignedInInstructor();
             using var form = Open(auth);
 
-            Assert.Equal(new[] { PageKey.Dashboard, PageKey.Students, PageKey.Courses, PageKey.Attendance, PageKey.History },
+            Assert.Equal(new[] { PageKey.Dashboard, PageKey.Students, PageKey.Courses, PageKey.Attendance, PageKey.History, PageKey.Reports },
                 form.NavButtons.Keys.OrderBy(k => (int)k));
             Assert.False(form.Pages.ContainsKey(PageKey.Users));
             Assert.False(form.Pages.ContainsKey(PageKey.Enrollments));
@@ -72,9 +72,11 @@ public class RoleUiTests : IDisposable
             Assert.IsType<AttendancePage>(form.CurrentPage);
             Assert.True(form.HandleShortcut(Keys.Control | Keys.D5));
             Assert.IsType<HistoryPage>(form.CurrentPage);
-            Assert.False(form.HandleShortcut(Keys.Control | Keys.D6));
+            Assert.True(form.HandleShortcut(Keys.Control | Keys.D6));
+            Assert.IsType<ReportsPage>(form.CurrentPage);
+            Assert.False(form.HandleShortcut(Keys.Control | Keys.D7));
             Assert.Equal("Ctrl+4", form.NavButtons[PageKey.Attendance].Shortcut);
-            Assert.Equal("Current page, Ctrl+5", form.NavButtons[PageKey.History].AccessibleDescription);
+            Assert.Equal("Current page, Ctrl+6", form.NavButtons[PageKey.Reports].AccessibleDescription);
         });
     }
 

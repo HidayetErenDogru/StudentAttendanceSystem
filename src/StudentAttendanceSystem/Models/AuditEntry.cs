@@ -40,7 +40,8 @@ namespace StudentAttendanceSystem.Models
         BackupCreated,
         BackupRestored,
         NotificationRetried,
-        NotificationCancelled
+        NotificationCancelled,
+        ReportExported
     }
 
     /// <summary>How it ended.</summary>
