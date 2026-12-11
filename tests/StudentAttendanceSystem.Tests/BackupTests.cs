@@ -398,6 +398,32 @@ public class BackupTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// Regression (audit D15): the list and the restore question showed the backup time in UTC,
+    /// hours away from the clock of the person choosing a backup. They now use local time.
+    /// </summary>
+    [Fact]
+    public void Page_shows_backup_times_in_local_time_in_the_list_and_the_restore_question()
+    {
+        Sta.Run(() =>
+        {
+            using var page = Page();
+            page.TimeZone = TimeZoneInfo.CreateCustomTimeZone("Test+03", TimeSpan.FromHours(3), "Test+03", "Test+03");
+            var created = new DateTime(2026, 3, 9, 22, 30, 0, DateTimeKind.Utc);
+            var backup = DatabaseBackup.Create(BackupKind.Manual, created);
+
+            page.OnNavigatedTo(null);
+            Assert.Equal("2026-03-10 01:30", page.Shown.Single().Created);
+            Assert.Equal("Created", page.Grid.Columns["Created"]!.HeaderText);
+
+            _dialogs.Answer = false;
+            page.Restore(backup.Path);
+            string question = _dialogs.Questions.Last().Message;
+            Assert.StartsWith($"Backup of 2026-03-10 01:30 ({Path.GetFileName(backup.Path)}):", question);
+            Assert.DoesNotContain("UTC", question);
+        });
+    }
+
     [Fact]
     public void Page_asks_for_the_recovery_key_of_a_backup_from_another_installation()
     {

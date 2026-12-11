@@ -63,7 +63,7 @@ namespace StudentAttendanceSystem.Forms
             UnusableLabel = new TextLabel("", TextStyle.Body) { Colour = p => p.Danger, Visible = false, Margin = new Padding(0, 0, 0, 8), AutoSize = true };
 
             Grid = new AppGrid { EmptyText = L.T("No backups yet. Use \"Back up now\".") };
-            Grid.AddText("Created", L.T("Created (UTC)"), nameof(BackupRow.Created), fit: true);
+            Grid.AddText("Created", L.T("Created"), nameof(BackupRow.Created), fit: true);
             Grid.AddText("Kind", L.T("Kind"), nameof(BackupRow.Kind), fit: true);
             Grid.AddText("Version", L.T("Version"), nameof(BackupRow.Version), fit: true, align: DataGridViewContentAlignment.MiddleRight);
             Grid.AddText("Students", L.T("Students"), nameof(BackupRow.Students), fit: true, align: DataGridViewContentAlignment.MiddleRight);
@@ -133,6 +133,12 @@ namespace StudentAttendanceSystem.Forms
             return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;
         };
 
+        /// <summary>The time zone backup times are shown in: the computer's. Replaceable in tests.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public TimeZoneInfo TimeZone { get; set; } = TimeZoneInfo.Local;
+
+        private DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone);
+
         /// <summary>
         /// Asks for the recovery key of a backup made with another database's key. The callback
         /// checks a typed key; returns true when one was accepted.
@@ -173,9 +179,9 @@ namespace StudentAttendanceSystem.Forms
             RestoreSelected.Enabled = SelectedRow() != null;
         }
 
-        private static BackupRow ToRow(BackupInfo b) => new(
+        private BackupRow ToRow(BackupInfo b) => new(
             b.Path,
-            b.CreatedUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            Local(b.CreatedUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             b.Kind switch { BackupKind.Automatic => L.T("Automatic"), BackupKind.BeforeRestore => L.T("Before restore"), _ => L.T("Manual") },
             b.SchemaVersion.ToString(CultureInfo.InvariantCulture),
             b.Rows("Students").ToString("N0", CultureInfo.InvariantCulture),
@@ -252,7 +258,7 @@ namespace StudentAttendanceSystem.Forms
                 return;
             }
 
-            string details = L.F("Backup of {0:yyyy-MM-dd HH:mm} UTC ({1}): {2} students, {3} courses, {4} attendance records, {5} user accounts.", info.CreatedUtc, info.FileName,
+            string details = L.F("Backup of {0:yyyy-MM-dd HH:mm} ({1}): {2} students, {3} courses, {4} attendance records, {5} user accounts.", Local(info.CreatedUtc), info.FileName,
                     info.Rows("Students"), info.Rows("Courses"), info.Rows("Attendance"), info.Rows("Users")) + "\n\n" +
                 L.T("All current data is replaced by the backup, including user accounts and the audit log. Changes made after the backup are lost. The current database is backed up first, so this can be undone by restoring that backup.") + "\n\n" +
                 L.T("You will be signed out and must sign in with an account of the backup.");
